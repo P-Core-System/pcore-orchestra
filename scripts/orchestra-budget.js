@@ -25,8 +25,9 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const rb = require("../bundle/hooks/lib/request-budget.js");
+const { homeDir } = require("./lib/context-budget.js");
 
-const DEFAULT_DB = path.join(process.env.XDG_DATA_HOME || path.join(process.env.HOME || "", ".local/share"), "opencode", "opencode.db");
+const DEFAULT_DB = path.join(process.env.XDG_DATA_HOME || path.join(homeDir(), ".local/share"), "opencode", "opencode.db");
 
 function flag(argv, name, dflt) {
   const i = argv.indexOf(`--${name}`);

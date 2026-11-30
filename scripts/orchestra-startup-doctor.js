@@ -28,8 +28,9 @@ const path = require("node:path");
 const { execFileSync, spawnSync } = require("node:child_process");
 
 const cb = require("./lib/context-budget.js");
+const { homeDir } = cb;
 
-const HOME = process.env.HOME || "";
+const HOME = homeDir();
 const DATA = process.env.XDG_DATA_HOME || path.join(HOME, ".local/share");
 const CONFIG = cb.opencodeConfigDir();
 
