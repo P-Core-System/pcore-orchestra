@@ -312,3 +312,25 @@ Update this file after every meaningful implementation change.
   Key files: `bundle/hooks/lib/{team-activation,opencode-synthetic,constants,session-store,team-claims,session-claims,team-discussions,session-wake}.js` (+ mirrors), `scripts/{team-sessions.sh,test-team-activation.js}`, `docs/team-auto-activation.md`, `docs/index.md`, `bundle/skills/{team-sessions,orchestra-loop}/SKILL.md`, `context/{architecture,project-overview,code-standards,progress-tracker}.md`, `.github/workflows/ci.yml`.
   Impact: teammates with an OpenCode server URL are woken automatically and exactly once per post/wake; failures never break the team channel, every decision is auditable, and `PCORE_TEAM_ACTIVATE=0` or the WS watch client remain the rollback/fallback paths.
   Ordered-step evidence (this feature): **question** â€” owner unknown â†’ Peter; endpoint contract checked against opencode.ai/api docs + local OpenCode v2.3.0 before coding; **delete** â€” nothing removed, `watch`/autostart preserved as fallback; **simplify** â€” two new libs only, existing claims/activations/JSONL reuse; **accelerate** â€” trigger after durable write, injected sender/runner in `test-team-activation.js` (35 checks) rather than a live server; **automate last** â€” kill switch `PCORE_TEAM_ACTIVATE=0`, pre-send dedupe, audit and `git revert` rollback added only after the prior steps held.
+
+## 2026-11-30 — Domain-Driven Design (DDD) layer for domain/
+
+- NEW undle/hooks/lib/domain/ddd-index.js — barrel export for all DDD building blocks: shared kernel (EntityId, Timestamp, Severity, DomainEvent), three bounded contexts (Orchestration, Team Sessions, Domain Events), and infrastructure adapters.
+- NEW undle/hooks/lib/domain/shared-kernel/value-object/entity-id.js — EntityId value object: immutable, value-equality, factory generate/from.
+- NEW undle/hooks/lib/domain/shared-kernel/value-object/timestamp.js — Timestamp value object: ISO-8601, chronological comparison, fail-open from().
+- NEW undle/hooks/lib/domain/shared-kernel/value-object/severity.js — Severity value object: LOW/MEDIUM/HIGH/CRITICAL, isAtLeast ordering.
+- NEW undle/hooks/lib/domain/shared-kernel/event/domain-event.js — DomainEvent base class: aggregateId, type, payload, timestamp, immutable.
+- NEW undle/hooks/lib/domain/contexts/orchestration/value-object/ticket-status.js — TicketStatus value object: DRAFT/READY/PLANNED/IN_PROGRESS/VERIFYING/REVIEW_PENDING/COMPLETED/FAILED/BLOCKED/CANCELLED, terminal check.
+- NEW undle/hooks/lib/domain/contexts/orchestration/aggregate/ticket.js — Ticket aggregate root: immutable, with() returns new instance, canTransitionTo(), isCompleted(), isBlocked().
+- NEW undle/hooks/lib/domain/contexts/orchestration/service/ticket-transition-service.js — TicketTransitionService domain service: stateless transition/reopen/canTransition/isTerminal logic.
+- NEW undle/hooks/lib/domain/contexts/orchestration/repository/ticket-repository.js — TicketRepository interface: save, findById, findByStatus, findAll, exists, delete.
+- NEW undle/hooks/lib/domain/contexts/team-sessions/value-object/claim-key.js — ClaimKey value object: team/member/slug/sessionId format, parsed components.
+- NEW undle/hooks/lib/domain/contexts/team-sessions/aggregate/session-claim.js — SessionClaim aggregate root: heartbeat(), release(), isStale(), scopesOverlap(), immutable with().
+- NEW undle/hooks/lib/domain/contexts/team-sessions/service/claim-management-service.js — ClaimManagementService domain service: canClaim(), findLiveSlot(), findStaleClaims(), isStale().
+- NEW undle/hooks/lib/domain/contexts/team-sessions/repository/session-claim-repository.js — SessionClaimRepository interface: save, findByClaimKey, findByMember, findByTeam, findAllLive, findStale, delete.
+- NEW undle/hooks/lib/domain/contexts/domain-events/value-object/event-type.js — EventType value object: closed set of 25 domain event types.
+- NEW undle/hooks/lib/domain/contexts/domain-events/aggregate/stored-event.js — StoredEvent aggregate root: id, aggregateId, type, payload, timestamp.
+- NEW undle/hooks/lib/domain/contexts/domain-events/repository/event-store-repository.js — EventStoreRepository interface: append, loadByAggregate, loadAll, loadSince, ringCap.
+- NEW undle/hooks/lib/domain/infrastructure/repositories/json-ticket-repository.js — JsonTicketRepository: file-backed TicketRepository using safe-write withLock, atomic tmp+rename.
+- Key files: undle/hooks/lib/domain/ddd-index.js, undle/hooks/lib/domain/shared-kernel/**, undle/hooks/lib/domain/contexts/**, undle/hooks/lib/domain/infrastructure/repositories/json-ticket-repository.js.
+- Impact: strategic DDD layer sits atop the existing tactical domain/ modules (constants, entities, state-machine, completion, store, evidence, review-queue). Bounded contexts enforce module boundaries; value objects guarantee immutability; aggregates encapsulate invariants; domain services hold stateless business logic; repositories define persistence contracts. All smoke tests pass: EntityId, Timestamp, Severity, Ticket transitions, SessionClaim, ClaimManagementService scope-conflict, JsonTicketRepository save/load.
