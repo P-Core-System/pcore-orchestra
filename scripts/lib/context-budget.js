@@ -161,8 +161,17 @@ function buildSpecialistIndex(agents) {
  * Resolve the OpenCode config dir the same way the rest of the tooling does.
  * @returns {string}
  */
+function homeDir() {
+  return process.env.HOME || process.env.USERPROFILE || os.homedir();
+}
+
+/**
+ * Resolve the OpenCode config dir the same way the rest of the tooling does.
+ * @returns {string}
+ */
 function opencodeConfigDir() {
-  const xdg = process.env.XDG_CONFIG_HOME || path.join(process.env.HOME || "", ".config");
+  const home = homeDir();
+  const xdg = process.env.XDG_CONFIG_HOME || path.join(home, ".config");
   return path.join(xdg, "opencode");
 }
 
@@ -272,7 +281,7 @@ function auditSkillDir(dir) {
  * @returns {string[]}
  */
 function defaultSkillRoots(configDir) {
-  const home = process.env.HOME || "";
+  const home = homeDir();
   const roots = [path.join(configDir, "skills")];
   if (home) {
     roots.push(path.join(home, ".agents", "skills"));
@@ -457,6 +466,7 @@ module.exports = {
   summarizeIndex,
   buildSpecialistIndex,
   opencodeConfigDir,
+  homeDir,
   parseAgentFrontmatter,
   auditAgentDir,
   auditSkillDir,

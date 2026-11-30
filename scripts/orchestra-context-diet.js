@@ -241,7 +241,7 @@ function writeAgentIndex(opts) {
     fs.mkdirSync(LAZY_DIR, { recursive: true });
     fs.writeFileSync(path.join(LAZY_DIR, "agent-index.md"), md);
     (opts.log || (() => {}))(
-      `agent routing index: ${rows.length} hidden specialists -> ${path.join(LAZY_DIR, "agent-index.md").replace(process.env.HOME || "", "~")}`
+      `agent routing index: ${rows.length} hidden specialists -> ${path.join(LAZY_DIR, "agent-index.md").replace(cb.homeDir(), "~")}`
     );
   }
   return { ids: rows.length, tokens: cb.estimateTokens(md) };
@@ -270,7 +270,7 @@ function unindexSkills(opts) {
     opts.roots || (opts.shared ? all : all.filter((r) => r === configRoot));
 
   for (const root of roots) {
-    const key = root.replace(process.env.HOME || "", "~").replace(/[^\w]+/g, "_");
+    const key = root.replace(cb.homeDir(), "~").replace(/[^\w]+/g, "_");
     let ents = [];
     try {
       ents = fs.readdirSync(root, { withFileTypes: true });
@@ -293,7 +293,7 @@ function unindexSkills(opts) {
         fs.rmSync(dest, { recursive: true, force: true });
         if (isLink(full)) fs.unlinkSync(full);
         else fs.renameSync(full, dest);
-        log(`unindexed ${e.name} -> ${dest.replace(process.env.HOME || "", "~")}`);
+        log(`unindexed ${e.name} -> ${dest.replace(cb.homeDir(), "~")}`);
       }
     }
   }
@@ -321,7 +321,7 @@ function restoreSkills(log) {
     fs.mkdirSync(path.dirname(m.from), { recursive: true });
     fs.renameSync(m.to, m.from);
     restored++;
-    log(`restored ${m.name} -> ${m.from.replace(process.env.HOME || "", "~")}`);
+    log(`restored ${m.name} -> ${m.from.replace(cb.homeDir(), "~")}`);
   }
   return { restored, recorded: (man.moves || []).length };
 }
@@ -428,7 +428,7 @@ function report(log) {
   log("=== skill roots (ownership-scoped) ===");
   for (const a of audit) {
     log(
-      `  ${a.root.replace(process.env.HOME, "~").padEnd(32)} total=${a.total} owned=${a.owned} foreign=${a.foreign} keep-indexed=${a.keep}`
+      `  ${a.root.replace(cb.homeDir(), "~").padEnd(32)} total=${a.total} owned=${a.owned} foreign=${a.foreign} keep-indexed=${a.keep}`
     );
   }
   const afterAgents = 0; // all subagents hidden => indexed rows ~= allowlist only
