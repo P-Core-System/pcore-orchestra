@@ -16,12 +16,12 @@
     "subagentStop": [
       {
         "command": "node ./hooks/orchestra-subagent-stop.js",
-        "matcher": "accessibility-reviewer|architect|automation-engineer|backend-engineer|business-analyst|cloud-engineer|code-reviewer|database-engineer|devops-engineer|documentation-writer|frontend-engineer|full-stack-engineer|infrastructure-engineer|observer|orchestra-implementer|orchestra-planner|orchestra-reviewer|orchestra-verifier|performance-engineer|platform-engineer|product-manager|project-manager|qa-engineer|release-manager|security-engineer|sre|tech-lead",
+        "matcher": "accessibility-reviewer|architect|automation-engineer|backend-engineer|business-analyst|cloud-engineer|code-reviewer|database-engineer|devops-engineer|documentation-writer|frontend-engineer|full-stack-engineer|infrastructure-engineer|junior-peter|observer|orchestra-implementer|orchestra-planner|orchestra-reviewer|orchestra-verifier|pcore-dev|pcore-docs|pcore-marketing|pcore-social|pcore-trader|performance-engineer|platform-engineer|product-manager|project-manager|qa-engineer|release-manager|security-engineer|sre|tech-lead",
         "loop_limit": 12
       },
       {
         "command": "node ./hooks/orchestra-lifecycle.js",
-        "matcher": "accessibility-reviewer|architect|automation-engineer|backend-engineer|business-analyst|cloud-engineer|code-reviewer|database-engineer|devops-engineer|documentation-writer|frontend-engineer|full-stack-engineer|infrastructure-engineer|observer|orchestra-implementer|orchestra-planner|orchestra-reviewer|orchestra-verifier|performance-engineer|platform-engineer|product-manager|project-manager|qa-engineer|release-manager|security-engineer|sre|tech-lead",
+        "matcher": "accessibility-reviewer|architect|automation-engineer|backend-engineer|business-analyst|cloud-engineer|code-reviewer|database-engineer|devops-engineer|documentation-writer|frontend-engineer|full-stack-engineer|infrastructure-engineer|junior-peter|observer|orchestra-implementer|orchestra-planner|orchestra-reviewer|orchestra-verifier|pcore-dev|pcore-docs|pcore-marketing|pcore-social|pcore-trader|performance-engineer|platform-engineer|product-manager|project-manager|qa-engineer|release-manager|security-engineer|sre|tech-lead",
         "loop_limit": 12
       },
       {
