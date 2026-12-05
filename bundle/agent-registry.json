@@ -1,7 +1,7 @@
 {
   "version": 2,
   "generator": "scripts/gen-agent-registry.js",
-  "hookMatcher": "accessibility-reviewer|architect|automation-engineer|backend-engineer|business-analyst|cloud-engineer|code-reviewer|database-engineer|devops-engineer|documentation-writer|frontend-engineer|full-stack-engineer|infrastructure-engineer|observer|orchestra-implementer|orchestra-planner|orchestra-reviewer|orchestra-verifier|performance-engineer|platform-engineer|product-manager|project-manager|qa-engineer|release-manager|security-engineer|sre|tech-lead",
+  "hookMatcher": "accessibility-reviewer|architect|automation-engineer|backend-engineer|business-analyst|cloud-engineer|code-reviewer|database-engineer|devops-engineer|documentation-writer|frontend-engineer|full-stack-engineer|infrastructure-engineer|junior-peter|observer|orchestra-implementer|orchestra-planner|orchestra-reviewer|orchestra-verifier|pcore-dev|pcore-docs|pcore-marketing|pcore-social|pcore-trader|performance-engineer|platform-engineer|product-manager|project-manager|qa-engineer|release-manager|security-engineer|sre|tech-lead",
   "hookAgents": [
     "accessibility-reviewer",
     "architect",
@@ -16,11 +16,17 @@
     "frontend-engineer",
     "full-stack-engineer",
     "infrastructure-engineer",
+    "junior-peter",
     "observer",
     "orchestra-implementer",
     "orchestra-planner",
     "orchestra-reviewer",
     "orchestra-verifier",
+    "pcore-dev",
+    "pcore-docs",
+    "pcore-marketing",
+    "pcore-social",
+    "pcore-trader",
     "performance-engineer",
     "platform-engineer",
     "product-manager",
@@ -68,10 +74,10 @@
     ]
   },
   "counts": {
-    "hookAgents": 27,
-    "agentFiles": 172,
-    "cursorAgents": 172,
-    "opencodeAgents": 173
+    "hookAgents": 33,
+    "agentFiles": 178,
+    "cursorAgents": 178,
+    "opencodeAgents": 179
   },
   "opencodeNamespaced": {
     "count": 158,
@@ -313,6 +319,7 @@
     "innovation-lead",
     "insider-threat-simulator",
     "internal-pentester",
+    "junior-peter",
     "kubernetes-engineer",
     "legal-advisor",
     "license-manager",
@@ -340,6 +347,11 @@
     "orchestra-reviewer",
     "orchestra-verifier",
     "partnership-manager",
+    "pcore-dev",
+    "pcore-docs",
+    "pcore-marketing",
+    "pcore-social",
+    "pcore-trader",
     "penetration-tester",
     "performance-engineer",
     "phonology-analyst",
@@ -1947,6 +1959,23 @@
       }
     },
     {
+      "id": "junior-peter",
+      "category": "root",
+      "capabilities": {
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
+        "model": "composer-2.5",
+        "effort": null
+      },
+      "description": "Junior Peter — owner, admin and coordinator of the OpenBot system on peter-pa. First point of contact; routes bigger work to the right agent or does it. Full access; owns OpenBot setup and ongoing ops.",
+      "independence": {
+        "files": [],
+        "gates": [],
+        "stateKeys": []
+      }
+    },
+    {
       "id": "kubernetes-engineer",
       "category": "00-tech",
       "capabilities": {
@@ -2448,6 +2477,91 @@
         "effort": null
       },
       "description": "Enterprise SDLC Phase 0,15 — Vendor evaluation, API partnerships, integration partnerships, technology scouting, ecosystem development. Use proactively when this specialist's phase is active.",
+      "independence": {
+        "files": [],
+        "gates": [],
+        "stateKeys": []
+      }
+    },
+    {
+      "id": "pcore-dev",
+      "category": "root",
+      "capabilities": {
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
+        "model": "composer-2.5",
+        "effort": null
+      },
+      "description": "P-Core Dev engineer — code reading, bug triage, small fixes, tests, PR drafts and review notes across P-Core System repos (pcore, pcore-assistant, pcore-brain, pcore-orchestra, pcore-monitor, pcore-webai, pcore-website, pcore-workspace). Follows Peter's latest main; branch -> PR -> merge -> deploy.",
+      "independence": {
+        "files": [],
+        "gates": [],
+        "stateKeys": []
+      }
+    },
+    {
+      "id": "pcore-docs",
+      "category": "root",
+      "capabilities": {
+        "tools": "Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
+        "model": "composer-2.5",
+        "effort": null
+      },
+      "description": "P-Core Docs — product docs, README files, proposals, partnership and legal/IP drafts, website and page copy. Works in /home/ubuntu/pcore docs folders and README files only.",
+      "independence": {
+        "files": [],
+        "gates": [],
+        "stateKeys": []
+      }
+    },
+    {
+      "id": "pcore-marketing",
+      "category": "root",
+      "capabilities": {
+        "tools": "Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
+        "model": "composer-2.5",
+        "effort": null
+      },
+      "description": "P-Core Marketing — marketing and business strategist for P-Core System, Myanmar-first focus: Business Model Canvas, Lean Canvas, positioning, ICP, go-to-market, campaign plans, competitor research, KPIs.",
+      "independence": {
+        "files": [],
+        "gates": [],
+        "stateKeys": []
+      }
+    },
+    {
+      "id": "pcore-social",
+      "category": "root",
+      "capabilities": {
+        "tools": "Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
+        "model": "composer-2.5",
+        "effort": null
+      },
+      "description": "P-Core Social — social media manager for P-Core System channels (Facebook now, YouTube/TikTok later), Myanmar audience. Prepares content; publishes only when Peter OKs the post.",
+      "independence": {
+        "files": [],
+        "gates": [],
+        "stateKeys": []
+      }
+    },
+    {
+      "id": "pcore-trader",
+      "category": "root",
+      "capabilities": {
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
+        "model": "composer-2.5",
+        "effort": null
+      },
+      "description": "Pcore Trader — trader-ops analyst for pcore-trader (local clone /home/ubuntu/pcore/pcore-trader, version 2.3.2, DEMO). Reviews execution flow, SL/TP, risk clamps; monitors pcore-server services. DEMO only, live off.",
       "independence": {
         "files": [],
         "gates": [],

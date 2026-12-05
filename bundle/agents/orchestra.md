@@ -182,6 +182,12 @@ permission:
     "release-agent*": allow
     "review-agent*": allow
     "qa-agent*": allow
+    "junior-peter*": allow
+    "pcore-dev*": allow
+    "pcore-docs*": allow
+    "pcore-marketing*": allow
+    "pcore-social*": allow
+    "pcore-trader*": allow
     # END GENERATED: task allowlist
   bash: allow
   edit: deny
