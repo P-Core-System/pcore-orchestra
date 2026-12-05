@@ -174,6 +174,17 @@ const DELIVERY_EXTRA_AGENTS = [
   "infrastructure-engineer",
 ];
 
+// --- OpenBot P-Core agents (integrated into the orchestra loop) ---
+// OpenBot base agents for P-Core System, spawned as orchestra subagents.
+const PCORE_AGENTS = [
+  "pcore-dev",
+  "pcore-docs",
+  "pcore-marketing",
+  "pcore-social",
+  "pcore-trader",
+  "junior-peter",
+];
+
 // --- Team auto-activation (post/wake -> OpenCode synthetic input) ---
 /** Kill switch: PCORE_TEAM_ACTIVATE=0 disables the automation entirely. */
 const TEAM_ACTIVATE_ENV = "PCORE_TEAM_ACTIVATE";
@@ -254,4 +265,5 @@ module.exports = {
   PHASE_END_TOKENS,
   PHASE_BLOCKED_EVENT,
   DELIVERY_EXTRA_AGENTS,
+  PCORE_AGENTS,
 };

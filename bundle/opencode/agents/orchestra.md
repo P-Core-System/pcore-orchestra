@@ -339,6 +339,12 @@ permission:
     "14-research/research-scientist*": allow
     "14-research/technology-scout*": allow
     "references/orchestra-spawn-matrix*": allow
+    "junior-peter*": allow
+    "pcore-dev*": allow
+    "pcore-docs*": allow
+    "pcore-marketing*": allow
+    "pcore-social*": allow
+    "pcore-trader*": allow
     # END GENERATED: task allowlist
   bash: allow
   edit: deny

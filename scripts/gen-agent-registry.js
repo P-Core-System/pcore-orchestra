@@ -49,12 +49,13 @@ function uniqSorted(list) {
 
 /** core ∪ sdlc ∪ delivery extras, sorted, plus the joined matcher string. */
 function derive() {
-  const { CORE_PHASES, SDLC_PHASES, DELIVERY_EXTRA_AGENTS } = require("../bundle/hooks/lib/constants.js");
+  const { CORE_PHASES, SDLC_PHASES, DELIVERY_EXTRA_AGENTS, PCORE_AGENTS } = require("../bundle/hooks/lib/constants.js");
   const core = uniqSorted(CORE_PHASES.map((p) => p.agent));
   const sdlc = uniqSorted(SDLC_PHASES.map((p) => p.agent));
   const deliveryExtra = uniqSorted(DELIVERY_EXTRA_AGENTS);
-  const hookAgents = uniqSorted(core.concat(sdlc, deliveryExtra));
-  return { core, sdlc, deliveryExtra, hookAgents, matcher: hookAgents.join("|") };
+  const pcore = uniqSorted(PCORE_AGENTS);
+  const hookAgents = uniqSorted(core.concat(sdlc, deliveryExtra, pcore));
+  return { core, sdlc, deliveryExtra, pcore, hookAgents, matcher: hookAgents.join("|") };
 }
 
 /** `name:` from a YAML frontmatter block; null when there is none. */
