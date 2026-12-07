@@ -7,6 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { findProjectIdentity } = require('./project-identity.js');
 
 const SELECTIVE_INJECTION_PATH = path.resolve('context/selective-injection.json');
 const CONTEXT_DIR = path.resolve('context');
@@ -163,6 +164,24 @@ function wireSelectiveInjection() {
   };
 }
 
+/**
+ * Find project.yaml/project.json across workspace roots.
+ * Iterates input.workspace_roots and returns the first match using
+ * findProjectIdentity from project-identity.js.
+ *
+ * @param {object} input
+ * @param {string[]} input.workspace_roots
+ * @returns {{root:string, path:string, format:string}|null}
+ */
+function detectProjectYamlInWorkspaces(input) {
+  if (!input || !Array.isArray(input.workspace_roots)) return null;
+  for (const root of input.workspace_roots) {
+    const found = findProjectIdentity(root);
+    if (found) return { root, path: found.path, format: found.format };
+  }
+  return null;
+}
+
 // Static context blocks for prompt-cache safety (no timestamps, UUIDs, run/session ids).
 // These are intentionally stable across sessions so prompt-cache providers can
 // discount the prefix (OpenAI cached-input pricing; Anthropic cache_control ~90% off).
@@ -197,6 +216,7 @@ module.exports = {
   buildLegacyContextInjection: buildLegacyContextInjection,
   loadSelectiveInjection: loadSelectiveInjection,
   wireSelectiveInjection: wireSelectiveInjection,
+  detectProjectYamlInWorkspaces: detectProjectYamlInWorkspaces,
   AMBIENT_CONTEXT: AMBIENT_CONTEXT,
   PARENT_HANDOFF_CONTEXT: PARENT_HANDOFF_CONTEXT,
 };
