@@ -53,7 +53,7 @@ const PHASE_MAP = { ...ENTERPRISE_PHASE_MAP, ...CORE_PHASE_MAP, ...SDLC_7STAGE_P
 const PHASE_CHAIN = ENTERPRISE_PHASE_CHAIN;
 
 const PHASE_AGENT_MAP = {};
-for (const p of [...SDLC_PHASES, ...CORE_PHASES, ...SDLC_7STAGE_PHASES]) {
+for (const p of [...SDLC_PHASES, ...SDLC_7STAGE_PHASES, ...CORE_PHASES]) {
   PHASE_AGENT_MAP[p.id] = p.agent;
 }
 
