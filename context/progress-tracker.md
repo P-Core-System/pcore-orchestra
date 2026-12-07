@@ -334,3 +334,15 @@ Update this file after every meaningful implementation change.
 - NEW undle/hooks/lib/domain/infrastructure/repositories/json-ticket-repository.js � JsonTicketRepository: file-backed TicketRepository using safe-write withLock, atomic tmp+rename.
 - Key files: undle/hooks/lib/domain/ddd-index.js, undle/hooks/lib/domain/shared-kernel/**, undle/hooks/lib/domain/contexts/**, undle/hooks/lib/domain/infrastructure/repositories/json-ticket-repository.js.
 - Impact: strategic DDD layer sits atop the existing tactical domain/ modules (constants, entities, state-machine, completion, store, evidence, review-queue). Bounded contexts enforce module boundaries; value objects guarantee immutability; aggregates encapsulate invariants; domain services hold stateless business logic; repositories define persistence contracts. All smoke tests pass: EntityId, Timestamp, Severity, Ticket transitions, SessionClaim, ClaimManagementService scope-conflict, JsonTicketRepository save/load.
+
+## 2026-12-07 — Weekly Orchestra Loop Review (implementer)
+
+- Closed 3 pcore-orchestra test failures:
+  1. core agent ids are orchestra-* — PHASE_AGENT_MAP processed SDLC_7STAGE_PHASES last, so plan->ai-trigger and review->review-agent overwrote core orchestra-planner/orchestra-reviewer, violating "Core wins on id collision" (phase-engine.js L50 comment). Reordered to [...SDLC_PHASES, ...SDLC_7STAGE_PHASES, ...CORE_PHASES] so core is applied last and wins plan/review.
+  2. syncWorkspaceIdentity refreshes stale slug when idle — detectProjectYamlInWorkspaces was called but never exported from context-detector.js (TypeError). Added + exported detectProjectYamlInWorkspaces(input) iterating input.workspace_roots via findProjectIdentity from project-identity.js, returning { root, path, format }.
+  3. syncWorkspaceIdentity skips full sync when orchestra active — same missing export, now fixed.
+- Byte-identical bundle/hooks/lib <-> bundle/opencode/hooks/lib mirrors preserved for both edited files (test-mirror-sync.js lib check: both edited files identical; pre-existing lib/constants.js drift in HEAD is out of scope, untouched).
+- npm test (test-adaptive-loop.js): all pass, including the two previously-failing syncWorkspaceIdentity tests and the core agent ids test.
+- Ordered-step evidence: question — done by planner (spec source logs/daily-orchestra-verification-2026-12-07.md); delete — pcore-trader untracked dir already absent, nothing removed; simplify — phase-engine reorder + context-detector export only; accelerate — npm test + test-mirror-sync run; automate — N/A (one-off fixes).
+- Key files: bundle/hooks/lib/phase-engine.js (+ opencode mirror), bundle/hooks/lib/context-detector.js (+ opencode mirror), context/progress-tracker.md.
+- Impact: getAgentForPhase("plan")/("review") return core agents again; syncWorkspaceIdentity no longer throws; mirror invariant intact for touched files.
