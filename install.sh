@@ -455,13 +455,15 @@ MERGE
   # Generate individual agent JSON configs for Kiro selector
   python3 "$ROOT/scripts/generate-kiro-agent-configs.py" "$KIRO"
 
-  # Create workspace symlink so all projects share the same agents
-  # Run from any project directory: ln -s ~/.kiro/agents .kiro/agents
-  echo ""
-  echo "  To share agents across projects, run in any project dir:"
-  echo "    ln -s ~/.kiro/agents .kiro/agents"
-  echo "  Or run from pcore root:"
-  echo "    ln -s ~/.kiro/agents ~/Documents/Project/pcore/.kiro/agents"
+  # Auto-create workspace symlink so all projects share the same global agents
+  # Kiro CLI is workspace-first; symlink makes global agents visible in every project
+  if [ -d "$PWD/.kiro" ] || [ "$PWD" != "$HOME" ]; then
+    if [ ! -e "$PWD/.kiro/agents" ]; then
+      ln -s "$KIRO/agents" "$PWD/.kiro/agents" 2>/dev/null &&         echo "  Linked: $PWD/.kiro/agents -> $KIRO/agents" ||         echo "  Note: Run 'ln -s $KIRO/agents .kiro/agents' in any project dir to share agents"
+    else
+      echo "  Note: $PWD/.kiro/agents already exists (not overwriting)"
+    fi
+  fi
 
   echo "  Kiro agents:    $KIRO/agents/"
 
