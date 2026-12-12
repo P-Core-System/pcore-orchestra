@@ -427,6 +427,63 @@ check("G exits 0", out.status === 0, out.stderr);
 s = readSession();
 check("G second fix cycle increments to 2", s.memory && s.memory.fix_cycles === 2, JSON.stringify(s.memory?.fix_cycles));
 
+
+// --- SDLC 7-stage phase token contract ------------------------------
+const sdlcPlan = evaluatePhaseOutcome(
+  mkState("plan", { loopMode: "sdlc-7stage" }),
+  mkInput("ISSUE_READY\nSCOPE_APPROVED\nSPEC_DRAFTED\nPLAN_READY")
+);
+check("sdlc-7stage plan + PLAN_READY -> advance", sdlcPlan.decision === "advance" && sdlcPlan.token === "PLAN_READY", JSON.stringify(sdlcPlan));
+
+const sdlcPlanNoToken = evaluatePhaseOutcome(
+  mkState("plan", { loopMode: "sdlc-7stage" }),
+  mkInput("Drafted the plan but forgot the handshake.")
+);
+check("sdlc-7stage plan without token -> block", sdlcPlanNoToken.decision === "block", JSON.stringify(sdlcPlanNoToken));
+
+const sdlcDesign = evaluatePhaseOutcome(
+  mkState("design", { loopMode: "sdlc-7stage" }),
+  mkInput("Architect reviewed. Tech Lead signs off.\nDESIGN_SIGNED_OFF")
+);
+check("sdlc-7stage design + DESIGN_SIGNED_OFF -> advance", sdlcDesign.decision === "advance" && sdlcDesign.token === "DESIGN_SIGNED_OFF", JSON.stringify(sdlcDesign));
+
+const sdlcBuild = evaluatePhaseOutcome(
+  mkState("build", { loopMode: "sdlc-7stage" }),
+  mkInput("Coding agent implemented. Engineer approved PR.\nBUILD_COMPLETE")
+);
+check("sdlc-7stage build + BUILD_COMPLETE -> advance", sdlcBuild.decision === "advance" && sdlcBuild.token === "BUILD_COMPLETE", JSON.stringify(sdlcBuild));
+
+const sdlcTest = evaluatePhaseOutcome(
+  mkState("test", { loopMode: "sdlc-7stage" }),
+  mkInput("QA agent ran tests. Auto-retry confirmed.\nTESTS_PASS\nTESTS_PASSING")
+);
+check("sdlc-7stage test + TESTS_PASS -> advance", sdlcTest.decision === "advance" && sdlcTest.token === "TESTS_PASS", JSON.stringify(sdlcTest));
+
+const sdlcReview = evaluatePhaseOutcome(
+  mkState("review", { loopMode: "sdlc-7stage" }),
+  mkInput("Review agent approved.\nREVIEW_APPROVED")
+);
+check("sdlc-7stage review + REVIEW_APPROVED -> advance", sdlcReview.decision === "advance" && sdlcReview.token === "REVIEW_APPROVED", JSON.stringify(sdlcReview));
+
+const sdlcDeploy = evaluatePhaseOutcome(
+  mkState("deploy", { loopMode: "sdlc-7stage" }),
+  mkInput("Release agent rolled out. Release Manager approved.\nDEPLOY_COMPLETE")
+);
+check("sdlc-7stage deploy + DEPLOY_COMPLETE -> advance", sdlcDeploy.decision === "advance" && sdlcDeploy.token === "DEPLOY_COMPLETE", JSON.stringify(sdlcDeploy));
+
+const sdlcOperate = evaluatePhaseOutcome(
+  mkState("operate", { loopMode: "sdlc-7stage" }),
+  mkInput("SRE agent: SLO healthy. SRE agent 2: escalation handled. On-call: incident closed.\nOPERATE_STEADY_STATE")
+);
+check("sdlc-7stage operate + OPERATE_STEADY_STATE -> advance", sdlcOperate.decision === "advance" && sdlcOperate.token === "OPERATE_STEADY_STATE", JSON.stringify(sdlcOperate));
+
+// SDLC 7-stage test phase with missing token blocks
+const sdlcTestNoToken = evaluatePhaseOutcome(
+  mkState("test", { loopMode: "sdlc-7stage" }),
+  mkInput("QA agent ran tests but did not emit the end token.")
+);
+check("sdlc-7stage test without token -> block", sdlcTestNoToken.decision === "block", JSON.stringify(sdlcTestNoToken));
+
 // no lock / tmp residue anywhere in the harness dir
 const dirty = residue().filter((f) => f.endsWith(".lock") || f.includes(".tmp."));
 check("no lock/tmp residue", dirty.length === 0, dirty.join(","));
