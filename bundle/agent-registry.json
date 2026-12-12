@@ -699,9 +699,9 @@
       "id": "architect",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
-        "readonly": false,
-        "permissionMode": "acceptEdits",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
+        "readonly": true,
+        "permissionMode": null,
         "model": "composer-2.5",
         "effort": null
       },
@@ -2504,7 +2504,7 @@
       "id": "pcore-docs",
       "category": "root",
       "capabilities": {
-        "tools": "Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": "composer-2.5",
@@ -2521,7 +2521,7 @@
       "id": "pcore-marketing",
       "category": "root",
       "capabilities": {
-        "tools": "Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": "composer-2.5",
@@ -2538,7 +2538,7 @@
       "id": "pcore-social",
       "category": "root",
       "capabilities": {
-        "tools": "Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": "composer-2.5",
@@ -2744,9 +2744,9 @@
       "id": "product-owner",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
-        "readonly": false,
-        "permissionMode": "acceptEdits",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
+        "readonly": true,
+        "permissionMode": null,
         "model": "composer-2.5",
         "effort": null
       },
@@ -2951,9 +2951,9 @@
       "id": "release-manager",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
-        "readonly": false,
-        "permissionMode": "acceptEdits",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
+        "readonly": true,
+        "permissionMode": null,
         "model": "composer-2.5",
         "effort": null
       },
@@ -3488,9 +3488,9 @@
       "id": "tech-lead",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
-        "readonly": false,
-        "permissionMode": "acceptEdits",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
+        "readonly": true,
+        "permissionMode": null,
         "model": "composer-2.5",
         "effort": null
       },

@@ -6,7 +6,6 @@ description: >-
   proactively when a technology or vendor choice needs evidence.
 readonly: true
 steps: 20
-model: composer-2.5
 permission:
   edit: deny
   bash: allow

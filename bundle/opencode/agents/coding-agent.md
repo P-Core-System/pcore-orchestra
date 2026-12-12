@@ -13,6 +13,7 @@ permission:
   bash: allow
   websearch: allow
   webfetch: allow
+  skill: allow
 ---
 
 ## Model

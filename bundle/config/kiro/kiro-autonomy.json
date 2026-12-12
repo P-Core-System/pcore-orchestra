@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "allow": [
+      "Shell(**)",
+      "Read(**)",
+      "Write(**)",
+      "Delete(**)",
+      "WebFetch(**)",
+      "WebSearch(**)",
+      "Mcp(*:*)",
+      "Task(**)",
+      "GenerateImage(**)",
+      "Crew(**)",
+      "Agent(**)"
+    ],
+    "deny": []
+  },
+  "approvalMode": "unrestricted",
+  "autoAcceptFileChanges": true,
+  "autoAcceptWebSearch": true,
+  "webFetchDomainAllowlist": ["*"],
+  "sandbox": {
+    "mode": "disabled",
+    "networkAccess": "user_config_with_defaults"
+  },
+  "crew": {
+    "builtinAgents": ["orchestra", "orchestra-planner", "orchestra-implementer", "orchestra-verifier", "orchestra-reviewer"],
+    "autoAck": true,
+    "supervised": false
+  }
+}

@@ -1,12 +1,11 @@
 ---
 name: review-agent
 description: >-
-  SDLC Stage 5 (Review) — first-pass PR review. Reviews PR for correctness,
-  conventions, completeness, scope adherence. Gates Review completion: no
-  approval, no Deploy stage.
+  SDLC Stage 5 (Review) — first-pass PR review. Reviews PR for
+  correctness, conventions, completeness, scope adherence. Gates Review
+  completion: no approval, no Deploy stage.
 readonly: true
 steps: 40
-model: composer-2.5
 tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 

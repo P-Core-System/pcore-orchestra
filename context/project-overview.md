@@ -2,7 +2,7 @@
 
 ## Overview
 
-P-Core Orchestra is a portable, ambient multi-agent workflow for **Cursor**, **OpenCode CLI**, and **Qoder CLI**. It automatically chains four specialized subagents — planner, implementer, verifier, reviewer — on build/fix/refactor prompts without requiring `/orchestra`. It integrates the **Six-File Context Methodology** so target projects with a `context/` folder give agents stable product, architecture, and workflow grounding across sessions.
+P-Core Orchestra is a portable, ambient multi-agent workflow for **Cursor**, **OpenCode CLI**, **Qoder CLI**, and **Kiro**. It automatically chains four specialized subagents — planner, implementer, verifier, reviewer — on build/fix/refactor prompts without requiring `/orchestra`. It integrates the **Six-File Context Methodology** so target projects with a `context/` folder give agents stable product, architecture, and workflow grounding across sessions.
 
 ## Goals
 
@@ -16,7 +16,7 @@ P-Core Orchestra is a portable, ambient multi-agent workflow for **Cursor**, **O
 ## Core User Flow
 
 1. Developer clones `pcore-orchestra` and runs `install.sh` (or `install.ps1`).
-2. Developer restarts the host — Cursor, OpenCode desktop/CLI, or a Qoder session — so hooks and the ambient plugin load.
+2. Developer restarts the host — Cursor, OpenCode desktop/CLI, Qoder session, or Kiro IDE — so hooks and the ambient plugin load.
 3. Developer opens any project; optionally runs `init-context.sh` to add six context files.
 4. Developer asks "fix the login bug" — ambient hooks (Cursor/Qoder) or the OpenCode conductor starts the planner.
 5. Hooks chain implementer → verifier → reviewer; `FIX_REQUIRED` loops back to implementer.
@@ -51,7 +51,7 @@ P-Core Orchestra is a portable, ambient multi-agent workflow for **Cursor**, **O
 
 ### Distribution
 
-- `install.sh` / `install.ps1` — global install, optional `--project` bridge.
+- `install.sh` / `install.ps1` — global install (Cursor, OpenCode, Qoder, **Kiro**, Claude Code, Codex), optional `--project` bridge.
 - `project-bridge/` — repo-local `.cursor/hooks.json` delegating to global hooks.
 - `scripts/init-context.sh` / `init-context.ps1` — scaffold context in target repos.
 
@@ -66,7 +66,7 @@ P-Core Orchestra is a portable, ambient multi-agent workflow for **Cursor**, **O
 
 ### In Scope
 
-- Hooks, subagents, skills, and rules for Cursor, OpenCode CLI, and Qoder CLI.
+- Hooks, subagents, skills, and rules for Cursor, OpenCode CLI, Qoder CLI, and Kiro IDE.
 - Node.js hook scripts (no Python runtime dependency).
 - Six-file context templates and bootstrap scripts.
 - Local read-only Studio dashboard (`server/` + `studio/`).
@@ -82,7 +82,7 @@ P-Core Orchestra is a portable, ambient multi-agent workflow for **Cursor**, **O
 ## Success Criteria
 
 1. `node ~/.cursor/hooks/orchestra-health.js` passes on a fresh install.
-2. A build/fix prompt auto-launches `orchestra-planner` without `/orchestra` in Cursor, OpenCode, and Qoder CLI.
+2. A build/fix prompt auto-launches `orchestra-planner` without `/orchestra` in Cursor, OpenCode, Qoder CLI, and Kiro IDE.
 3. `init-context.sh <dir>` creates six files + `AGENTS.md` without overwriting existing files.
 4. Opening a project with `context/` injects six-file read instructions at session start.
 5. Standalone git repo installs independently of any sibling project.

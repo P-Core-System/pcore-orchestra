@@ -4,7 +4,6 @@ description: >-
   Enterprise SDLC Phase 6,7 — Exercise scenario design, threat modeling for exercises, realistic attack paths, progressive difficulty, learning objectives.
 readonly: true
 steps: 20
-model: composer-2.5
 permission:
   edit: deny
   bash: allow

@@ -5,7 +5,6 @@ description: >-
   and review notes across P-Core System repos (pcore, pcore-assistant,
   pcore-brain, pcore-orchestra, pcore-monitor, pcore-webai, pcore-website,
   pcore-workspace). Follows Peter's latest main; branch -> PR -> merge -> deploy.
-model: composer-2.5
 steps: 40
 tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---

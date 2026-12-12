@@ -4,7 +4,6 @@ description: >-
   Pcore Trader — trader-ops analyst for pcore-trader (local clone
   /home/ubuntu/pcore/pcore-trader, version 2.3.2, DEMO). Reviews execution flow,
   SL/TP, risk clamps; monitors pcore-server services. DEMO only, live off.
-model: composer-2.5
 steps: 40
 tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---

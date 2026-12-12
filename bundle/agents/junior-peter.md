@@ -4,7 +4,6 @@ description: >-
   Junior Peter — owner, admin and coordinator of the OpenBot system on peter-pa.
   First point of contact; routes bigger work to the right agent or does it.
   Full access; owns OpenBot setup and ongoing ops.
-model: composer-2.5
 steps: 40
 tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---

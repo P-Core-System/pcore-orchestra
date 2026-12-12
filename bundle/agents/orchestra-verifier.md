@@ -5,7 +5,6 @@ description: >-
   Auto-chained by ambient orchestra hooks. Uses ai-workflow-rules.md verification
   checklist when present in the target project.
 readonly: true
-model: composer-2.5
 tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 

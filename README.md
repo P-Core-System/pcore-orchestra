@@ -1,6 +1,6 @@
 # P-Core Orchestra
 
-> Ambient multi-agent orchestration for **Cursor**, **OpenCode CLI**, **Qoder CLI**,
+> Ambient multi-agent orchestration for **Cursor**, **OpenCode CLI**, **Qoder CLI**, **Kiro**,
 > **Claude Code**, and **Codex CLI** — plan → implement → verify → review,
 > automatically on build/fix/refactor prompts
 
@@ -11,6 +11,7 @@
 [![Qoder CLI](https://img.shields.io/badge/Qoder-CLI-6C5CE7.svg)](https://qoder.com)
 [![Claude Code](https://img.shields.io/badge/Claude_Code-CLI-D97757.svg)](https://claude.com/claude-code)
 [![Codex CLI](https://img.shields.io/badge/Codex-CLI-10A37F.svg)](https://developers.openai.com/codex/)
+[![Kiro IDE](https://img.shields.io/badge/Kiro-IDE-000000.svg)](https://www.kiro.dev)
 [![Release](https://img.shields.io/github/v/release/P-Core-System/pcore-orchestra?label=release&color=6C5CE7)](https://github.com/P-Core-System/pcore-orchestra/releases/tag/v3.10.1)
 
 **Repository:** [github.com/P-Core-System/pcore-orchestra](https://github.com/P-Core-System/pcore-orchestra)
@@ -27,7 +28,7 @@
 git clone --branch v3.10.1 --depth 1 https://github.com/P-Core-System/pcore-orchestra.git
 cd pcore-orchestra
 bash install.sh
-# One host only: bash install.sh --cursor | --opencode | --qoder | --claude | --codex
+# One host only: bash install.sh --cursor | --opencode | --qoder | --kiro | --claude | --codex
 # Preview changes: bash install.sh --dry-run
 # Skip CLI upgrade: bash install.sh --skip-opencode-upgrade
 # Track latest (unstable) instead of a pinned tag: drop `--branch v3.10.1` to clone main
@@ -59,6 +60,7 @@ Orchestra auto-runs: **planner → implementer → verifier → reviewer**.
 | Qoder CLI | Latest | Optional; installs to `~/.qoder` (agents, skills, hooks in settings.json) |
 | Claude Code | Latest | Optional; installs to `~/.claude` (agents, skills, hooks in settings.json) |
 | Codex CLI | Latest | Optional; installs 160 TOML agents to `~/.codex/agents` (hooks stay unwired) |
+| Kiro IDE | Latest | Optional; installs hooks + agents + skills + rules to `~/.kiro/` (VS Code-based, mirrors Cursor install pattern). |
 | Git | 2.x | Version control |
 | Python 3 | Optional | Only for `ui-ux-pro-max` / design-system `search.py` scripts — not required for orchestra hooks |
 
@@ -110,7 +112,7 @@ Orchestra auto-detects `project.yaml` in any workspace and injects its identity 
 | **8 Hook Commands** | Session, prompt, subagent-stop, lifecycle, memory, quality-gate, stop, heartbeat |
 | **Six-File Context** | Stable grounding across sessions (JavaScript Mastery methodology) |
 | **Free Model Support** | OpenCode Zen free models + multi-key rotation + weekly dynamic refresh (`--schedule`) |
-| **Works With** | Cursor (IDE + CLI), OpenCode CLI, Qoder CLI, Claude Code, Codex CLI, DeepAI Code, any Node.js project; five hosts have installer support (`--cursor` / `--opencode` / `--qoder` / `--claude` / `--codex`), DeepAI Code runs the loop from the shared `orchestra-loop` skill + `AGENTS.md` (`node scripts/health-deepai.js`) — see `docs/orchestra-cross-platform.md` |
+| **Works With** | Cursor (IDE + CLI), OpenCode CLI, Qoder CLI, Kiro, Claude Code, Codex CLI, DeepAI Code, any Node.js project; six hosts have installer support (`--cursor` / `--opencode` / `--qoder` / `--claude` / `--codex`), DeepAI Code runs the loop from the shared `orchestra-loop` skill + `AGENTS.md` (`node scripts/health-deepai.js`) — see `docs/orchestra-cross-platform.md` |
 | **Install Skill** | `orchestra-install` — agents can install, verify, repair, or upgrade orchestra on any machine |
 
 ---
@@ -192,6 +194,28 @@ User: "fix the login bug"
 ~/.agents/skills/             # shared Agent Skills links (orchestra-loop, orchestra-install, UI, Cloudflare)
 ```
 Codex hooks stay unwired because `features.hooks` is still gated; the conductor drives phases with completion markers.
+
+### Kiro (global)
+
+~~~~~~~~~~~~~~~~~
+```
+~/.kiro/
+├── hooks/                    # 8 hook commands + lib/
+├── agents/                   # conductor + core phases + SDLC stage agents + specialists
+├── skills/orchestra-loop/    # orchestration skill
+├── skills-cursor/            # Cursor built-in skills
+├── rules/orchestra-loop.mdc  # always-on rule
+├── hooks.json                # event bindings
+├── cli-config.json           # CLI autonomy (unrestricted, full access)
+├── permissions.json          # tool permissions (merged)
+├── sandbox.json              # sandbox policy (disabled)
+├── kiro.yaml                 # Kiro config: crew agents, approval gates, MCP
+└── crew/                     # Built-in crew agents (19 orchestra agents)
+    └── orchestra-crew.yaml   # Orchestra conductor + core + SDLC stage agents
+```
+Kiro hooks stay byte-identical to Cursor (VS Code-based host). Spawn via **Task** tool + `subagent_type`; hooks auto-chain on `subagentStop`.
+
+**Built-in crew agents:** `kiro.yaml` + `crew/orchestra-crew.yaml` install orchestra agents as built-in Kiro crew alongside Kiro's native crew. All crew agents run with `approvalMode: unrestricted`, `autoAcceptFileChanges: true`, `autoAck: true`, `supervised: false` — full access, no per-turn approval prompts.
 
 ### Per-project (with context/)
 ```
@@ -504,6 +528,7 @@ bash install.sh --uninstall
 
 # Scope it: a single host, or add the Studio service teardown
 bash install.sh --uninstall --cursor
+bash install.sh --uninstall --kiro
 bash install.sh --uninstall --all --studio
 
 # Manual fallback (if you prefer, or if you installed from a different clone path):

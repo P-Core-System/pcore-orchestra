@@ -6,6 +6,7 @@ const {
   CLASSIFICATION_MULTISTEP_MIN_LENGTH,
   LOOP_MODE_CORE,
   LOOP_MODE_ENTERPRISE,
+  LOOP_MODE_SDLC_7STAGE,
 } = require("./constants.js");
 
 const QUESTION_ONLY_RE =
@@ -16,6 +17,9 @@ const OPT_OUT_RE =
 
 const ENTERPRISE_RE =
   /(?:^|\s)\/enterprise\b|\b(enterprise sdlc|full sdlc|full lifecycle|enterprise orchestra)\b/i;
+
+const SDLC_7STAGE_RE =
+  /(?:^|\s)\/(sdlc|7stage|sdlc-7stage)\b|\b(sdlc 7.stage|seven stage sdlc|sdlc pipeline)\b/i;
 
 const OPT_IN_EXPLICIT_RE =
   /(?:^|\s)\/orchestra\b|\b(orchestra loop|run orchestra|agent orchestra)\b/i;
@@ -56,8 +60,13 @@ function cleanGoal(text) {
   return text
     .replace(/^\/orchestra\s*/i, "")
     .replace(/^\/enterprise\s*/i, "")
+    .replace(/^\/sdlc\s*/i, "")
+    .replace(/^\/7stage\s*/i, "")
+    .replace(/^\/sdlc-7stage\s*/i, "")
     .replace(/\borchestra loop\b/gi, "")
     .replace(/\benterprise sdlc\b/gi, "")
+    .replace(/\bsdlc 7.stage\b/gi, "")
+    .replace(/\bsdlc pipeline\b/gi, "")
     .trim()
     .slice(0, GOAL_MAX_LENGTH);
 }
@@ -76,6 +85,17 @@ function isInformalOrShort(text, implement) {
 }
 
 function selectRoute(text, { explicit, implement, multiStep }) {
+  if (SDLC_7STAGE_RE.test(text)) {
+    return {
+      route: LOOP_MODE_SDLC_7STAGE,
+      routeReason: "explicit_sdlc_7stage",
+      clarifyNeeded: false,
+      inferFromContext: false,
+      informal: false,
+      greenfield: false,
+    };
+  }
+  
   if (ENTERPRISE_RE.test(text)) {
     return {
       route: LOOP_MODE_ENTERPRISE,
@@ -143,7 +163,9 @@ function buildIntake(goal, routeInfo) {
     informal: !!routeInfo.informal,
     greenfield: !!routeInfo.greenfield,
     plannerFirst: true,
-    firstAgent: routeInfo.greenfield ? "business-analyst" : "orchestra-planner",
+    firstAgent: routeInfo.greenfield ? "business-analyst" : 
+               routeInfo.route === LOOP_MODE_SDLC_7STAGE ? "ai-trigger" :
+               "orchestra-planner",
   };
   if (routeInfo.greenfield) {
     Object.assign(intake, buildGreenfieldIntakeMeta(goal));
@@ -168,15 +190,16 @@ function classifyPrompt(prompt, state) {
   const ambient = state.ambient !== false;
   const explicitCmd = /(?:^|\s)\/orchestra\b/i.test(text);
   const enterpriseCmd = /(?:^|\s)\/enterprise\b/i.test(text) || ENTERPRISE_RE.test(text);
-  const explicit = OPT_IN_EXPLICIT_RE.test(text) || explicitCmd;
+  const sdlcCmd = /(?:^|\s)\/(sdlc|7stage|sdlc-7stage)\b/i.test(text) || SDLC_7STAGE_RE.test(text);
+  const explicit = OPT_IN_EXPLICIT_RE.test(text) || explicitCmd || enterpriseCmd || sdlcCmd;
   const implement = IMPLEMENT_RE.test(text);
   const complexity = COMPLEXITY_RE.test(text);
 
-  if (QUESTION_ONLY_RE.test(text) && !implement && !explicitCmd && !enterpriseCmd) {
+  if (QUESTION_ONLY_RE.test(text) && !implement && !explicitCmd && !enterpriseCmd && !sdlcCmd) {
     return { activate: false, reason: "question_only" };
   }
 
-  if (OPT_OUT_RE.test(text) && !implement && !explicitCmd) {
+  if (OPT_OUT_RE.test(text) && !implement && !explicitCmd && !enterpriseCmd && !sdlcCmd) {
     return { activate: false, reason: "opt_out" };
   }
 
@@ -185,14 +208,14 @@ function classifyPrompt(prompt, state) {
     /\b(then|after that|also|next)\b/i.test(text) ||
     text.length > CLASSIFICATION_MULTISTEP_MIN_LENGTH;
 
-  if (!ambient && !explicit && !enterpriseCmd) {
+  if (!ambient && !explicit && !enterpriseCmd && !sdlcCmd) {
     return { activate: false, reason: "ambient_disabled" };
   }
 
-  if (explicit || implement || multiStep || enterpriseCmd || complexity) {
+  if (explicit || implement || multiStep || enterpriseCmd || sdlcCmd || complexity) {
     const goal = cleanGoal(text);
     const routeInfo = selectRoute(text, {
-      explicit: explicit || enterpriseCmd,
+      explicit: explicit || enterpriseCmd || sdlcCmd,
       implement,
       multiStep,
     });
@@ -203,15 +226,19 @@ function classifyPrompt(prompt, state) {
         ? "explicit"
         : enterpriseCmd
           ? "enterprise"
-          : routeInfo.routeReason === "greenfield_product"
-            ? "greenfield"
-            : routeInfo.routeReason === "complexity_signals"
-              ? "complexity"
-              : routeInfo.informal
-                ? "informal"
-                : implement
-                  ? "implement"
-                  : "multistep",
+          : sdlcCmd
+            ? "sdlc_7stage"
+            : routeInfo.routeReason === "greenfield_product"
+              ? "greenfield"
+              : routeInfo.routeReason === "complexity_signals"
+                ? "complexity"
+                : routeInfo.routeReason === "explicit_sdlc_7stage"
+                  ? "explicit_sdlc_7stage"
+                  : routeInfo.informal
+                    ? "informal"
+                    : implement
+                      ? "implement"
+                      : "multistep",
       goal,
       route: routeInfo.route,
       routeReason: routeInfo.routeReason,
@@ -238,6 +265,7 @@ module.exports = {
   OPT_OUT_RE,
   OPT_IN_EXPLICIT_RE,
   ENTERPRISE_RE,
+  SDLC_7STAGE_RE,
   COMPLEXITY_RE,
   IMPLEMENT_RE,
   TRIVIAL_RE,

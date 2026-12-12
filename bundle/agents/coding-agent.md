@@ -2,9 +2,9 @@
 name: coding-agent
 description: >-
   SDLC Stage 3 (Build) — implements the approved design. Writes code per
-  spec, follows project conventions, produces PR-ready changes. Gates Build
-  completion: no code, no PR for Engineer review.
-model: composer-2.5
+  spec, follows project conventions, produces PR-ready changes. Gates
+  Build completion: no code, no PR for Engineer review.
+readonly: false
 steps: 40
 tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---

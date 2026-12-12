@@ -4,9 +4,9 @@ description: >-
   SDLC Stage 1 (Plan) — approves scope and acceptance criteria. Owns the
   product backlog, decides WHAT to build and WHY. Gates entry to Design:
   no scope approval, no design work.
-permissionMode: acceptEdits
+disallowedTools: [Write, Edit, NotebookEdit]
 maxTurns: 40
-tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
+tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 
 ## Model

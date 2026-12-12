@@ -74,16 +74,31 @@ const CORE_PHASES = [
 const CORE_PHASE_IDS = CORE_PHASES.map((p) => p.id);
 
 // --- SDLC 7-stage pipeline (opt-in loop mode "sdlc-7stage") ---
-// PLAN→DESIGN→BUILD→TEST→REVIEW→DEPLOY→OPERATE. Only the BUILD stage writes
-// code (coding-agent is readonly: false); every other stage is readonly.
+// 22 sub-steps across 7 stages: PLAN→DESIGN→BUILD→TEST→REVIEW→DEPLOY→OPERATE
+// Each sub-step has its own agent and approval token. Only BUILD (coding-agent) writes code.
 const SDLC_7STAGE_PHASES = [
-  { id: "plan", category: "plan", agent: "ai-trigger", readonly: true },
-  { id: "design", category: "design", agent: "tech-lead", readonly: true },
-  { id: "build", category: "build", agent: "coding-agent", readonly: false },
-  { id: "test", category: "test", agent: "qa-agent", readonly: true },
-  { id: "review", category: "review", agent: "review-agent", readonly: true },
-  { id: "deploy", category: "deploy", agent: "release-agent", readonly: true },
-  { id: "operate", category: "operate", agent: "sre-agent", readonly: true },
+  // Stage 1: PLAN (3 sub-steps)
+  { id: "plan-issue-readiness", category: "plan", agent: "ai-trigger", readonly: true, stage: "plan", stageOrder: 1, stepOrder: 1 },
+  { id: "plan-scope-approval", category: "plan", agent: "product-owner", readonly: true, stage: "plan", stageOrder: 1, stepOrder: 2 },
+  { id: "plan-spec-drafting", category: "plan", agent: "architect", readonly: true, stage: "plan", stageOrder: 1, stepOrder: 3 },
+  // Stage 2: DESIGN (2 sub-steps)
+  { id: "design-spec-refinement", category: "design", agent: "architect", readonly: true, stage: "design", stageOrder: 2, stepOrder: 1 },
+  { id: "design-sign-off", category: "design", agent: "tech-lead", readonly: true, stage: "design", stageOrder: 2, stepOrder: 2 },
+  // Stage 3: BUILD (2 sub-steps)
+  { id: "build-implementation", category: "build", agent: "coding-agent", readonly: false, stage: "build", stageOrder: 3, stepOrder: 1 },
+  { id: "build-pr-approval", category: "build", agent: "engineer", readonly: true, stage: "build", stageOrder: 3, stepOrder: 2 },
+  // Stage 4: TEST (2 sub-steps)
+  { id: "test-qa-execution", category: "test", agent: "qa-agent", readonly: true, stage: "test", stageOrder: 4, stepOrder: 1 },
+  { id: "test-auto-retry", category: "test", agent: "auto-retry", readonly: true, stage: "test", stageOrder: 4, stepOrder: 2 },
+  // Stage 5: REVIEW (1 sub-step)
+  { id: "review-pr-review", category: "review", agent: "review-agent", readonly: true, stage: "review", stageOrder: 5, stepOrder: 1 },
+  // Stage 6: DEPLOY (2 sub-steps)
+  { id: "deploy-rollout", category: "deploy", agent: "release-agent", readonly: true, stage: "deploy", stageOrder: 6, stepOrder: 1 },
+  { id: "deploy-prod-approval", category: "deploy", agent: "release-manager", readonly: true, stage: "deploy", stageOrder: 6, stepOrder: 2 },
+  // Stage 7: OPERATE (3 sub-steps)
+  { id: "operate-slo-monitoring", category: "operate", agent: "sre-agent", readonly: true, stage: "operate", stageOrder: 7, stepOrder: 1 },
+  { id: "operate-incident-escalation", category: "operate", agent: "sre-agent-2", readonly: true, stage: "operate", stageOrder: 7, stepOrder: 2 },
+  { id: "operate-incident-ownership", category: "operate", agent: "on-call-engineer", readonly: true, stage: "operate", stageOrder: 7, stepOrder: 3 },
 ];
 
 const SDLC_7STAGE_PHASE_IDS = SDLC_7STAGE_PHASES.map((p) => p.id);
@@ -128,7 +143,7 @@ const PHASE_IDS = SDLC_PHASES.map((p) => p.id);
 
 // --- Quality gate IDs ---
 const QUALITY_GATES = [
-  "build", "tests", "coverage", "lint", "security",
+  "build", "tests", "covering", "lint", "security",
   "reviewer-approval", "docs-updated", "version-updated",
   "changelog-updated", "roadmap-updated", "memory-updated",
   "daily-journal-updated", "release-notes-updated", "tech-debt-recorded",
@@ -136,18 +151,42 @@ const QUALITY_GATES = [
 ];
 
 // --- Phase outcome contract ---
-// A core phase may only advance when its subagent emits one of these end
-// tokens. Enterprise SDLC phases have no token contract (warning only).
-// SDLC 7-stage tokens are layered on top; core wins the `review` collision
-// so the 4-step loop tokens are unchanged.
+// Each SDLC 7-stage sub-step must emit its specific end token to advance.
+// Stage exit tokens (PLAN_READY, DESIGN_SIGNED_OFF, etc.) are the final token of each stage.
 const SDLC_7STAGE_END_TOKENS = {
-  plan: ["PLAN_READY"],
-  design: ["DESIGN_SIGNED_OFF"],
-  build: ["BUILD_COMPLETE"],
-  test: ["TESTS_PASS"],
-  review: ["REVIEW_APPROVED"],
-  deploy: ["DEPLOY_COMPLETE"],
-  operate: ["OPERATE_STEADY_STATE"],
+  // Stage 1: PLAN
+  "plan-issue-readiness": ["ISSUE_READY"],
+  "plan-scope-approval": ["SCOPE_APPROVED"],
+  "plan-spec-drafting": ["SPEC_DRAFTED"],
+  // Stage 2: DESIGN
+  "design-spec-refinement": ["SPEC_REFINED"],
+  "design-sign-off": ["DESIGN_SIGNED_OFF"],
+  // Stage 3: BUILD
+  "build-implementation": ["CODE_READY"],
+  "build-pr-approval": ["PR_APPROVED"],
+  // Stage 4: TEST
+  "test-qa-execution": ["TESTS_PASS", "TESTS_FAIL"],
+  "test-auto-retry": ["TESTS_PASSING", "TESTS_FAILED_MAX_RETRIES"],
+  // Stage 5: REVIEW
+  "review-pr-review": ["REVIEW_APPROVED", "REVIEW_REJECTED"],
+  // Stage 6: DEPLOY
+  "deploy-rollout": ["ROLLOUT_COMPLETE", "ROLLOUT_FAILED"],
+  "deploy-prod-approval": ["RELEASE_APPROVED", "RELEASE_REJECTED"],
+  // Stage 7: OPERATE
+  "operate-slo-monitoring": ["SLO_HEALTHY", "SLO_DEGRADED", "SLO_BREACHED"],
+  "operate-incident-escalation": ["ESCALATION_HANDLED"],
+  "operate-incident-ownership": ["INCIDENT_CLOSED", "INCIDENT_ONGOING"],
+};
+
+// Stage exit tokens (for conductor stage management)
+const SDLC_7STAGE_STAGE_EXIT_TOKENS = {
+  plan: "PLAN_READY",
+  design: "DESIGN_SIGNED_OFF",
+  build: "BUILD_COMPLETE",
+  test: "TESTS_PASS",
+  review: "REVIEW_APPROVED",
+  deploy: "DEPLOY_COMPLETE",
+  operate: "OPERATE_STEADY_STATE",
 };
 
 const PHASE_END_TOKENS = {
@@ -250,6 +289,7 @@ module.exports = {
   SDLC_7STAGE_PHASES,
   SDLC_7STAGE_PHASE_IDS,
   SDLC_7STAGE_END_TOKENS,
+  SDLC_7STAGE_STAGE_EXIT_TOKENS,
   QUALITY_GATES,
   PHASE_END_TOKENS,
   PHASE_BLOCKED_EVENT,

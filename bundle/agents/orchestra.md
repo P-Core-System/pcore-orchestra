@@ -9,7 +9,6 @@ description: >-
 mode: primary
 readonly: true
 steps: 80
-model: composer-2.5
 reasoningEffort: low
 permission:
   task:

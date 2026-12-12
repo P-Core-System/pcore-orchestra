@@ -4,8 +4,8 @@ description: >-
   SDLC Stage 2 (Design) — signs off on design. Owns technical decisions,
   tech stack validation, and architecture review. Gates entry to Build: no
   design sign-off, no implementation work.
-permissionMode: acceptEdits
-tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
+disallowedTools: Write, Edit, NotebookEdit
+tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 
 ## Model

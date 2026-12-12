@@ -1,13 +1,12 @@
 ---
 name: release-agent
 description: >-
-  SDLC Stage 6 (Deploy) — rolls out releases behind feature flags. Executes
-  the deployment pipeline: build artifacts, staging validation, flagged
-  rollout, canary analysis. Gates Deploy completion: no rollout, no Deploy
-  sign-off.
+  SDLC Stage 6 (Deploy) — rolls out releases behind feature flags.
+  Executes the deployment pipeline: build artifacts, staging validation,
+  flagged rollout, canary analysis. Gates Deploy completion: no rollout,
+  no Deploy sign-off.
 readonly: true
 steps: 40
-model: composer-2.5
 tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 

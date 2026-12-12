@@ -21,6 +21,16 @@ const DEFAULT_BUDGET_MAP = {
 };
 
 const SELECTIVE_LOAD_KEYS = ['load', 'skip', 'phase_pointer_only', 'budget_tokens'];
+const PROJECT_YAML_NAME = "project.yaml";
+
+function detectProjectYamlInWorkspaces(input) {
+  const cwd = input && input.cwd ? input.cwd : process.cwd();
+  const p = path.resolve(cwd, PROJECT_YAML_NAME);
+  if (fs.existsSync(p)) {
+    return { root: path.dirname(p), projectYaml: p };
+  }
+  return null;
+}
 
 function safeRead(p) {
   try {
@@ -219,4 +229,5 @@ module.exports = {
   detectProjectYamlInWorkspaces: detectProjectYamlInWorkspaces,
   AMBIENT_CONTEXT: AMBIENT_CONTEXT,
   PARENT_HANDOFF_CONTEXT: PARENT_HANDOFF_CONTEXT,
+  detectProjectYamlInWorkspaces: detectProjectYamlInWorkspaces,
 };

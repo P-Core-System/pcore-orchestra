@@ -5,7 +5,6 @@ description: >-
   Defines technical foundation for implementation. Use proactively when this specialist's phase is active.
 readonly: true
 steps: 40
-model: grok-4.6
 tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 
