@@ -250,13 +250,15 @@ async function handleFixRequired(state) {
   const mode = normalizeLoopMode(loopMode);
   const phase = state.currentPhase;
 
-  // 7-stage: replay the build stage with coding-agent.
+  // 7-stage: return to the previous stage for fix (not always build).
+  // Per 7-Stage SDLC: "Return to previous stage with feedback."
   // Core: always replay implement with orchestra-implementer.
   let agentId;
   let fixPhase;
   if (mode === LOOP_MODE_SDLC_7STAGE) {
-    agentId = "coding-agent";
-    fixPhase = "build";
+    const prevPhase = getPrevPhase(state.currentPhase, state);
+    fixPhase = prevPhase || "build";
+    agentId = getAgentForPhase(fixPhase, state);
   } else {
     agentId = "orchestra-implementer";
     fixPhase = getImplementPhaseId(loopMode);
@@ -265,6 +267,31 @@ async function handleFixRequired(state) {
   state.currentPhase = fixPhase;
   if (!state.memory) state.memory = { ...DEFAULT_STATE.memory };
   state.memory.fix_cycles = (state.memory.fix_cycles || 0) + 1;
+  // Per-stage fix loop limit: max 3 fix loops per stage, then escalate.
+  state.memory.fixCyclesPerStage = state.memory.fixCyclesPerStage || {};
+  const stageKey = state.currentPhase;
+  state.memory.fixCyclesPerStage[stageKey] = (state.memory.fixCyclesPerStage[stageKey] || 0) + 1;
+  const stageFixLimit = 3;
+  if (state.memory.fixCyclesPerStage[stageKey] >= stageFixLimit) {
+    emitLifecycleEvent(state, "max_fix_loops", state.currentPhase, {
+      stage: stageKey,
+      fixCycles: state.memory.fixCyclesPerStage[stageKey],
+      limit: stageFixLimit,
+    });
+    recordOrchestrationRun(state, "max_fix_loops");
+    try { writeCycleReport(state, "max_fix_loops"); } catch {}
+    state.active = false;
+    state.currentPhase = "idle";
+    saveState(state);
+    if (state.runId && mcpServerStop) {
+      try { await mcpServerStop(state.runId); } catch {}
+    }
+    emit({
+      followup_message:
+        `SDLC 7-stage: max fix loops (${stageFixLimit}) reached for stage **${stageKey}**. Escalate to user — no further automatic fix replays for this stage.`,
+    });
+    return true;
+  }
   emitLifecycleEvent(state, "fix_required", state.currentPhase, {
     iteration: state.iteration,
     fix_cycle: state.memory.fix_cycles,
@@ -775,6 +802,50 @@ async function main() {
       iteration: state.iteration,
     });
     saveState(state);
+
+    // Auto-continue on missing end token (subagent hit max steps).
+    // Resume the same agent up to 5 times per stage, then escalate.
+    // The actual respawn is triggered by the conductor reading state;
+    // this hook only tracks attempts and emits the followup.
+    if (outcome.reason === "token-missing") {
+      state.memory.resumeAttemptsPerStage = state.memory.resumeAttemptsPerStage || {};
+      const stageKey = state.currentPhase;
+      state.memory.resumeAttemptsPerStage[stageKey] = (state.memory.resumeAttemptsPerStage[stageKey] || 0) + 1;
+      const resumeLimit = 5;
+      saveState(state);
+      if (state.memory.resumeAttemptsPerStage[stageKey] < resumeLimit) {
+        const runMode = normalizeLoopMode(state.loopMode);
+        const modeLabel = runMode === LOOP_MODE_ENTERPRISE ? "Enterprise" : runMode === LOOP_MODE_SDLC_7STAGE ? "SDLC 7-stage" : "Core";
+        const expectedLine = outcome.expected ? ` Expected end token: ${outcome.expected.join(" or ")}.` : "";
+        emit({
+          followup_message:
+            `${modeLabel} — subagent hit max steps without end token for phase **${state.currentPhase}**. Auto-continue (resume ${state.memory.resumeAttemptsPerStage[stageKey]}/${resumeLimit}). Re-launch **${subagentType}** with the same goal and task_id.${expectedLine}
+
+Goal: ${state.goal}`,
+        });
+        return;
+      }
+      // Resume limit reached — escalate.
+      emitLifecycleEvent(state, "max_resume_attempts", state.currentPhase, {
+        stage: stageKey,
+        resumeAttempts: state.memory.resumeAttemptsPerStage[stageKey],
+        limit: resumeLimit,
+      });
+      recordOrchestrationRun(state, "max_resume_attempts");
+      try { writeCycleReport(state, "max_resume_attempts"); } catch {}
+      state.active = false;
+      state.currentPhase = "idle";
+      saveState(state);
+      if (state.runId && mcpServerStop) {
+        try { await mcpServerStop(state.runId); } catch {}
+      }
+      emit({
+        followup_message:
+          `SDLC 7-stage: max resume attempts (${resumeLimit}) reached for stage **${stageKey}**. Escalate to user — subagent cannot produce its end token.`,
+      });
+      return;
+    }
+
     // Claude Code resumes the same subagent on decision:block and delivers
     // reason as its next instruction; Cursor/Qoder/OpenCode read a followup.
     emit(

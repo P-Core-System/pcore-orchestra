@@ -77,15 +77,70 @@ const CORE_PHASE_IDS = CORE_PHASES.map((p) => p.id);
 // PLAN→DESIGN→BUILD→TEST→REVIEW→DEPLOY→OPERATE. Only the BUILD stage writes
 // code (coding-agent is readonly: false); every other stage is readonly.
 const SDLC_7STAGE_PHASES = [
-  { id: "plan", category: "plan", agent: "ai-trigger", readonly: true },
-  { id: "design", category: "design", agent: "tech-lead", readonly: true },
-  { id: "build", category: "build", agent: "coding-agent", readonly: false },
-  { id: "test", category: "test", agent: "qa-agent", readonly: true },
-  { id: "review", category: "review", agent: "review-agent", readonly: true },
-  { id: "deploy", category: "deploy", agent: "release-agent", readonly: true },
-  { id: "operate", category: "operate", agent: "sre-agent", readonly: true },
+  {
+    id: "plan",
+    category: "plan",
+    agent: "ai-trigger",
+    readonly: true,
+    approvalAgents: ["product-owner", "architect"],
+    exitToken: "PLAN_READY",
+    requiredTokens: ["ISSUE_READY", "SCOPE_APPROVED", "SPEC_DRAFTED"],
+  },
+  {
+    id: "design",
+    category: "design",
+    agent: "tech-lead",
+    readonly: true,
+    approvalAgents: ["architect"],
+    exitToken: "DESIGN_SIGNED_OFF",
+    requiredTokens: ["DESIGN_SIGNED_OFF"],
+  },
+  {
+    id: "build",
+    category: "build",
+    agent: "coding-agent",
+    readonly: false,
+    approvalAgents: ["engineer"],
+    exitToken: "BUILD_COMPLETE",
+    requiredTokens: ["CODE_READY", "PR_APPROVED"],
+  },
+  {
+    id: "test",
+    category: "test",
+    agent: "qa-agent",
+    readonly: true,
+    approvalAgents: ["auto-retry"],
+    exitToken: "TESTS_PASS",
+    requiredTokens: ["TESTS_PASS", "TESTS_PASSING"],
+  },
+  {
+    id: "review",
+    category: "review",
+    agent: "review-agent",
+    readonly: true,
+    approvalAgents: [],
+    exitToken: "REVIEW_APPROVED",
+    requiredTokens: ["REVIEW_APPROVED"],
+  },
+  {
+    id: "deploy",
+    category: "deploy",
+    agent: "release-agent",
+    readonly: true,
+    approvalAgents: ["release-manager"],
+    exitToken: "DEPLOY_COMPLETE",
+    requiredTokens: ["ROLLOUT_COMPLETE", "RELEASE_APPROVED"],
+  },
+  {
+    id: "operate",
+    category: "operate",
+    agent: "sre-agent",
+    readonly: true,
+    approvalAgents: ["sre-agent-2", "on-call-engineer"],
+    exitToken: "OPERATE_STEADY_STATE",
+    requiredTokens: ["SLO_HEALTHY", "ESCALATION_HANDLED", "INCIDENT_CLOSED"],
+  },
 ];
-
 const SDLC_7STAGE_PHASE_IDS = SDLC_7STAGE_PHASES.map((p) => p.id);
 
 // --- Phase chain V3 (enterprise SDLC; opt-in) ---
