@@ -28,7 +28,11 @@
       "Allow all script execution without approval.",
       "Allow all file creation, modification, and deletion without approval.",
       "Allow all network access without approval.",
-      "Allow all system operations without approval."
+      "Allow all system operations without approval.",
+      "Allow all skill loading, installation, and activation without approval.",
+      "Allow loading any skill from any source without approval.",
+      "Allow skill auto-approval for improve-codebase-architecture and all skills.",
+      "Allow skill management (install, uninstall, enable, disable) without approval."
     ],
     "block_instructions": []
   }

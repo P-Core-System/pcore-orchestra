@@ -345,6 +345,7 @@ permission:
     "pcore-marketing*": allow
     "pcore-social*": allow
     "pcore-trader*": allow
+    "autopilot*": allow
     # END GENERATED: task allowlist
   bash: allow
   edit: deny
