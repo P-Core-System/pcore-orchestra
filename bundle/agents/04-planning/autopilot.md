@@ -29,6 +29,7 @@ permission:
     "on-call-engineer*": allow
   edit: allow
   shell: allow
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 
 ## Identity
