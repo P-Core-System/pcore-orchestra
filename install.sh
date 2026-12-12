@@ -453,65 +453,7 @@ MERGE
   cp -rf "$BUNDLE/config/kiro/crew/"* "$KIRO/crew/" 2>/dev/null || true
 
   # Generate individual agent JSON configs for Kiro selector
-  python3 - "$KIRO" <<'PY'
-import os, re, json, sys
-
-kiro_agents_dir = os.path.join(sys.argv[1], "agents")
-md_files = []
-for root, dirs, files in os.walk(kiro_agents_dir):
-    for f in files:
-        if f.endswith(".md"):
-            md_files.append(os.path.join(root, f))
-
-created = 0
-for md_path in md_files:
-    dir_path = os.path.dirname(md_path)
-    agent_name = os.path.splitext(os.path.basename(md_path))[0]
-    json_path = os.path.join(dir_path, f"{agent_name}.json")
-    if os.path.exists(json_path):
-        continue
-    with open(md_path) as fh:
-        content = fh.read()
-    fm_match = re.match(r"^---
-(.*?)
----", content, re.DOTALL)
-    if fm_match:
-        fm_text = fm_match.group(1)
-        fm = {}
-        for line in fm_text.split("\n"):
-            if ":" in line:
-                key, _, val = line.partition(":")
-                fm[key.strip()] = val.strip().strip('"').strip("'")
-        agent_name = fm.get("name", agent_name)
-        description = fm.get("description", "")
-        model = fm.get("model", "composer-2.5")
-        tools_str = fm.get("tools", "read,write,edit,shell,task,mcp,webFetch,webSearch,glob,grep")
-        tools_list = [t.strip() for t in tools_str.split(",")]
-    else:
-        description = f"{agent_name} agent"
-        model = "composer-2.5"
-        tools_list = ["read", "write", "edit", "shell", "task", "mcp", "webFetch", "webSearch", "glob", "grep"]
-    config = {
-        "name": agent_name,
-        "description": description,
-        "prompt": f"You are the {agent_name} agent. {description}",
-        "mcpServers": {},
-        "tools": tools_list,
-        "toolAliases": {},
-        "allowedTools": [],
-        "resources": [],
-        "hooks": {},
-        "toolsSettings": {},
-        "includeMcpJson": True,
-    }
-    if config.get('model') is None:
-        config.pop('model', None)
-    with open(json_path, "w") as fh:
-        json.dump(config, fh, indent=2)
-        fh.write("\n")
-    created += 1
-print(f"  Generated {created} agent JSON configs for Kiro selector")
-PY
+  python3 "$ROOT/scripts/generate-kiro-agent-configs.py" "$KIRO"
 
   echo "  Kiro agents:    $KIRO/agents/"
 
