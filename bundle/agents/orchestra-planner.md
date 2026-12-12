@@ -6,7 +6,6 @@ description: >-
   when the user does not say /orchestra. Auto-invoked by ambient orchestra hooks.
   Reads Six-File Context (context/*.md) when present in the workspace.
 readonly: true
-model: composer-2.5
 tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 

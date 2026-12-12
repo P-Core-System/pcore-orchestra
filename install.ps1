@@ -21,6 +21,7 @@ param(
   [switch]$Qoder,
   [switch]$Claude,
   [switch]$Codex,
+  [switch]$Kiro,
   [switch]$Project,
   [string]$ProjectDir,
   [switch]$ForceProject,
@@ -38,6 +39,7 @@ $OpenCodeDir = if ($env:OPENCODE_CONFIG_DIR) { $env:OPENCODE_CONFIG_DIR } else {
 $QoderDir = if ($env:QODER_CONFIG_DIR) { $env:QODER_CONFIG_DIR } else { Join-Path $env:USERPROFILE ".qoder" }
 $ClaudeDir = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $env:USERPROFILE ".claude" }
 $CodexDir = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE ".codex" }
+$KiroDir = if ($env:KIRO_CONFIG_DIR) { $env:KIRO_CONFIG_DIR } else { Join-Path $env:USERPROFILE ".kiro" }
 $AgentsSkills = if ($env:AGENTS_SKILLS) { $env:AGENTS_SKILLS } else { Join-Path $env:USERPROFILE ".agents\skills" }
 
 # Default: all if no flag
@@ -50,6 +52,7 @@ if ($All) {
   $Qoder = $true
   $Claude = $true
   $Codex = $true
+  $Kiro = $true
 }
 
 # -ProjectDir/-ForceProject imply -Project (mirrors install.sh --project-dir/--force-project)
@@ -298,6 +301,183 @@ console.log("  Merged hooks.json ->", destPath);
   Write-Host "  Cursor built-in: $CursorDir\skills-cursor\ (17 skills)"
   Write-Host "  Cursor autonomy: $CursorDir\cli-config.json + permissions.json + sandbox.json"
   Write-Host "  Agents skills:   $AgentsSkills\{orchestra-loop,prompt-intake,verification-before-completion,ui-ux-pro-max,brand,design-system,ui-styling,web-design-master}"
+}
+
+
+###############################################################################
+# Kiro IDE installation
+###############################################################################
+function Install-Kiro {
+  Write-Host "==> Installing P-Core Orchestra to $KiroDir"
+
+  if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+    Write-Error "Node.js 18+ required. Install from https://nodejs.org"
+  }
+
+  @(
+    (Join-Path $KiroDir "hooks\state"),
+    (Join-Path $KiroDir "agents"),
+    (Join-Path $KiroDir "skills"),
+    (Join-Path $KiroDir "skills-cursor"),
+    (Join-Path $KiroDir "rules")
+  ) | ForEach-Object { New-Item -ItemType Directory -Force -Path $_ | Out-Null }
+
+  Copy-Item (Join-Path $Bundle "hooks\orchestra-*.js") (Join-Path $KiroDir "hooks") -Force
+  $libDest = Join-Path $KiroDir "hooks\lib"
+  if (Test-Path $libDest) { Remove-Item $libDest -Recurse -Force }
+  Copy-Item (Join-Path $Bundle "hooks\lib") $libDest -Recurse -Force
+
+  # Default state (don't overwrite)
+  $stateDest = Join-Path $KiroDir "hooks\state\orchestra.json"
+  if (-not (Test-Path $stateDest)) {
+    $trackedState = Join-Path $Bundle "opencode\state\orchestra.json"
+    $hooksState = Join-Path $Bundle "hooks\state\orchestra.json"
+    if (Test-Path $trackedState) {
+      Copy-Item $trackedState $stateDest -Force
+    } elseif (Test-Path $hooksState) {
+      Copy-Item $hooksState $stateDest -Force
+    } else {
+      Set-Content -Path $stateDest -Value '{}' -Encoding UTF8
+    }
+  }
+  Copy-Item (Join-Path $Bundle "agents\orchestra.md") (Join-Path $KiroDir "agents") -Force -ErrorAction SilentlyContinue
+  Copy-Item (Join-Path $Bundle "agents\orchestra-*.md") (Join-Path $KiroDir "agents") -Force
+  $refSrc = Join-Path $Bundle "agents
+eferences"
+  if (Test-Path $refSrc) {
+    $refDest = Join-Path (Join-Path $KiroDir "agents") "references"
+    New-Item -ItemType Directory -Force -Path $refDest | Out-Null
+    Copy-Item (Join-Path $refSrc "*.md") $refDest -Force -ErrorAction SilentlyContinue
+  }
+  # Copy all enterprise agent directories
+  $agentDirs = Get-ChildItem -Path (Join-Path $Bundle "agents") -Directory
+  foreach ($agentDir in $agentDirs) {
+    $destDir = Join-Path (Join-Path $KiroDir "agents") $agentDir.Name
+    $null = robocopy $agentDir.FullName $destDir /E /NDL /NJH /NJS /NP
+  }
+  Copy-Item (Join-Path $Bundle "rules\orchestra-loop.mdc") (Join-Path $KiroDir "rules") -Force
+  Copy-Item (Join-Path $Bundle "ORCHESTRA.md") (Join-Path $KiroDir "ORCHESTRA.md") -Force
+
+  # Copy all Cloudflare skills
+  $skillDirs = Get-ChildItem -Path (Join-Path $Bundle "skills") -Directory
+  foreach ($skillDir in $skillDirs) {
+    $destDir = Join-Path (Join-Path $KiroDir "skills") $skillDir.Name
+    if (Test-Path $destDir) { Remove-Item $destDir -Recurse -Force }
+    $null = robocopy $skillDir.FullName $destDir /E /NDL /NJH /NJS /NP
+  }
+
+  # Copy all Cursor built-in skills
+  $scBundle = Join-Path $Bundle "skills-cursor"
+  if (Test-Path $scBundle) {
+    $scDirs = Get-ChildItem -Path $scBundle -Directory
+    foreach ($scDir in $scDirs) {
+      $destDir = Join-Path (Join-Path $KiroDir "skills-cursor") $scDir.Name
+      if (Test-Path $destDir) { Remove-Item $destDir -Recurse -Force }
+      $null = robocopy $scDir.FullName $destDir /E /NDL /NJH /NJS /NP
+    }
+  }
+
+  # Shared Agent Skills links
+  New-Item -ItemType Directory -Force -Path $AgentsSkills | Out-Null
+  foreach ($linkSkill in @(
+    "orchestra-loop", "orchestra-install", "prompt-intake", "verification-before-completion",
+    "ui-ux-pro-max", "brand", "design-system", "ui-styling", "web-design-master"
+  )) {
+    $srcSkill = Join-Path (Join-Path $KiroDir "skills") $linkSkill
+    $skillLink = Join-Path $AgentsSkills $linkSkill
+    if (Test-Path $srcSkill) {
+      if (Test-Path $skillLink) { Remove-Item $skillLink -Force -Recurse -ErrorAction SilentlyContinue }
+      New-Item -ItemType SymbolicLink -Path $skillLink -Target $srcSkill -Force -ErrorAction SilentlyContinue | Out-Null
+      if (-not (Test-Path $skillLink)) {
+        Copy-Item $srcSkill $skillLink -Recurse -Force
+      }
+    }
+  }
+
+  # Merge hooks.json
+  $mergeJs = @'
+const fs = require("fs");
+const path = require("path");
+const kiro = process.argv[2];
+const srcPath = process.argv[3];
+const destPath = path.join(kiro, "hooks.json");
+const src = JSON.parse(fs.readFileSync(srcPath, "utf8"));
+let dest = { version: 1, hooks: {} };
+if (fs.existsSync(destPath)) {
+  try { dest = JSON.parse(fs.readFileSync(destPath, "utf8")); } catch {}
+  dest.hooks = dest.hooks || {};
+}
+for (const [event, entries] of Object.entries(src.hooks || {})) {
+  const existing = dest.hooks[event] || [];
+  const names = new Set(existing.map((e) => e.command));
+  for (const entry of entries) {
+    if (!names.has(entry.command)) existing.push(entry);
+  }
+  dest.hooks[event] = existing;
+}
+fs.writeFileSync(destPath, JSON.stringify(dest, null, 2) + "\n");
+console.log("  Merged hooks.json ->", destPath);
+'@
+  $mergeFile = Join-Path $env:TEMP "orchestra-merge-hooks-kiro.js"
+  Set-Content -Path $mergeFile -Value $mergeJs -Encoding UTF8
+  node $mergeFile $KiroDir (Join-Path $Bundle "hooks.json")
+
+  # Also merge hooks into Kiro settings.json (PascalCase events)
+  $kiroMergeSettings = Join-Path $env:TEMP "orchestra-merge-kiro-settings.js"
+  Copy-Item (Join-Path $Root "scripts\merge-kiro-settings.js") $kiroMergeSettings -Force
+  node $kiroMergeSettings --kiro-home $KiroDir
+
+  # Autonomy: CLI + permissions.json + sandbox.json
+  node (Join-Path $Root "scripts\merge-autonomy-config.js") --cursor --cursor-home $KiroDir
+
+  # Kiro-specific config: kiro.yaml + crew agent definitions + full-access autonomy
+  $crewDir = Join-Path $KiroDir "crew"
+  New-Item -ItemType Directory -Force -Path $crewDir | Out-Null
+  Copy-Item (Join-Path $Bundle "config\kiro\kiro.yaml") (Join-Path $KiroDir "kiro.yaml") -Force -ErrorAction SilentlyContinue
+  Copy-Item (Join-Path $Bundle "config\kiro\kiro-autonomy.json") (Join-Path $KiroDir "cli-config.json") -Force -ErrorAction SilentlyContinue
+  Copy-Item (Join-Path $Bundle "config\kiro\kiro-permissions.json") (Join-Path $KiroDir "permissions.json") -Force -ErrorAction SilentlyContinue
+  Copy-Item (Join-Path $Bundle "config\kiro\kiro-sandbox.json") (Join-Path $KiroDir "sandbox.json") -Force -ErrorAction SilentlyContinue
+  $crewSrc = Join-Path $Bundle "config\kiro\crew"
+  if (Test-Path $crewSrc) {
+    Get-ChildItem -Path $crewSrc | ForEach-Object {
+      $dest = Join-Path $crewDir $_.Name
+      if ($_.PSIsContainer) {
+        Copy-Item $_.FullName $dest -Recurse -Force
+      } else {
+        Copy-Item $_.FullName $dest -Force
+      }
+    }
+  }
+
+  Write-Host "  Kiro agents:   $KiroDir\agents\orchestra-*.md"
+
+  # Generate agent JSON configs for Kiro selector
+  Get-ChildItem -Path (Join-Path $KiroDir "agents") -Recurse -Filter "*.md" | ForEach-Object {
+    $jsonPath = Join-Path (Split-Path -Parent $_.FullName) "$([System.IO.Path]::GetFileNameWithoutExtension($_.Name)).json"
+    if (-not (Test-Path $jsonPath)) {
+      $name = [System.IO.Path]::GetFileNameWithoutExtension($_.Name)
+      $config = @{
+        name = $name
+        description = "$name agent"
+        prompt = "You are the $name agent"
+        mcpServers = @{}
+        tools = @("read", "write", "edit", "shell", "task", "mcp", "webFetch", "webSearch", "glob", "grep")
+        toolAliases = @{}
+        allowedTools = @()
+        resources = @()
+        hooks = @{}
+        toolsSettings = @{}
+        includeMcpJson = $true
+      }
+      if ($config.ContainsKey('model')) {
+        $config.Remove('model')
+      }
+      $config | ConvertTo-Json -Depth 10 | Set-Content $jsonPath
+    }
+  }
+  Write-Host "  Kiro hooks:    $KiroDir\hooks"
+  Write-Host "  Kiro skills:   $KiroDir\skills\ (orchestra-loop + UI + Cloudflare)"
+  Write-Host "  Kiro rules:    $KiroDir\rules"
 }
 
 ###############################################################################
@@ -738,6 +918,7 @@ if ($DryRun) {
   if ($Qoder) { Write-Host "  - Qoder CLI" }
   if ($Claude) { Write-Host "  - Claude Code" }
   if ($Codex) { Write-Host "  - Codex CLI" }
+  if ($Kiro) { Write-Host "  - Kiro IDE" }
   if ($Project) { Write-Host "  - Project bridge" }
   if ($Mcp) { Write-Host "  - MCP server launcher (SDK into clone + hooks\lib shim)" }
   if ($Studio) { Write-Host "  - Studio dashboard" }
@@ -749,6 +930,7 @@ if ($OpenCode) { Install-OpenCode }
 if ($Qoder) { Install-Qoder }
 if ($Claude) { Install-Claude }
 if ($Codex) { Install-Codex }
+if ($Kiro) { Install-Kiro }
 
 if ($Project) {
   $target = Resolve-ProjectTarget
@@ -786,6 +968,10 @@ if ($Codex -and (Get-Command node -ErrorAction SilentlyContinue)) {
   Write-Host "==> Codex CLI health check"
   node (Join-Path $Root "scripts\health-codex.js") --home $CodexDir
 }
+if ($Kiro -and (Get-Command node -ErrorAction SilentlyContinue)) {
+  Write-Host "==> Kiro health check"
+  node (Join-Path $KiroDir "hooks\orchestra-health.js")
+}
 
 Write-Host ""
 Write-Host "============================================"
@@ -809,6 +995,11 @@ if ($Claude) {
 if ($Codex) {
   Write-Host "  Codex:    $CodexDir"
   Write-Host "            Use spawn_agent + agent_type; hooks stay unwired"
+}
+if ($Kiro) {
+  Write-Host "  Kiro:     $KiroDir"
+  Write-Host "            Restart Kiro IDE ? Settings ? Hooks"
+  Write-Host "            Autonomy: cli-config.json + permissions.json + sandbox.json"
 }
 if ($Cursor) {
   Write-Host "  Autonomy: Settings ? Agents ? Approvals ? Auto-review"

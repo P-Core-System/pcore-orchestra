@@ -10,13 +10,14 @@
 | Layer | Technology | Role |
 |-------|------------|------|
 | IDE integration | Cursor hooks API | `sessionStart`, `beforeSubmitPrompt`, `subagentStop`, `stop` |
+| IDE integration | Kiro hooks API | `sessionStart`, `beforeSubmitPrompt`, `subagentStop`, `stop` (mirrors Cursor — VS Code-based) |
 | Hook runtime | Node.js 18+ | Cross-platform hook scripts |
 | Agent definitions | Markdown frontmatter | `~/.cursor/agents/orchestra-*.md` |
 | Persistent state | JSON file | `~/.cursor/hooks/state/orchestra.json` |
 | Team session store | SQLite + JSON fallback | `team-sessions.db`, `session-store.js`, `team-claims.js`, `team-discussions.js` (partitioned by `project_slug`, JSON fallback when SQLite unavailable); `activations` table + `<state>/team-activations.jsonl` audit for post/wake auto-activation |
 | Team auto-activation | OpenCode synthetic API | `team-activation.js` + `opencode-synthetic.js` (+ byte-identical OpenCode mirrors): durable post/wake → `POST /api/session/{id}/synthetic`; group same-team or explicit `--to`/`wake.to`, sender excluded by claimKey + sessionId, stale/sessionless/no-URL skipped, `(eventKind,eventId,recipient,projectSlug)` reserved BEFORE send (at-most-once), sent/skipped/failed audit, 500-row cap, fail-open; kill switch `PCORE_TEAM_ACTIVATE=0`, URL from claim `server_url` / `PCORE_OPENCODE_SERVER_URL` |
 | Project context | Markdown six files | `context/*.md` in target repos |
-| Install | Bash + PowerShell | `install.sh`, `install.ps1`, `scripts/init-context.*`, `scripts/merge-autonomy-config.js` |
+| Install | Bash + PowerShell | `install.sh`, `install.ps1`, `scripts/init-context.*`, `scripts/merge-autonomy-config.js`; `--kiro` / `-Kiro` flag adds Kiro (`~/.kiro/`) |
 | Free-model ops | Bash + systemd/cron | `scripts/update-free-models.sh` (`--refresh`/`--apply`/`--check`/`--schedule`), `scripts/systemd/pcore-free-models.{service,timer}` (weekly OnCalendar; cron fallback) |
 | Repo scoping | `.ignore` + `.cursorignore` + `.gitignore` | Cross-tool ignore files prevent scanning `node_modules/`, `vendor/`, `venv/`, caches |
 | Harness observability | Node.js + JSON | `bundle/hooks/lib/harness-observability.js` — fail-open input/spawn/permission event log (`input.received`, `input.classified`, `spawn.attempted`, `spawn.result`, `permission.denied`), ring-capped `harness-observability.json`, `PCORE_STATE_DIR`-aware; byte-identical Cursor/OpenCode mirrors (invariant 18) |
@@ -87,6 +88,7 @@
 | Data | Location | Notes |
 |------|----------|-------|
 | Orchestra state | `~/.cursor/hooks/state/orchestra.json` | V3: full SDLC state, project management, versioning; session-namespaced keyed by session ID with `migrateToSessions()` |
+| Orchestra state (Kiro) | `~/.kiro/hooks/state/orchestra.json` | Same state layout as Cursor; Kiro hooks read `~/.kiro/hooks/state/orchestra.json` |
 | Conductor runs | `~/.config/opencode/hooks/state/conductor-runs/<ws>/<sid>/<tid>.json` | One atomic JSON per orchestra run; keyed by workspace (slug) + session + 12-hex task id (`conductor-state.js`) |
 | Conductor run index | `~/.config/opencode/hooks/state/conductor-runs/index.json` | `{ version, updated_at, runs: { "<ws>/<sid>/<tid>": {...} } }` registry of live sessions/tasks for `who`/`resume`/stall detection; run records carry roster fields (`member`/`team`/`role`/`claimKey`), filterable via `--member/--team` |
 | Team session claims | `<state>/team-sessions.json` (shared; legacy worktree file merged into reads) | Named member slots keyed by claimKey (`team/member/slug/sessionId`); live/heartbeat/released + 30-min stale pruning (`gc`); overlapping live scopes block with `SCOPE_CONFLICT`; written only via `session-claims.js` safe-write |

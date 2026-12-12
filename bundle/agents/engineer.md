@@ -6,7 +6,6 @@ description: >-
   Gates merge: no approval, no merge to main.
 readonly: true
 steps: 20
-model: composer-2.5
 tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 

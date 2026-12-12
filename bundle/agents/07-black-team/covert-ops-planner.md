@@ -4,7 +4,6 @@ description: >-
   Enterprise SDLC Phase 6,7 — Covert operation planning, stealth techniques, long-term persistence, advanced OPSEC, multi-stage campaigns.
 readonly: true
 steps: 20
-model: composer-2.5
 permission:
   edit: deny
   bash: allow

@@ -2,6 +2,14 @@
 
 # Progress Tracker
 
+- 2026-12-12 â€” Added Kiro agent selector configs + autopilot agent + specialist agents. Key files: bundle/agents/04-planning/autopilot.md (new autopilot agent), bundle/config/kiro/kiro.yaml (updated with autopilot + specialist agents), ~/.kiro/agents/**/*.json (202 agent JSON configs for Kiro selector), install.sh (JSON config generation in install_kiro), install.ps1 (JSON config generation in Install-Kiro). Impact: full-stack-engineer, nlp-engineer, autopilot, and all 178 orchestra agents now appear in Kiro's agent selector with full access. Orchestra conductor dynamically assigns specialists as needed.
+
+- 2026-12-12 â€” Fixed Kiro hooks.json matcher to include all 19 SDLC stage crew agents (ai-trigger, product-owner, coding-agent, qa-agent, auto-retry, review-agent, release-agent, sre-agent, sre-agent-2, on-call-engineer, etc.). Also added scripts/merge-kiro-settings.js for Kiro settings.json hook registration (PascalCase events like Qoder). Key files: bundle/hooks.json (matcher expanded to 44 agents), scripts/merge-kiro-settings.js (new), install.sh (settings merge wired), install.ps1 (settings merge wired). Impact: Kiro subagentStop/lifecycle/memory/hooks hooks now fire for every orchestra crew agent, not just the 4 core phases.
+
+- 2026-12-12 â€” Added Kiro built-in crew agents + full-access YAML config. Key files: bundle/config/kiro/{kiro.yaml,kiro-autonomy.json,kiro-permissions.json,kiro-sandbox.json,crew/orchestra-crew.yaml}, install.sh (kiro config + crew install/uninstall), install.ps1 (kiro config + crew install), docs/orchestra-cross-platform.md (Kiro crew section), README.md (Kiro crew tree). Impact: Kiro users get orchestra agents as built-in crew alongside native crew, with approvalMode: unrestricted, autoAcceptFileChanges: true, autoAck: true, supervised: false, sandbox.mode: disabled â€” full access with no per-turn approval prompts.
+
+- 2026-12-12 â€” Added Kiro as a supported orchestra host (VS Code-based, mirrors Cursor). Key files: install.sh (--kiro flag, install_kiro/uninstall_kiro/health_kiro), install.ps1 (-Kiro switch, Install-Kiro/Uninstall-Kiro), docs/orchestra-cross-platform.md (Kiro row + spawn section), README.md (badge + install command + setup section), context/project-overview.md, context/architecture.md, AGENTS.md. Impact: Kiro users can install Orchestra to ~/.kiro/ with hooks, agents, skills, rules, hooks.json, cli-config.json, permissions.json, sandbox.json; spawn via Task + subagent_type with auto-chaining via subagentStop hooks.
+
 - 2026-11-18 â€” Integrated the ordered five-step engineering algorithm across every route: core planner/reviewer plus 7-stage conductor, ai-trigger, review-agent, implementer and verifier, with generated host mirrors and propagation checks. Files: `bundle/agents/{orchestra,orchestra-planner,orchestra-implementer,orchestra-verifier,orchestra-reviewer,ai-trigger,review-agent}.md`, OpenCode conductor, generated agents, `scripts/test-agent-sync.js`. Impact: requirement ownership, safe deletion and simplification precede speed/automation, with actual execution evidence checked at review and safety/quality gates preserved. Also fixed Cursor/OpenCode installs (bash + PowerShell) to ship the SDLC stage agents the conductor references, and made uninstall remove them.
 
 SEE ALSO: older session logs archived at docs/archive/progress-tracker-2026-11-02.md (nothing deleted).
@@ -313,25 +321,25 @@ Update this file after every meaningful implementation change.
   Impact: teammates with an OpenCode server URL are woken automatically and exactly once per post/wake; failures never break the team channel, every decision is auditable, and `PCORE_TEAM_ACTIVATE=0` or the WS watch client remain the rollback/fallback paths.
   Ordered-step evidence (this feature): **question** â€” owner unknown â†’ Peter; endpoint contract checked against opencode.ai/api docs + local OpenCode v2.3.0 before coding; **delete** â€” nothing removed, `watch`/autostart preserved as fallback; **simplify** â€” two new libs only, existing claims/activations/JSONL reuse; **accelerate** â€” trigger after durable write, injected sender/runner in `test-team-activation.js` (35 checks) rather than a live server; **automate last** â€” kill switch `PCORE_TEAM_ACTIVATE=0`, pre-send dedupe, audit and `git revert` rollback added only after the prior steps held.
 
-## 2026-11-30 — Domain-Driven Design (DDD) layer for domain/
+## 2026-11-30 â€” Domain-Driven Design (DDD) layer for domain/
 
-- NEW undle/hooks/lib/domain/ddd-index.js — barrel export for all DDD building blocks: shared kernel (EntityId, Timestamp, Severity, DomainEvent), three bounded contexts (Orchestration, Team Sessions, Domain Events), and infrastructure adapters.
-- NEW undle/hooks/lib/domain/shared-kernel/value-object/entity-id.js — EntityId value object: immutable, value-equality, factory generate/from.
-- NEW undle/hooks/lib/domain/shared-kernel/value-object/timestamp.js — Timestamp value object: ISO-8601, chronological comparison, fail-open from().
-- NEW undle/hooks/lib/domain/shared-kernel/value-object/severity.js — Severity value object: LOW/MEDIUM/HIGH/CRITICAL, isAtLeast ordering.
-- NEW undle/hooks/lib/domain/shared-kernel/event/domain-event.js — DomainEvent base class: aggregateId, type, payload, timestamp, immutable.
-- NEW undle/hooks/lib/domain/contexts/orchestration/value-object/ticket-status.js — TicketStatus value object: DRAFT/READY/PLANNED/IN_PROGRESS/VERIFYING/REVIEW_PENDING/COMPLETED/FAILED/BLOCKED/CANCELLED, terminal check.
-- NEW undle/hooks/lib/domain/contexts/orchestration/aggregate/ticket.js — Ticket aggregate root: immutable, with() returns new instance, canTransitionTo(), isCompleted(), isBlocked().
-- NEW undle/hooks/lib/domain/contexts/orchestration/service/ticket-transition-service.js — TicketTransitionService domain service: stateless transition/reopen/canTransition/isTerminal logic.
-- NEW undle/hooks/lib/domain/contexts/orchestration/repository/ticket-repository.js — TicketRepository interface: save, findById, findByStatus, findAll, exists, delete.
-- NEW undle/hooks/lib/domain/contexts/team-sessions/value-object/claim-key.js — ClaimKey value object: team/member/slug/sessionId format, parsed components.
-- NEW undle/hooks/lib/domain/contexts/team-sessions/aggregate/session-claim.js — SessionClaim aggregate root: heartbeat(), release(), isStale(), scopesOverlap(), immutable with().
-- NEW undle/hooks/lib/domain/contexts/team-sessions/service/claim-management-service.js — ClaimManagementService domain service: canClaim(), findLiveSlot(), findStaleClaims(), isStale().
-- NEW undle/hooks/lib/domain/contexts/team-sessions/repository/session-claim-repository.js — SessionClaimRepository interface: save, findByClaimKey, findByMember, findByTeam, findAllLive, findStale, delete.
-- NEW undle/hooks/lib/domain/contexts/domain-events/value-object/event-type.js — EventType value object: closed set of 25 domain event types.
-- NEW undle/hooks/lib/domain/contexts/domain-events/aggregate/stored-event.js — StoredEvent aggregate root: id, aggregateId, type, payload, timestamp.
-- NEW undle/hooks/lib/domain/contexts/domain-events/repository/event-store-repository.js — EventStoreRepository interface: append, loadByAggregate, loadAll, loadSince, ringCap.
-- NEW undle/hooks/lib/domain/infrastructure/repositories/json-ticket-repository.js — JsonTicketRepository: file-backed TicketRepository using safe-write withLock, atomic tmp+rename.
+- NEW undle/hooks/lib/domain/ddd-index.js â€” barrel export for all DDD building blocks: shared kernel (EntityId, Timestamp, Severity, DomainEvent), three bounded contexts (Orchestration, Team Sessions, Domain Events), and infrastructure adapters.
+- NEW undle/hooks/lib/domain/shared-kernel/value-object/entity-id.js â€” EntityId value object: immutable, value-equality, factory generate/from.
+- NEW undle/hooks/lib/domain/shared-kernel/value-object/timestamp.js â€” Timestamp value object: ISO-8601, chronological comparison, fail-open from().
+- NEW undle/hooks/lib/domain/shared-kernel/value-object/severity.js â€” Severity value object: LOW/MEDIUM/HIGH/CRITICAL, isAtLeast ordering.
+- NEW undle/hooks/lib/domain/shared-kernel/event/domain-event.js â€” DomainEvent base class: aggregateId, type, payload, timestamp, immutable.
+- NEW undle/hooks/lib/domain/contexts/orchestration/value-object/ticket-status.js â€” TicketStatus value object: DRAFT/READY/PLANNED/IN_PROGRESS/VERIFYING/REVIEW_PENDING/COMPLETED/FAILED/BLOCKED/CANCELLED, terminal check.
+- NEW undle/hooks/lib/domain/contexts/orchestration/aggregate/ticket.js â€” Ticket aggregate root: immutable, with() returns new instance, canTransitionTo(), isCompleted(), isBlocked().
+- NEW undle/hooks/lib/domain/contexts/orchestration/service/ticket-transition-service.js â€” TicketTransitionService domain service: stateless transition/reopen/canTransition/isTerminal logic.
+- NEW undle/hooks/lib/domain/contexts/orchestration/repository/ticket-repository.js â€” TicketRepository interface: save, findById, findByStatus, findAll, exists, delete.
+- NEW undle/hooks/lib/domain/contexts/team-sessions/value-object/claim-key.js â€” ClaimKey value object: team/member/slug/sessionId format, parsed components.
+- NEW undle/hooks/lib/domain/contexts/team-sessions/aggregate/session-claim.js â€” SessionClaim aggregate root: heartbeat(), release(), isStale(), scopesOverlap(), immutable with().
+- NEW undle/hooks/lib/domain/contexts/team-sessions/service/claim-management-service.js â€” ClaimManagementService domain service: canClaim(), findLiveSlot(), findStaleClaims(), isStale().
+- NEW undle/hooks/lib/domain/contexts/team-sessions/repository/session-claim-repository.js â€” SessionClaimRepository interface: save, findByClaimKey, findByMember, findByTeam, findAllLive, findStale, delete.
+- NEW undle/hooks/lib/domain/contexts/domain-events/value-object/event-type.js â€” EventType value object: closed set of 25 domain event types.
+- NEW undle/hooks/lib/domain/contexts/domain-events/aggregate/stored-event.js â€” StoredEvent aggregate root: id, aggregateId, type, payload, timestamp.
+- NEW undle/hooks/lib/domain/contexts/domain-events/repository/event-store-repository.js â€” EventStoreRepository interface: append, loadByAggregate, loadAll, loadSince, ringCap.
+- NEW undle/hooks/lib/domain/infrastructure/repositories/json-ticket-repository.js â€” JsonTicketRepository: file-backed TicketRepository using safe-write withLock, atomic tmp+rename.
 - Key files: undle/hooks/lib/domain/ddd-index.js, undle/hooks/lib/domain/shared-kernel/**, undle/hooks/lib/domain/contexts/**, undle/hooks/lib/domain/infrastructure/repositories/json-ticket-repository.js.
 - Impact: strategic DDD layer sits atop the existing tactical domain/ modules (constants, entities, state-machine, completion, store, evidence, review-queue). Bounded contexts enforce module boundaries; value objects guarantee immutability; aggregates encapsulate invariants; domain services hold stateless business logic; repositories define persistence contracts. All smoke tests pass: EntityId, Timestamp, Severity, Ticket transitions, SessionClaim, ClaimManagementService scope-conflict, JsonTicketRepository save/load.
 

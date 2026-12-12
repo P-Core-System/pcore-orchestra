@@ -9,10 +9,11 @@ mode: subagent
 hidden: true
 steps: 40
 permission:
-  edit: allow
+  edit: deny
   bash: allow
   websearch: allow
   webfetch: allow
+  skill: allow
 ---
 
 ## Model

@@ -4,7 +4,6 @@ description: >-
   Enterprise SDLC Phase 6,7 — Advanced threat simulation, real-world attack campaigns, multi-vector attacks, persistence mechanisms, data exfiltration simulation.
 readonly: true
 steps: 20
-model: composer-2.5
 permission:
   edit: deny
   bash: allow

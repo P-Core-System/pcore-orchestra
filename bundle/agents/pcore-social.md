@@ -4,9 +4,8 @@ description: >-
   P-Core Social — social media manager for P-Core System channels (Facebook now,
   YouTube/TikTok later), Myanmar audience. Prepares content; publishes only when
   Peter OKs the post.
-model: composer-2.5
 steps: 30
-tools: Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 ## Role: P-Core Social (social media manager)
 

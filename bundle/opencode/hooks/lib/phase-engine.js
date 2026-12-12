@@ -10,6 +10,8 @@ const {
   LOOP_MODE_CORE,
   LOOP_MODE_ENTERPRISE,
   LOOP_MODE_SDLC_7STAGE,
+  SDLC_7STAGE_END_TOKENS,
+  SDLC_7STAGE_STAGE_EXIT_TOKENS,
 } = require("./constants.js");
 
 function buildPhaseChain(phases) {
@@ -22,6 +24,9 @@ function buildPhaseChain(phases) {
       agent: current.agent,
       category: current.category,
       readonly: current.readonly,
+      stage: current.stage,
+      stageOrder: current.stageOrder,
+      stepOrder: current.stepOrder,
       index: i,
       nextPhase: next ? next.id : "done",
       prevPhase: prev ? prev.id : null,
@@ -153,6 +158,21 @@ function getPhaseCategory(phaseId) {
   return info ? info.category : null;
 }
 
+function getPhaseStage(phaseId) {
+  const info = PHASE_MAP[phaseId];
+  return info ? info.stage : null;
+}
+
+function getPhaseStageOrder(phaseId) {
+  const info = PHASE_MAP[phaseId];
+  return info ? info.stageOrder : null;
+}
+
+function getPhaseStepOrder(phaseId) {
+  const info = PHASE_MAP[phaseId];
+  return info ? info.stepOrder : null;
+}
+
 function isDiscoveryPhase(phaseId) {
   return getPhaseCategory(phaseId) === "discovery";
 }
@@ -181,19 +201,121 @@ function isOperationsPhase(phaseId) {
   return getPhaseCategory(phaseId) === "operations";
 }
 
+function isSdlc7StagePhase(phaseId) {
+  return SDLC_7STAGE_PHASE_MAP[phaseId] !== undefined;
+}
+
+function isPlanStagePhase(phaseId) {
+  return getPhaseStage(phaseId) === "plan";
+}
+
+function isDesignStagePhase(phaseId) {
+  return getPhaseStage(phaseId) === "design";
+}
+
+function isBuildStagePhase(phaseId) {
+  return getPhaseStage(phaseId) === "build";
+}
+
+function isTestStagePhase(phaseId) {
+  return getPhaseStage(phaseId) === "test";
+}
+
+function isReviewStagePhase(phaseId) {
+  return getPhaseStage(phaseId) === "review";
+}
+
+function isDeployStagePhase(phaseId) {
+  return getPhaseStage(phaseId) === "deploy";
+}
+
+function isOperateStagePhase(phaseId) {
+  return getPhaseStage(phaseId) === "operate";
+}
+
 function isReadonlyPhase(phaseId) {
   const info = PHASE_MAP[phaseId];
   return info ? info.readonly : true;
-}
-
-function isSdlc7StagePhase(phaseId) {
-  return SDLC_7STAGE_PHASE_MAP[phaseId] !== undefined;
 }
 
 function getImplementPhaseId(mode) {
   return normalizeLoopMode(mode) === LOOP_MODE_ENTERPRISE
     ? "implementation"
     : "implement";
+}
+
+/**
+ * Check if a subagent output contains the required end token for a phase.
+ * Returns the matched token or null if not found.
+ */
+function checkPhaseEndToken(phaseId, output) {
+  const tokens = SDLC_7STAGE_END_TOKENS[phaseId];
+  if (!tokens) return null;
+  for (const token of tokens) {
+    if (output && output.includes(token)) {
+      return token;
+    }
+  }
+  return null;
+}
+
+/**
+ * Check if a stage has completed by finding its exit token in the output.
+ * Returns the stage name if completed, null otherwise.
+ */
+function checkStageExitToken(output) {
+  if (!output) return null;
+  for (const [stage, token] of Object.entries(SDLC_7STAGE_STAGE_EXIT_TOKENS)) {
+    if (output.includes(token)) {
+      return stage;
+    }
+  }
+  return null;
+}
+
+/**
+ * Get the expected end tokens for a phase.
+ */
+function getExpectedEndTokens(phaseId) {
+  return SDLC_7STAGE_END_TOKENS[phaseId] || [];
+}
+
+/**
+ * Get the stage exit token for a stage.
+ */
+function getStageExitToken(stage) {
+  return SDLC_7STAGE_STAGE_EXIT_TOKENS[stage] || null;
+}
+
+/**
+ * Check if we're at the last step of a stage.
+ */
+function isLastStepOfStage(phaseId, state) {
+  const phaseInfo = PHASE_MAP[phaseId];
+  if (!phaseInfo || !phaseInfo.stage) return false;
+  
+  const phases = getPhasesForState(state);
+  const stagePhases = phases.filter(p => p.stage === phaseInfo.stage);
+  const lastStep = stagePhases[stagePhases.length - 1];
+  return phaseId === lastStep.id;
+}
+
+/**
+ * Get the next stage after the current stage.
+ */
+function getNextStage(currentStage) {
+  const stages = ["plan", "design", "build", "test", "review", "deploy", "operate"];
+  const idx = stages.indexOf(currentStage);
+  if (idx === -1 || idx === stages.length - 1) return null;
+  return stages[idx + 1];
+}
+
+/**
+ * Get all phase IDs for a given stage.
+ */
+function getPhaseIdsForStage(stage, state) {
+  const phases = getPhasesForState(state);
+  return phases.filter(p => p.stage === stage).map(p => p.id);
 }
 
 function advancePhase(state) {
@@ -254,6 +376,9 @@ module.exports = {
   getNextPhase,
   getPrevPhase,
   getPhaseCategory,
+  getPhaseStage,
+  getPhaseStageOrder,
+  getPhaseStepOrder,
   getImplementPhaseId,
   isDiscoveryPhase,
   isDesignPhase,
@@ -262,8 +387,22 @@ module.exports = {
   isQualityPhase,
   isReleasePhase,
   isOperationsPhase,
-  isReadonlyPhase,
   isSdlc7StagePhase,
+  isPlanStagePhase,
+  isDesignStagePhase,
+  isBuildStagePhase,
+  isTestStagePhase,
+  isReviewStagePhase,
+  isDeployStagePhase,
+  isOperateStagePhase,
+  isReadonlyPhase,
+  checkPhaseEndToken,
+  checkStageExitToken,
+  getExpectedEndTokens,
+  getStageExitToken,
+  isLastStepOfStage,
+  getNextStage,
+  getPhaseIdsForStage,
   advancePhase,
   reviewerNeedsFix,
 };

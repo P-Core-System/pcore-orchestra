@@ -4,7 +4,6 @@ description: >-
   Enterprise SDLC Phase 6,7 — White team exercise control, scenario management, rules of engagement enforcement, safe-word handling, exercise coordination, timeline management.
 readonly: true
 steps: 20
-model: composer-2.5
 permission:
   edit: deny
   bash: allow

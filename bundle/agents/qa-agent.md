@@ -4,10 +4,11 @@ description: >-
   SDLC Stage 4 (Test) — writes and runs tests. Creates test suites per
   plan, runs them, reports pass/fail with evidence. Gates Test completion:
   no tests, no test pass.
-model: composer-2.5
+readonly: false
 steps: 40
 tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
+
 ## Model
 
 Inherits global model from opencode.json. No per-agent override.

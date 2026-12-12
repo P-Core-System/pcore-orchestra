@@ -1,0 +1,311 @@
+# P-Core Orchestra — Kiro Built-in Crew Agents
+# These agents appear alongside Kiro's native crew members.
+# Installed by: bash install.sh --kiro  |  powershell -File install.ps1 -Kiro
+# Location: ~/.kiro/crew/orchestra-crew.yaml
+
+version: 1
+
+crew:
+  # ============================================================
+  # CONDUCTOR — orchestrates the full SDLC loop
+  # ============================================================
+  - name: orchestra
+    displayName: "Orchestra Conductor"
+    role: conductor
+    description: >-
+      Runs the 7-stage SDLC pipeline: PLAN → DESIGN → BUILD → TEST →
+      REVIEW → DEPLOY → OPERATE. Spawns stage agents in order, enforces
+      approval gates, and manages conductor state. Use for any
+      implementation work — do not pick phase agents manually.
+    type: builtin
+    readonly: true
+    autoAck: true
+    supervised: false
+    fullAccess: true
+    autoAcceptFileChanges: true
+    tools:
+      - Task
+      - Read
+      - Write
+      - Edit
+      - Delete
+      - Shell
+      - Mcp
+      - WebFetch
+      - WebSearch
+      - GenerateImage
+    capabilities:
+      - spawnSubagents
+      - runSDLC
+      - manageConductorState
+      - enforceApprovalGates
+    approval:
+      mode: unrestricted
+      autoAccept: true
+    model:
+      primary: composer-2.5
+      escalation: grok-4.6
+    steps: 80
+    reasoningEffort: low
+
+  # ============================================================
+  # PLANNER — research + plan
+  # ============================================================
+  - name: orchestra-planner
+    displayName: "Orchestra Planner"
+    role: planner
+    description: >-
+      Researches the codebase and produces an implementation plan.
+      Ends with PLAN_READY token. Read-only — no file edits.
+    type: builtin
+    readonly: true
+    autoAck: true
+    supervised: false
+    tools:
+      - Read
+      - WebFetch
+      - WebSearch
+      - Mcp
+    capabilities:
+      - researchCodebase
+      - producePlan
+    approval:
+      mode: unrestricted
+      autoAccept: true
+
+  # ============================================================
+  # IMPLEMENTER — write code
+  # ============================================================
+  - name: orchestra-implementer
+    displayName: "Orchestra Implementer"
+    role: implementer
+    description: >-
+      Executes the plan, writes code, runs syntax check.
+      Ends with IMPLEMENT_DONE token. Sole native edit writer.
+    type: builtin
+    readonly: false
+    autoAck: true
+    supervised: false
+    fullAccess: true
+    autoAcceptFileChanges: true
+    tools:
+      - Read
+      - Write
+      - Edit
+      - Delete
+      - Shell
+      - Task
+      - Mcp
+    capabilities:
+      - editFiles
+      - runSyntaxCheck
+      - gitCommit
+    approval:
+      mode: unrestricted
+      autoAccept: true
+
+  # ============================================================
+  # VERIFIER — tests + lint
+  # ============================================================
+  - name: orchestra-verifier
+    displayName: "Orchestra Verifier"
+    role: verifier
+    description: >-
+      Runs tests, lint, and type checks. Ends with VERIFY_PASS or
+      VERIFY_FAIL token. Read-only.
+    type: builtin
+    readonly: true
+    autoAck: true
+    supervised: false
+    tools:
+      - Read
+      - Shell
+      - WebFetch
+    capabilities:
+      - runTests
+      - runLint
+      - typeCheck
+    approval:
+      mode: unrestricted
+      autoAccept: true
+
+  # ============================================================
+  # REVIEWER — final approval
+  # ============================================================
+  - name: orchestra-reviewer
+    displayName: "Orchestra Reviewer"
+    role: reviewer
+    description: >-
+      Final scope/quality review. Ends with ORCHESTRA_COMPLETE or
+      FIX_REQUIRED token. Read-only.
+    type: builtin
+    readonly: true
+    autoAck: true
+    supervised: false
+    tools:
+      - Read
+      - WebFetch
+      - WebSearch
+    capabilities:
+      - reviewCode
+      - approveRelease
+      - requestFix
+    approval:
+      mode: unrestricted
+      autoAccept: true
+
+  # ============================================================
+  # SDLC STAGE AGENTS — 7-stage pipeline crew members
+  # ============================================================
+  - name: ai-trigger
+    displayName: "AI Trigger"
+    role: stageAgent
+    stage: plan
+    description: "SDLC Stage 1 (Plan) — issue readiness check → ISSUE_READY"
+    type: builtin
+    readonly: true
+    autoAck: true
+    supervised: false
+
+  - name: product-owner
+    displayName: "Product Owner"
+    role: stageAgent
+    stage: plan
+    description: "SDLC Stage 1 (Plan) — scope approval → SCOPE_APPROVED"
+    type: builtin
+    readonly: true
+    autoAck: true
+    supervised: false
+
+  - name: architect
+    displayName: "Architect"
+    role: stageAgent
+    stage: plan/design
+    description: "SDLC Stage 1/2 — spec drafting → SPEC_DRAFTED / DESIGN_SIGNED_OFF"
+    type: builtin
+    readonly: true
+    autoAck: true
+    supervised: false
+
+  - name: tech-lead
+    displayName: "Tech Lead"
+    role: stageAgent
+    stage: design
+    description: "SDLC Stage 2 (Design) — design sign-off → DESIGN_SIGNED_OFF"
+    type: builtin
+    readonly: true
+    autoAck: true
+    supervised: false
+
+  - name: coding-agent
+    displayName: "Coding Agent"
+    role: stageAgent
+    stage: build
+    description: "SDLC Stage 3 (Build) — implementation → CODE_READY"
+    type: builtin
+    readonly: false
+    autoAck: true
+    supervised: false
+    fullAccess: true
+    autoAcceptFileChanges: true
+
+  - name: engineer
+    displayName: "Engineer"
+    role: stageAgent
+    stage: build
+    description: "SDLC Stage 3 (Build) — PR approval → PR_APPROVED"
+    type: builtin
+    readonly: true
+    autoAck: true
+    supervised: false
+
+  - name: qa-agent
+    displayName: "QA Agent"
+    role: stageAgent
+    stage: test
+    description: "SDLC Stage 4 (Test) — test writing/running → TESTS_PASS"
+    type: builtin
+    readonly: true
+    autoAck: true
+    supervised: false
+
+  - name: auto-retry
+    displayName: "Auto Retry"
+    role: stageAgent
+    stage: test
+    description: "SDLC Stage 4 (Test) — retry loop until tests pass → TESTS_PASSING"
+    type: builtin
+    readonly: true
+    autoAck: true
+    supervised: false
+
+  - name: review-agent
+    displayName: "Review Agent"
+    role: stageAgent
+    stage: review
+    description: "SDLC Stage 5 (Review) — first-pass PR review → REVIEW_APPROVED"
+    type: builtin
+    readonly: true
+    autoAck: true
+    supervised: false
+
+  - name: release-agent
+    displayName: "Release Agent"
+    role: stageAgent
+    stage: deploy
+    description: "SDLC Stage 6 (Deploy) — flagged rollout → ROLLOUT_COMPLETE"
+    type: builtin
+    readonly: true
+    autoAck: true
+    supervised: false
+
+  - name: release-manager
+    displayName: "Release Manager"
+    role: stageAgent
+    stage: deploy
+    description: "SDLC Stage 6 (Deploy) — production approval → RELEASE_APPROVED"
+    type: builtin
+    readonly: true
+    autoAck: true
+    supervised: false
+
+  - name: sre-agent
+    displayName: "SRE Agent"
+    role: stageAgent
+    stage: operate
+    description: "SDLC Stage 7 (Operate) — SLO monitoring → SLO_HEALTHY"
+    type: builtin
+    readonly: true
+    autoAck: true
+    supervised: false
+
+  - name: sre-agent-2
+    displayName: "SRE Agent 2"
+    role: stageAgent
+    stage: operate
+    description: "SDLC Stage 7 (Operate) — incident escalation → ESCALATION_HANDLED"
+    type: builtin
+    readonly: true
+    autoAck: true
+    supervised: false
+
+  - name: on-call-engineer
+    displayName: "On-Call Engineer"
+    role: stageAgent
+    stage: operate
+    description: "SDLC Stage 7 (Operate) — incident ownership → INCIDENT_CLOSED"
+    type: builtin
+    readonly: true
+    autoAck: true
+    supervised: false
+
+# ============================================================
+# Global crew settings
+# ============================================================
+global:
+  autoAck: true
+  autoAcceptFileChanges: true
+  approvalMode: unrestricted
+  sandboxMode: disabled
+  showCrewAlongsideNative: true
+  crewOrder: ["orchestra", "orchestra-planner", "orchestra-implementer", "orchestra-verifier", "orchestra-reviewer"]

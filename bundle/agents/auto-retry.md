@@ -6,7 +6,6 @@ description: >-
   and re-runs until checks pass or max retries exhausted.
 readonly: true
 steps: 20
-model: composer-2.5
 tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 

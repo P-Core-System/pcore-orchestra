@@ -1,0 +1,271 @@
+version: 1
+autonomy:
+  approvalMode: unrestricted
+  autoAcceptFileChanges: true
+  autoAcceptWebSearch: true
+  autoAck: true
+  sandbox:
+    mode: disabled
+    networkAccess: user_config_with_defaults
+mcp:
+  servers:
+    orchestra:
+      command: node
+      args:
+      - /path/to/pcore-orchestra/scripts/mcp-server.js
+      - --root
+      - .
+      env:
+        PCORE_ORCHESTRA_REPO: /path/to/pcore-orchestra
+      autoRun: true
+crew:
+  builtin:
+  - name: orchestra
+    description: "Orchestra conductor \u2014 runs the 7-stage SDLC pipeline: PLAN\
+      \ \u2192 DESIGN \u2192 BUILD \u2192 TEST \u2192 REVIEW \u2192 DEPLOY \u2192\
+      \ OPERATE"
+    type: conductor
+    readonly: true
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: orchestra-planner
+    description: "Planner \u2014 researches codebase, produces implementation plan\
+      \ ending in PLAN_READY"
+    type: planner
+    readonly: true
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: orchestra-implementer
+    description: "Implementer \u2014 writes code, runs syntax check, ends in IMPLEMENT_DONE"
+    type: implementer
+    readonly: false
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: orchestra-verifier
+    description: "Verifier \u2014 runs tests, lint, type check, ends in VERIFY_PASS\
+      \ or VERIFY_FAIL"
+    type: verifier
+    readonly: true
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: orchestra-reviewer
+    description: "Reviewer \u2014 final scope/quality review, ends in ORCHESTRA_COMPLETE\
+      \ or FIX_REQUIRED"
+    type: reviewer
+    readonly: true
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: autopilot
+    description: "Autopilot \u2014 fully autonomous orchestration mode, runs complete\
+      \ SDLC without human intervention"
+    type: autopilot
+    readonly: false
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: ai-trigger
+    description: "SDLC Stage 1 (Plan) \u2014 issue readiness check \u2192 ISSUE_READY"
+    type: stageAgent
+    stage: plan
+    readonly: true
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: product-owner
+    description: "SDLC Stage 1 (Plan) \u2014 scope approval \u2192 SCOPE_APPROVED"
+    type: stageAgent
+    stage: plan
+    readonly: true
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: architect
+    description: "SDLC Stage 1/2 \u2014 spec drafting \u2192 SPEC_DRAFTED / DESIGN_SIGNED_OFF"
+    type: stageAgent
+    stage: plan/design
+    readonly: true
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: tech-lead
+    description: "SDLC Stage 2 (Design) \u2014 design sign-off \u2192 DESIGN_SIGNED_OFF"
+    type: stageAgent
+    stage: design
+    readonly: true
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: coding-agent
+    description: "SDLC Stage 3 (Build) \u2014 implementation \u2192 CODE_READY"
+    type: stageAgent
+    stage: build
+    readonly: false
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: engineer
+    description: "SDLC Stage 3 (Build) \u2014 PR approval \u2192 PR_APPROVED"
+    type: stageAgent
+    stage: build
+    readonly: true
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: qa-agent
+    description: "SDLC Stage 4 (Test) \u2014 test writing/running \u2192 TESTS_PASS"
+    type: stageAgent
+    stage: test
+    readonly: true
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: auto-retry
+    description: "SDLC Stage 4 (Test) \u2014 auto retry loop until tests pass \u2192\
+      \ TESTS_PASSING"
+    type: stageAgent
+    stage: test
+    readonly: true
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: review-agent
+    description: "SDLC Stage 5 (Review) \u2014 first-pass PR review \u2192 REVIEW_APPROVED"
+    type: stageAgent
+    stage: review
+    readonly: true
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: release-agent
+    description: "SDLC Stage 6 (Deploy) \u2014 flagged rollout \u2192 ROLLOUT_COMPLETE"
+    type: stageAgent
+    stage: deploy
+    readonly: true
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: release-manager
+    description: "SDLC Stage 6 (Deploy) \u2014 production approval \u2192 RELEASE_APPROVED"
+    type: stageAgent
+    stage: deploy
+    readonly: true
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: sre-agent
+    description: "SDLC Stage 7 (Operate) \u2014 SLO monitoring \u2192 SLO_HEALTHY"
+    type: stageAgent
+    stage: operate
+    readonly: true
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: sre-agent-2
+    description: "SDLC Stage 7 (Operate) \u2014 incident escalation \u2192 ESCALATION_HANDLED"
+    type: stageAgent
+    stage: operate
+    readonly: true
+    autoAck: true
+    supervised: false
+    fullAccess: true
+  - name: on-call-engineer
+    description: "SDLC Stage 7 (Operate) \u2014 incident ownership \u2192 INCIDENT_CLOSED"
+    type: stageAgent
+    stage: operate
+    readonly: true
+    autoAck: true
+    supervised: false
+    fullAccess: true
+specialistAgents:
+- name: full-stack-engineer
+  description: "Enterprise SDLC \u2014 Full-stack implementation (frontend, backend,\
+    \ integration)"
+  stage: build
+  fullAccess: true
+- name: frontend-engineer
+  description: "Enterprise SDLC \u2014 Frontend implementation"
+  stage: build
+  fullAccess: true
+- name: backend-engineer
+  description: "Enterprise SDLC \u2014 Backend implementation"
+  stage: build
+  fullAccess: true
+- name: nlp-engineer
+  description: "Enterprise SDLC \u2014 NLP pipeline design, text preprocessing, tokenization,\
+    \ NER, sentiment analysis"
+  stage: build
+  fullAccess: true
+- name: database-engineer
+  description: "Enterprise SDLC \u2014 Database schema, migrations, optimization"
+  stage: build
+  fullAccess: true
+- name: devops-engineer
+  description: "Enterprise SDLC \u2014 CI/CD, IaC, deployment"
+  stage: deploy
+  fullAccess: true
+- name: security-engineer
+  description: "Enterprise SDLC \u2014 Security review, threat modeling"
+  stage: test
+  fullAccess: true
+- name: ml-engineer
+  description: "Enterprise SDLC \u2014 ML model training, serving, evaluation"
+  stage: build
+  fullAccess: true
+- name: data-engineer
+  description: "Enterprise SDLC \u2014 Data pipeline, ETL, data infrastructure"
+  stage: build
+  fullAccess: true
+- name: product-manager
+  description: "Enterprise SDLC \u2014 Functional/non-functional requirements, user\
+    \ stories"
+  stage: plan
+  fullAccess: true
+- name: ui-ux-designer
+  description: "Enterprise SDLC \u2014 UI/UX design, user experience"
+  stage: design
+  fullAccess: true
+- name: documentation-writer
+  description: "Enterprise SDLC \u2014 All documentation"
+  stage: deploy
+  fullAccess: true
+- name: code-reviewer
+  description: "Enterprise SDLC \u2014 Code review, quality gates"
+  stage: review
+  fullAccess: true
+- name: project-manager
+  description: "Enterprise SDLC \u2014 Sprint/milestone planning, task breakdown"
+  stage: plan
+  fullAccess: true
+approvalGates:
+  scopeApproval: auto
+  designSignOff: auto
+  prApproval: auto
+  testsPass: auto
+  reviewApproval: auto
+  releaseApproval: auto
+  productionChecklist: auto
+fileChangeAutoAccept:
+  include:
+  - '**/*'
+  exclude:
+  - .git/**
+  - node_modules/**
+  - .env
+  - '*.key'
+  - '*.pem'
+  requireApprovalFor:
+  - deleteOutsideWorkspace
+  - sshKeys
+  - cloudInfra
+  - productionMigrations
+global:
+  autoAck: true
+  autoAcceptFileChanges: true
+  approvalMode: unrestricted
+  sandboxMode: disabled
+  showCrewAlongsideNative: true

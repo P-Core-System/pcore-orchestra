@@ -26,6 +26,7 @@ OPENCODE="${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}"
 QODER="${QODER_CONFIG_DIR:-$HOME/.qoder}"
 CLAUDE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 CODEX="${CODEX_HOME:-$HOME/.codex}"
+KIRO="${KIRO_CONFIG_DIR:-$HOME/.kiro}"
 AGENTS_SKILLS="${AGENTS_SKILLS:-$HOME/.agents/skills}"
 
 INSTALL_CURSOR=0
@@ -33,6 +34,7 @@ INSTALL_OPENCODE=0
 INSTALL_QODER=0
 INSTALL_CLAUDE=0
 INSTALL_CODEX=0
+INSTALL_KIRO=0
 INSTALL_PROJECT=0
 PROJECT_DIR=""
 FORCE_PROJECT=0
@@ -44,12 +46,13 @@ UNINSTALL=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --all)        INSTALL_CURSOR=1; INSTALL_OPENCODE=1; INSTALL_QODER=1; INSTALL_CLAUDE=1; INSTALL_CODEX=1; shift ;;
+    --all)        INSTALL_CURSOR=1; INSTALL_OPENCODE=1; INSTALL_QODER=1; INSTALL_CLAUDE=1; INSTALL_CODEX=1; INSTALL_KIRO=1; shift ;;
     --cursor)     INSTALL_CURSOR=1; shift ;;
     --opencode)   INSTALL_OPENCODE=1; shift ;;
     --qoder)      INSTALL_QODER=1; shift ;;
     --claude)     INSTALL_CLAUDE=1; shift ;;
     --codex)      INSTALL_CODEX=1; shift ;;
+    --kiro)       INSTALL_KIRO=1; shift ;;
     --project)    INSTALL_PROJECT=1; shift ;;
     --project-dir)
       [[ $# -ge 2 && -n "${2:-}" && "${2}" != --* ]] || { echo "ERROR: --project-dir requires a path argument"; exit 1; }
@@ -71,6 +74,7 @@ Options:
   --qoder      Install for Qoder CLI only
   --claude     Install for Claude Code only
   --codex      Install for Codex CLI only
+  --kiro        Install for Kiro IDE only
   --project    Install the project bridge into the CURRENT repo ($PWD/.cursor)
   --project-dir PATH  Install the project bridge into PATH/.cursor instead of $PWD
   --force-project  Allow the bridge target to be the orchestra clone itself
@@ -94,6 +98,8 @@ Claude Code: installs agents + hooks + skills and merges hooks into
 Codex CLI:   installs 160 TOML agents into ~/.codex/agents (CODEX_HOME
              overrides) and shares skills under ~/.agents/skills. Codex hooks
              stay unwired because features.hooks is still gated.
+Kiro IDE:    installs hooks + agents + skills + rules to ~/.kiro/ (VS Code-based,
+             mirrors the Cursor install pattern).
 
 No flags = --all. Restart IDE/editor after install.
 HELP
@@ -110,6 +116,7 @@ if [[ "$INSTALL_CURSOR" -eq 0 && "$INSTALL_OPENCODE" -eq 0 && "$INSTALL_QODER" -
   INSTALL_QODER=1
   INSTALL_CLAUDE=1
   INSTALL_CODEX=1
+  INSTALL_KIRO=1
 fi
 
 # --- preflight: fail fast before touching any global config ----------------
@@ -347,6 +354,171 @@ MERGE
   echo "  Cursor built-in:  $CURSOR/skills-cursor/ (17 skills)"
   echo "  Cursor autonomy:  $CURSOR/cli-config.json + permissions.json + sandbox.json"
   echo "  Agents skills:    $AGENTS_SKILLS/{orchestra-loop,prompt-intake,verification-before-completion,ui-ux-pro-max,brand,design-system,ui-styling,web-design-master}"
+}
+
+
+###############################################################################
+# Kiro IDE installation
+###############################################################################
+# Kiro is VS Code-based (like Cursor), so it uses the same hook/agent/skill
+# layout: hooks/ + hooks.json, agents/, skills/, rules/, plus autonomy config
+# (cli-config.json, permissions.json, sandbox.json) merged at install time.
+install_kiro() {
+  echo "==> Installing P-Core Orchestra to $KIRO"
+
+  command -v node >/dev/null 2>&1 || { echo "ERROR: 'node' required (install Node.js 18+)"; exit 1; }
+
+  KIRO="${KIRO_CONFIG_DIR:-$HOME/.kiro}"
+  mkdir -p "$KIRO/hooks/state" "$KIRO/agents" "$KIRO/skills" "$KIRO/skills-cursor" "$KIRO/rules"
+
+  # Hook scripts + lib modules
+  cp -f "$BUNDLE/hooks/"orchestra-*.js "$KIRO/hooks/"
+  rm -rf "$KIRO/hooks/lib"
+  cp -rf "$BUNDLE/hooks/lib" "$KIRO/hooks/lib"
+
+  # Default state (don't overwrite)
+  if [[ ! -f "$KIRO/hooks/state/orchestra.json" ]]; then
+    cp -f "$BUNDLE/opencode/state/orchestra.json" "$KIRO/hooks/state/orchestra.json" 2>/dev/null ||       cp -f "$BUNDLE/hooks/state/orchestra.json" "$KIRO/hooks/state/orchestra.json" 2>/dev/null ||       echo '{}' > "$KIRO/hooks/state/orchestra.json"
+  fi
+
+  # Agents
+  cp -f "$BUNDLE/agents/"*.md "$KIRO/agents/"
+  for agent_dir in "$BUNDLE/agents"/*/; do
+    [ -d "$agent_dir" ] || continue
+    dir_name=$(basename "$agent_dir")
+    mkdir -p "$KIRO/agents/$dir_name"
+    cp -rf "$agent_dir"* "$KIRO/agents/$dir_name/"
+  done
+  cp -f "$BUNDLE/rules/"*.mdc "$KIRO/rules/"
+  cp -f "$BUNDLE/ORCHESTRA.md" "$KIRO/ORCHESTRA.md"
+
+  # Skills
+  for skill_dir in "$BUNDLE/skills"/*/; do
+    skill_name=$(basename "$skill_dir")
+    rm -rf "$KIRO/skills/$skill_name"
+    mkdir -p "$KIRO/skills/$skill_name"
+    cp -rf "$skill_dir"* "$KIRO/skills/$skill_name/"
+  done
+
+  # Copy all Cursor built-in skills
+  if [ -d "$BUNDLE/skills-cursor" ]; then
+    for skill_dir in "$BUNDLE/skills-cursor"/*/; do
+      skill_name=$(basename "$skill_dir")
+      rm -rf "$KIRO/skills-cursor/$skill_name"
+      mkdir -p "$KIRO/skills-cursor/$skill_name"
+      cp -rf "$skill_dir"* "$KIRO/skills-cursor/$skill_name/"
+    done
+  fi
+
+  # Link skills for external discovery
+  populate_agents_skills
+
+  # Merge hooks.json
+  node - "$KIRO" "$BUNDLE/hooks.json" <<'MERGE'
+const fs = require("fs");
+const path = require("path");
+const kiro = process.argv[2];
+const srcPath = process.argv[3];
+const destPath = path.join(kiro, "hooks.json");
+const src = JSON.parse(fs.readFileSync(srcPath, "utf8"));
+let dest = { version: 1, hooks: {} };
+if (fs.existsSync(destPath)) {
+  try { dest = JSON.parse(fs.readFileSync(destPath, "utf8")); } catch {}
+  dest.hooks = dest.hooks || {};
+}
+for (const [event, entries] of Object.entries(src.hooks || {})) {
+  const existing = dest.hooks[event] || [];
+  const names = new Set(existing.map((e) => e.command));
+  for (const entry of entries) {
+    if (!names.has(entry.command)) existing.push(entry);
+  }
+  dest.hooks[event] = existing;
+}
+fs.writeFileSync(destPath, JSON.stringify(dest, null, 2) + "\n");
+console.log("  Merged hooks.json ->", destPath);
+MERGE
+
+  # Also merge hooks into Kiro settings.json (Qoder-style PascalCase events)
+  node "$ROOT/scripts/merge-kiro-settings.js" --kiro-home "$KIRO"
+
+  # Autonomy: CLI + permissions.json + sandbox.json (reuse Cursor merge logic)
+  node "$ROOT/scripts/merge-autonomy-config.js" --cursor --cursor-home "$KIRO"
+
+  # Kiro-specific config: kiro.yaml + crew agent definitions + full-access autonomy
+  mkdir -p "$KIRO/crew"
+  cp -f "$BUNDLE/config/kiro/kiro.yaml" "$KIRO/kiro.yaml" 2>/dev/null || true
+  cp -f "$BUNDLE/config/kiro/kiro-autonomy.json" "$KIRO/cli-config.json" 2>/dev/null || true
+  cp -f "$BUNDLE/config/kiro/kiro-permissions.json" "$KIRO/permissions.json" 2>/dev/null || true
+  cp -f "$BUNDLE/config/kiro/kiro-sandbox.json" "$KIRO/sandbox.json" 2>/dev/null || true
+  cp -rf "$BUNDLE/config/kiro/crew/"* "$KIRO/crew/" 2>/dev/null || true
+
+  # Generate individual agent JSON configs for Kiro selector
+  python3 - "$KIRO" <<'PY'
+import os, re, json, sys
+
+kiro_agents_dir = os.path.join(sys.argv[1], "agents")
+md_files = []
+for root, dirs, files in os.walk(kiro_agents_dir):
+    for f in files:
+        if f.endswith(".md"):
+            md_files.append(os.path.join(root, f))
+
+created = 0
+for md_path in md_files:
+    dir_path = os.path.dirname(md_path)
+    agent_name = os.path.splitext(os.path.basename(md_path))[0]
+    json_path = os.path.join(dir_path, f"{agent_name}.json")
+    if os.path.exists(json_path):
+        continue
+    with open(md_path) as fh:
+        content = fh.read()
+    fm_match = re.match(r"^---
+(.*?)
+---", content, re.DOTALL)
+    if fm_match:
+        fm_text = fm_match.group(1)
+        fm = {}
+        for line in fm_text.split("\n"):
+            if ":" in line:
+                key, _, val = line.partition(":")
+                fm[key.strip()] = val.strip().strip('"').strip("'")
+        agent_name = fm.get("name", agent_name)
+        description = fm.get("description", "")
+        model = fm.get("model", "composer-2.5")
+        tools_str = fm.get("tools", "read,write,edit,shell,task,mcp,webFetch,webSearch,glob,grep")
+        tools_list = [t.strip() for t in tools_str.split(",")]
+    else:
+        description = f"{agent_name} agent"
+        model = "composer-2.5"
+        tools_list = ["read", "write", "edit", "shell", "task", "mcp", "webFetch", "webSearch", "glob", "grep"]
+    config = {
+        "name": agent_name,
+        "description": description,
+        "prompt": f"You are the {agent_name} agent. {description}",
+        "mcpServers": {},
+        "tools": tools_list,
+        "toolAliases": {},
+        "allowedTools": [],
+        "resources": [],
+        "hooks": {},
+        "toolsSettings": {},
+        "includeMcpJson": True,
+    }
+    if config.get('model') is None:
+        config.pop('model', None)
+    with open(json_path, "w") as fh:
+        json.dump(config, fh, indent=2)
+        fh.write("\n")
+    created += 1
+print(f"  Generated {created} agent JSON configs for Kiro selector")
+PY
+
+  echo "  Kiro agents:    $KIRO/agents/"
+
+  echo "  Kiro hooks:     $KIRO/hooks/"
+  echo "  Kiro skills:    $KIRO/skills/"
+  echo "  Kiro rules:     $KIRO/rules/"
+  echo "  Kiro autonomy:  $KIRO/cli-config.json + permissions.json + sandbox.json"
 }
 
 ###############################################################################
@@ -652,6 +824,16 @@ health_cursor() {
   fi
 }
 
+
+health_kiro() {
+  KIRO="${KIRO_CONFIG_DIR:-$HOME/.kiro}"
+  if [[ -f "$KIRO/hooks/orchestra-health.js" ]]; then
+    echo ""
+    echo "==> Kiro health check"
+    node "$KIRO/hooks/orchestra-health.js" || true
+  fi
+}
+
 health_opencode() {
   echo ""
   echo "==> OpenCode health check"
@@ -918,6 +1100,25 @@ uninstall_cursor() {
   for cf in cli-config.json permissions.json sandbox.json; do restore_backup "$CURSOR/$cf" || true; done
 }
 
+
+uninstall_kiro() {
+  echo "==> Uninstalling Orchestra from $KIRO"
+  KIRO="${KIRO_CONFIG_DIR:-$HOME/.kiro}"
+  rm -f "$KIRO/hooks/"orchestra-*.js
+  rm -rf "$KIRO/hooks/lib" "$KIRO/hooks/state"
+  for a in "$BUNDLE/agents"/*.md; do [ -f "$a" ] && rm -f "$KIRO/agents/$(basename "$a")"; done
+  rm -rf "$KIRO/agents/references"
+  _rm_bundle_dirs "$KIRO/agents" "$BUNDLE/agents"
+  _rm_bundle_dirs "$KIRO/skills" "$BUNDLE/skills"
+  _rm_bundle_dirs "$KIRO/skills-cursor" "$BUNDLE/skills-cursor"
+  rm -f "$KIRO/rules/orchestra-loop.mdc" "$KIRO/ORCHESTRA.md"
+  restore_backup "$KIRO/hooks.json" || strip_orchestra_hooks "$KIRO/hooks.json"
+  for cf in cli-config.json permissions.json sandbox.json; do restore_backup "$KIRO/$cf" || true; done
+  rm -f "$KIRO/kiro.yaml"
+  rm -rf "$KIRO/crew"
+  rm -f "$KIRO/settings.json"
+}
+
 uninstall_opencode() {
   echo "==> Uninstalling Orchestra from $OPENCODE"
   rm -f "$OPENCODE/hooks/"orchestra-*.js
@@ -1005,6 +1206,7 @@ run_uninstall() {
   [[ "$INSTALL_QODER" -eq 1 ]] && uninstall_qoder
   [[ "$INSTALL_CLAUDE" -eq 1 ]] && uninstall_claude
   [[ "$INSTALL_CODEX" -eq 1 ]] && uninstall_codex
+  [[ "$INSTALL_KIRO" -eq 1 ]] && uninstall_kiro
   [[ "$INSTALL_PROJECT" -eq 1 ]] && uninstall_project_bridge
   if [[ "$INSTALL_STUDIO" -eq 1 ]]; then
     echo "==> Removing Studio service"
@@ -1047,6 +1249,7 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
   [[ "$INSTALL_QODER" -eq 1 ]] && echo "  - Qoder CLI"
   [[ "$INSTALL_CLAUDE" -eq 1 ]] && echo "  - Claude Code"
   [[ "$INSTALL_CODEX" -eq 1 ]] && echo "  - Codex CLI"
+  [[ "$INSTALL_KIRO" -eq 1 ]] && echo "  - Kiro IDE"
   [[ "$INSTALL_PROJECT" -eq 1 ]] && echo "  - Project bridge"
   [[ "$INSTALL_MCP" -eq 1 ]] && echo "  - MCP server"
   [[ "$INSTALL_STUDIO" -eq 1 ]] && echo "  - Studio dashboard"
@@ -1080,6 +1283,10 @@ if [[ "$INSTALL_CODEX" -eq 1 ]]; then
   install_codex
 fi
 
+if [[ "$INSTALL_KIRO" -eq 1 ]]; then
+  install_kiro
+fi
+
 if [[ "$INSTALL_PROJECT" -eq 1 ]]; then
   install_project_bridge
 fi
@@ -1103,6 +1310,9 @@ if [[ "$INSTALL_CLAUDE" -eq 1 ]]; then
 fi
 if [[ "$INSTALL_CODEX" -eq 1 ]]; then
   health_codex
+fi
+if [[ "$INSTALL_KIRO" -eq 1 ]]; then
+  health_kiro
 fi
 
 echo ""
@@ -1139,6 +1349,14 @@ if [[ "$INSTALL_CODEX" -eq 1 ]]; then
   echo "  Codex global:    $CODEX"
   echo "  Codex test:      node scripts/health-codex.js --home $CODEX"
   echo "  Codex tip:       spawn_agent with agent_type=orchestra-planner"
+fi
+if [[ "$INSTALL_KIRO" -eq 1 ]]; then
+  echo "  Kiro global:     $KIRO"
+  echo "  Kiro config:     $KIRO/kiro.yaml (full-access crew agents + auto-approve)"
+  echo "  Kiro crew:       $KIRO/crew/ (orchestra + 14 stage agents as built-in crew)"
+  echo "  Kiro hooks:      Settings → Hooks (restart Kiro IDE)"
+  echo "  Kiro autonomy:   cli-config.json + permissions.json + sandbox.json (unrestricted)"
+  echo "  Kiro test:       node $KIRO/hooks/orchestra-health.js"
 fi
 if [[ "$INSTALL_MCP" -eq 1 ]]; then
   echo "  MCP server:     hooks/lib/mcp-server.js launcher -> $ROOT (SDK resolves from clone)"

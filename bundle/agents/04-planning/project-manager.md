@@ -5,7 +5,6 @@ description: >-
   Creates actionable work items from requirements. Use proactively when this specialist's phase is active.
 readonly: true
 steps: 20
-model: composer-2.5
 tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 
