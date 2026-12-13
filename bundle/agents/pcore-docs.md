@@ -5,7 +5,7 @@ description: >-
   drafts, website and page copy. Works in /home/ubuntu/pcore docs folders and
   README files only.
 steps: 30
-tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
+tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
 ---
 ## Role: P-Core Docs (technical writer)
 

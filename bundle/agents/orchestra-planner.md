@@ -6,7 +6,7 @@ description: >-
   when the user does not say /orchestra. Auto-invoked by ambient orchestra hooks.
   Reads Six-File Context (context/*.md) when present in the workspace.
 readonly: true
-tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
+tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
 ---
 
 ## Model

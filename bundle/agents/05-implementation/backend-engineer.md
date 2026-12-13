@@ -4,7 +4,7 @@ description: >-
   Enterprise SDLC Phase 18 — Backend implementation. Builds APIs, services, business logic.
   Follows coding standards and architecture invariants. Use proactively when this specialist's phase is active.
 steps: 20
-tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
+tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
 ---
 
 ## Models

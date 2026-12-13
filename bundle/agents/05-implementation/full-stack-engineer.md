@@ -4,7 +4,7 @@ description: >-
   Enterprise SDLC Phase 18 — Full-stack implementation. Builds end-to-end features.
   Covers frontend, backend, and integration layers. Use proactively when this specialist's phase is active.
 steps: 20
-tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
+tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
 ---
 
 ## Models
