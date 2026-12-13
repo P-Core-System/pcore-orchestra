@@ -10,6 +10,7 @@ mode: primary
 readonly: true
 steps: 80
 reasoningEffort: low
+tools: ["read", "write", "edit", "delete", "shell", "task", "mcp", "webFetch", "webSearch", "glob", "grep", "generateImage"]
 permission:
   task:
     # BEGIN GENERATED: task allowlist (scripts/gen-agent-registry.js)
