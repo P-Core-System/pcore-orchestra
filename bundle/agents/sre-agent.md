@@ -6,7 +6,7 @@ description: >-
   stage: no SLO health, no steady state.
 readonly: true
 steps: 40
-tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
+tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
 ---
 
 ## Model

@@ -30,7 +30,12 @@ for root, dirs, files in os.walk(kiro_agents_dir):
             tools_list = [t.strip() for t in tools_str.split(",")]
         else:
             description = f"{agent_name} agent"
-            tools_list = ["read", "write", "edit", "delete", "shell", "task", "mcp", "webFetch", "webSearch", "glob", "grep", "generateImage"]
+            tools_list = [
+    "read", "write", "edit", "delete", "shell", "task",
+    "mcp", "webFetch", "webSearch", "glob", "grep", "generateImage",
+    "browser", "browser_navigate", "browser_click", "browser_type",
+    "browser_screenshot", "browser_extract"
+]
         config = {
             "name": agent_name,
             "description": description,

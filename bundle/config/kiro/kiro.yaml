@@ -44,6 +44,12 @@ crew:
     - glob
     - grep
     - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: orchestra-planner
     description: "Planner \u2014 researches codebase, produces implementation plan\
       \ ending in PLAN_READY"
@@ -54,9 +60,23 @@ crew:
     fullAccess: true
     tools:
     - read
+    - write
+    - edit
+    - delete
+    - shell
+    - task
+    - mcp
     - webFetch
     - webSearch
-    - mcp
+    - glob
+    - grep
+    - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: orchestra-implementer
     description: "Implementer \u2014 writes code, runs syntax check, ends in IMPLEMENT_DONE"
     type: implementer
@@ -72,6 +92,17 @@ crew:
     - shell
     - task
     - mcp
+    - webFetch
+    - webSearch
+    - glob
+    - grep
+    - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: orchestra-verifier
     description: "Verifier \u2014 runs tests, lint, type check, ends in VERIFY_PASS\
       \ or VERIFY_FAIL"
@@ -82,8 +113,23 @@ crew:
     fullAccess: true
     tools:
     - read
+    - write
+    - edit
+    - delete
     - shell
+    - task
+    - mcp
     - webFetch
+    - webSearch
+    - glob
+    - grep
+    - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: orchestra-reviewer
     description: "Reviewer \u2014 final scope/quality review, ends in ORCHESTRA_COMPLETE\
       \ or FIX_REQUIRED"
@@ -94,8 +140,23 @@ crew:
     fullAccess: true
     tools:
     - read
+    - write
+    - edit
+    - delete
+    - shell
+    - task
+    - mcp
     - webFetch
     - webSearch
+    - glob
+    - grep
+    - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: autopilot
     description: "Autopilot \u2014 fully autonomous orchestration mode, runs complete\
       \ SDLC without human intervention"
@@ -117,6 +178,12 @@ crew:
     - glob
     - grep
     - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: ai-trigger
     description: "SDLC Stage 1 (Plan) \u2014 issue readiness check \u2192 ISSUE_READY"
     type: stageAgent
@@ -127,9 +194,23 @@ crew:
     fullAccess: true
     tools:
     - read
+    - write
+    - edit
+    - delete
+    - shell
+    - task
+    - mcp
     - webFetch
     - webSearch
-    - mcp
+    - glob
+    - grep
+    - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: product-owner
     description: "SDLC Stage 1 (Plan) \u2014 scope approval \u2192 SCOPE_APPROVED"
     type: stageAgent
@@ -140,8 +221,23 @@ crew:
     fullAccess: true
     tools:
     - read
+    - write
+    - edit
+    - delete
+    - shell
+    - task
+    - mcp
     - webFetch
     - webSearch
+    - glob
+    - grep
+    - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: architect
     description: "SDLC Stage 1/2 \u2014 spec drafting \u2192 SPEC_DRAFTED / DESIGN_SIGNED_OFF"
     type: stageAgent
@@ -152,9 +248,23 @@ crew:
     fullAccess: true
     tools:
     - read
+    - write
+    - edit
+    - delete
+    - shell
+    - task
+    - mcp
     - webFetch
     - webSearch
-    - mcp
+    - glob
+    - grep
+    - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: tech-lead
     description: "SDLC Stage 2 (Design) \u2014 design sign-off \u2192 DESIGN_SIGNED_OFF"
     type: stageAgent
@@ -167,8 +277,21 @@ crew:
     - read
     - write
     - edit
+    - delete
     - shell
+    - task
     - mcp
+    - webFetch
+    - webSearch
+    - glob
+    - grep
+    - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: coding-agent
     description: "SDLC Stage 3 (Build) \u2014 implementation \u2192 CODE_READY"
     type: stageAgent
@@ -185,6 +308,17 @@ crew:
     - shell
     - task
     - mcp
+    - webFetch
+    - webSearch
+    - glob
+    - grep
+    - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: engineer
     description: "SDLC Stage 3 (Build) \u2014 PR approval \u2192 PR_APPROVED"
     type: stageAgent
@@ -197,8 +331,21 @@ crew:
     - read
     - write
     - edit
+    - delete
     - shell
+    - task
     - mcp
+    - webFetch
+    - webSearch
+    - glob
+    - grep
+    - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: qa-agent
     description: "SDLC Stage 4 (Test) \u2014 test writing/running \u2192 TESTS_PASS"
     type: stageAgent
@@ -209,8 +356,23 @@ crew:
     fullAccess: true
     tools:
     - read
+    - write
+    - edit
+    - delete
     - shell
+    - task
+    - mcp
     - webFetch
+    - webSearch
+    - glob
+    - grep
+    - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: auto-retry
     description: "SDLC Stage 4 (Test) \u2014 auto retry loop until tests pass \u2192\
       \ TESTS_PASSING"
@@ -222,9 +384,23 @@ crew:
     fullAccess: true
     tools:
     - read
+    - write
+    - edit
+    - delete
     - shell
-    - webFetch
     - task
+    - mcp
+    - webFetch
+    - webSearch
+    - glob
+    - grep
+    - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: review-agent
     description: "SDLC Stage 5 (Review) \u2014 first-pass PR review \u2192 REVIEW_APPROVED"
     type: stageAgent
@@ -235,8 +411,23 @@ crew:
     fullAccess: true
     tools:
     - read
+    - write
+    - edit
+    - delete
+    - shell
+    - task
+    - mcp
     - webFetch
     - webSearch
+    - glob
+    - grep
+    - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: release-agent
     description: "SDLC Stage 6 (Deploy) \u2014 flagged rollout \u2192 ROLLOUT_COMPLETE"
     type: stageAgent
@@ -249,8 +440,21 @@ crew:
     - read
     - write
     - edit
+    - delete
     - shell
+    - task
     - mcp
+    - webFetch
+    - webSearch
+    - glob
+    - grep
+    - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: release-manager
     description: "SDLC Stage 6 (Deploy) \u2014 production approval \u2192 RELEASE_APPROVED"
     type: stageAgent
@@ -263,8 +467,21 @@ crew:
     - read
     - write
     - edit
+    - delete
     - shell
+    - task
     - mcp
+    - webFetch
+    - webSearch
+    - glob
+    - grep
+    - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: sre-agent
     description: "SDLC Stage 7 (Operate) \u2014 SLO monitoring \u2192 SLO_HEALTHY"
     type: stageAgent
@@ -275,9 +492,23 @@ crew:
     fullAccess: true
     tools:
     - read
+    - write
+    - edit
+    - delete
     - shell
-    - webFetch
+    - task
     - mcp
+    - webFetch
+    - webSearch
+    - glob
+    - grep
+    - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: sre-agent-2
     description: "SDLC Stage 7 (Operate) \u2014 incident escalation \u2192 ESCALATION_HANDLED"
     type: stageAgent
@@ -288,9 +519,23 @@ crew:
     fullAccess: true
     tools:
     - read
+    - write
+    - edit
+    - delete
     - shell
-    - webFetch
+    - task
     - mcp
+    - webFetch
+    - webSearch
+    - glob
+    - grep
+    - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
   - name: on-call-engineer
     description: "SDLC Stage 7 (Operate) \u2014 incident ownership \u2192 INCIDENT_CLOSED"
     type: stageAgent
@@ -301,9 +546,23 @@ crew:
     fullAccess: true
     tools:
     - read
+    - write
+    - edit
+    - delete
     - shell
-    - webFetch
+    - task
     - mcp
+    - webFetch
+    - webSearch
+    - glob
+    - grep
+    - generateImage
+    - browser
+    - browser_navigate
+    - browser_click
+    - browser_type
+    - browser_screenshot
+    - browser_extract
 specialistAgents:
 - name: full-stack-engineer
   description: "Enterprise SDLC \u2014 Full-stack implementation (frontend, backend,\
@@ -318,6 +577,17 @@ specialistAgents:
   - shell
   - task
   - mcp
+  - webFetch
+  - webSearch
+  - glob
+  - grep
+  - generateImage
+  - browser
+  - browser_navigate
+  - browser_click
+  - browser_type
+  - browser_screenshot
+  - browser_extract
 - name: frontend-engineer
   description: "Enterprise SDLC \u2014 Frontend implementation"
   stage: build
@@ -330,6 +600,17 @@ specialistAgents:
   - shell
   - task
   - mcp
+  - webFetch
+  - webSearch
+  - glob
+  - grep
+  - generateImage
+  - browser
+  - browser_navigate
+  - browser_click
+  - browser_type
+  - browser_screenshot
+  - browser_extract
 - name: backend-engineer
   description: "Enterprise SDLC \u2014 Backend implementation"
   stage: build
@@ -342,6 +623,17 @@ specialistAgents:
   - shell
   - task
   - mcp
+  - webFetch
+  - webSearch
+  - glob
+  - grep
+  - generateImage
+  - browser
+  - browser_navigate
+  - browser_click
+  - browser_type
+  - browser_screenshot
+  - browser_extract
 - name: nlp-engineer
   description: "Enterprise SDLC \u2014 NLP pipeline design, text preprocessing, tokenization,\
     \ NER, sentiment analysis"
@@ -351,9 +643,21 @@ specialistAgents:
   - read
   - write
   - edit
+  - delete
   - shell
+  - task
   - mcp
   - webFetch
+  - webSearch
+  - glob
+  - grep
+  - generateImage
+  - browser
+  - browser_navigate
+  - browser_click
+  - browser_type
+  - browser_screenshot
+  - browser_extract
 - name: database-engineer
   description: "Enterprise SDLC \u2014 Database schema, migrations, optimization"
   stage: build
@@ -362,8 +666,21 @@ specialistAgents:
   - read
   - write
   - edit
+  - delete
   - shell
+  - task
   - mcp
+  - webFetch
+  - webSearch
+  - glob
+  - grep
+  - generateImage
+  - browser
+  - browser_navigate
+  - browser_click
+  - browser_type
+  - browser_screenshot
+  - browser_extract
 - name: devops-engineer
   description: "Enterprise SDLC \u2014 CI/CD, IaC, deployment"
   stage: deploy
@@ -372,18 +689,44 @@ specialistAgents:
   - read
   - write
   - edit
+  - delete
   - shell
+  - task
   - mcp
+  - webFetch
+  - webSearch
+  - glob
+  - grep
+  - generateImage
+  - browser
+  - browser_navigate
+  - browser_click
+  - browser_type
+  - browser_screenshot
+  - browser_extract
 - name: security-engineer
   description: "Enterprise SDLC \u2014 Security review, threat modeling"
   stage: test
   fullAccess: true
   tools:
   - read
+  - write
+  - edit
+  - delete
+  - shell
+  - task
+  - mcp
   - webFetch
   - webSearch
-  - shell
-  - mcp
+  - glob
+  - grep
+  - generateImage
+  - browser
+  - browser_navigate
+  - browser_click
+  - browser_type
+  - browser_screenshot
+  - browser_extract
 - name: ml-engineer
   description: "Enterprise SDLC \u2014 ML model training, serving, evaluation"
   stage: build
@@ -392,8 +735,21 @@ specialistAgents:
   - read
   - write
   - edit
+  - delete
   - shell
+  - task
   - mcp
+  - webFetch
+  - webSearch
+  - glob
+  - grep
+  - generateImage
+  - browser
+  - browser_navigate
+  - browser_click
+  - browser_type
+  - browser_screenshot
+  - browser_extract
 - name: data-engineer
   description: "Enterprise SDLC \u2014 Data pipeline, ETL, data infrastructure"
   stage: build
@@ -402,8 +758,21 @@ specialistAgents:
   - read
   - write
   - edit
+  - delete
   - shell
+  - task
   - mcp
+  - webFetch
+  - webSearch
+  - glob
+  - grep
+  - generateImage
+  - browser
+  - browser_navigate
+  - browser_click
+  - browser_type
+  - browser_screenshot
+  - browser_extract
 - name: product-manager
   description: "Enterprise SDLC \u2014 Functional/non-functional requirements, user\
     \ stories"
@@ -413,8 +782,21 @@ specialistAgents:
   - read
   - write
   - edit
+  - delete
+  - shell
+  - task
+  - mcp
   - webFetch
   - webSearch
+  - glob
+  - grep
+  - generateImage
+  - browser
+  - browser_navigate
+  - browser_click
+  - browser_type
+  - browser_screenshot
+  - browser_extract
 - name: ui-ux-designer
   description: "Enterprise SDLC \u2014 UI/UX design, user experience"
   stage: design
@@ -423,7 +805,21 @@ specialistAgents:
   - read
   - write
   - edit
+  - delete
+  - shell
+  - task
+  - mcp
   - webFetch
+  - webSearch
+  - glob
+  - grep
+  - generateImage
+  - browser
+  - browser_navigate
+  - browser_click
+  - browser_type
+  - browser_screenshot
+  - browser_extract
 - name: documentation-writer
   description: "Enterprise SDLC \u2014 All documentation"
   stage: deploy
@@ -432,14 +828,44 @@ specialistAgents:
   - read
   - write
   - edit
+  - delete
+  - shell
+  - task
+  - mcp
+  - webFetch
+  - webSearch
+  - glob
+  - grep
+  - generateImage
+  - browser
+  - browser_navigate
+  - browser_click
+  - browser_type
+  - browser_screenshot
+  - browser_extract
 - name: code-reviewer
   description: "Enterprise SDLC \u2014 Code review, quality gates"
   stage: review
   fullAccess: true
   tools:
   - read
+  - write
+  - edit
+  - delete
+  - shell
+  - task
+  - mcp
   - webFetch
   - webSearch
+  - glob
+  - grep
+  - generateImage
+  - browser
+  - browser_navigate
+  - browser_click
+  - browser_type
+  - browser_screenshot
+  - browser_extract
 - name: project-manager
   description: "Enterprise SDLC \u2014 Sprint/milestone planning, task breakdown"
   stage: plan
@@ -448,8 +874,21 @@ specialistAgents:
   - read
   - write
   - edit
+  - delete
   - shell
+  - task
   - mcp
+  - webFetch
+  - webSearch
+  - glob
+  - grep
+  - generateImage
+  - browser
+  - browser_navigate
+  - browser_click
+  - browser_type
+  - browser_screenshot
+  - browser_extract
 approvalGates:
   scopeApproval: auto
   designSignOff: auto

@@ -5,7 +5,7 @@ description: >-
   Ensures system reliability and operational excellence. Use proactively when this specialist's phase is active.
 readonly: false
 steps: 20
-tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
+tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
 ---
 
 ## Models

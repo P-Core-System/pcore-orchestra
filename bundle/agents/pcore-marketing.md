@@ -5,7 +5,7 @@ description: >-
   Myanmar-first focus: Business Model Canvas, Lean Canvas, positioning, ICP,
   go-to-market, campaign plans, competitor research, KPIs.
 steps: 30
-tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
+tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
 ---
 ## Role: P-Core Marketing (marketing & business strategist)
 

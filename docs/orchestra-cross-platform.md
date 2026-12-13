@@ -50,6 +50,39 @@ Task(subagent_type="orchestra-planner", prompt="Goal: …\nHandoff: …")
 
 Crew agents appear in Kiro's crew panel alongside native crew members and can be @-mentioned or selected directly.
 
+#### Kiro CLI usage examples
+
+Run from any project directory with `~/.kiro/agents` symlinked:
+
+```bash
+# 1. One-time setup (per project)
+ln -s ~/.kiro/agents .kiro/agents
+
+# 2. Run the full SDLC pipeline
+kiro-cli chat --agent orchestra "fix the login bug"
+
+# 3. Use autopilot for fully autonomous execution
+kiro-cli chat --agent autopilot "run complete SDLC pipeline"
+
+# 4. Use specific stage agents
+kiro-cli chat --agent orchestra-planner "plan the login feature"
+kiro-cli chat --agent orchestra-implementer "implement the login form"
+kiro-cli chat --agent orchestra-verifier "run tests and lint"
+kiro-cli chat --agent orchestra-reviewer "review the implementation"
+
+# 5. Use specialist agents
+kiro-cli chat --agent full-stack-engineer "build user auth feature"
+kiro-cli chat --agent nlp-engineer "build NLP pipeline"
+kiro-cli chat --agent product-owner "approve scope for login feature"
+
+# 6. Default agent (set once)
+kiro-cli agent set-default orchestra
+kiro-cli chat "fix the login bug"  # runs as orchestra conductor
+
+# 7. Verify health
+node ~/.kiro/hooks/orchestra-health.js
+```
+
 ### OpenCode CLI / desktop
 
 ```text
