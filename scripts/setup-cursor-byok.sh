@@ -6,8 +6,24 @@
 #   bash setup-cursor-byok.sh              # interactive guide
 #   bash setup-cursor-byok.sh --check      # check current Cursor config
 #   bash setup-cursor-byok.sh --litellm    # set up LiteLLM proxy for GPT-5.5
+#   bash setup-cursor-byok.sh --autonomous # autonomous mode with defaults
 #   bash setup-cursor-byok.sh --help       # show help
+#
+# Autonomous mode (--autonomous):
+#   bash setup-cursor-byok.sh --autonomous \
+#     --provider-url "https://api.hypereal.cloud/v1" \
+#     --api-key "ck_xxxx" \
+#     --model "gpt-5.5" \
+#     --port 4000
+
 set -euo pipefail
+
+# Default values for autonomous mode
+PROVIDER_URL=""
+API_KEY=""
+MODEL_NAME=""
+PROXY_PORT=""
+AUTONOMOUS=false
 
 # ── Colors ──────────────────────────────────────────────────────────
 RED='\033[0;31m'
@@ -34,7 +50,14 @@ Usage:
   bash setup-cursor-byok.sh              Interactive guide
   bash setup-cursor-byok.sh --check      Check current Cursor config
   bash setup-cursor-byok.sh --litellm    Set up LiteLLM proxy for GPT-5.5
+  bash setup-cursor-byok.sh --autonomous --provider-url URL --api-key KEY [--model NAME] [--port PORT]
   bash setup-cursor-byok.sh --help       Show this help
+
+Autonomous mode options:
+  --provider-url URL     Provider base URL (e.g., https://api.hypereal.cloud/v1)
+  --api-key KEY         Provider API key (ck_xxx)
+  --model NAME          Model to proxy (default: gpt-5.5)
+  --port PORT           Local proxy port (default: 4000)
 
 What is BYOK?
   Cursor supports "Bring Your Own Key" — you paste your own API key
@@ -56,8 +79,30 @@ Examples:
 
   # Set up LiteLLM proxy for blocked models
   bash setup-cursor-byok.sh --litellm
+
+  # Autonomous mode with defaults
+  bash setup-cursor-byok.sh --autonomous \
+    --provider-url "https://api.hypereal.cloud/v1" \
+    --api-key "ck_xxxx" \
+    --model "gpt-5.5" \
+    --port 4000
 EOF
 }
+
+# ── Parse arguments ─────────────────────────────────────────────────
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --check) check_config; exit 0 ;;
+    --litellm) setup_litellm_autonomous; exit $? ;;
+    --autonomous) AUTONOMOUS=true; shift ;;
+    --provider-url) PROVIDER_URL="$2"; shift 2 ;;
+    --api-key) API_KEY="$2"; shift 2 ;;
+    --model) MODEL_NAME="$2"; shift 2 ;;
+    --port) PROXY_PORT="$2"; shift 2 ;;
+    --help|-h) show_help; exit 0 ;;
+    *) echo "Unknown option: $1"; show_help; exit 1 ;;
+  esac
+done
 
 # ── Detect Cursor ───────────────────────────────────────────────────
 detect_cursor() {
@@ -209,9 +254,9 @@ interactive_guide() {
 }
 
 # ── LiteLLM proxy setup ────────────────────────────────────────────
-setup_litellm() {
+setup_litellm_autonomous() {
   echo ""
-  echo -e "${BOLD}=== LiteLLM Proxy Setup (for GPT-5.5 in Cursor) ===${NC}"
+  echo -e "${BOLD}=== LiteLLM Proxy Setup ===${NC}"
   echo ""
 
   # Check Python
@@ -237,24 +282,26 @@ setup_litellm() {
   info "pip: $($pip_cmd --version 2>&1)"
   echo ""
 
-  # Prompt for provider details
-  echo -e "${BOLD}Enter your provider details:${NC}"
-  echo ""
+  # Get values from args or prompt
+  if [[ "$AUTONOMOUS" == true ]]; then
+    provider_url="${PROVIDER_URL:-https://api.hypereal.cloud/v1}"
+    provider_key="${API_KEY:-dummy-key}"
+    model_name="${MODEL_NAME:-gpt-5.5}"
+    proxy_port="${PROXY_PORT:-4000}"
+  else
+    # Interactive mode with defaults
+    read -rp "Provider base URL [https://api.hypereal.cloud/v1]: " provider_url
+    provider_url="${provider_url:-https://api.hypereal.cloud/v1}"
 
-  read -rp "Provider base URL [https://api.hypereal.cloud/v1]: " provider_url
-  provider_url="${provider_url:-https://api.hypereal.cloud/v1}"
+    read -rp "Provider API key (ck_...): " provider_key
+    provider_key="${provider_key:-dummy-key}"
 
-  read -rp "Provider API key (ck_...): " provider_key
-  if [[ -z "$provider_key" ]]; then
-    err "API key is required"
-    return 1
+    read -rp "Model to proxy [gpt-5.5]: " model_name
+    model_name="${model_name:-gpt-5.5}"
+
+    read -rp "Local proxy port [4000]: " proxy_port
+    proxy_port="${proxy_port:-4000}"
   fi
-
-  read -rp "Model to proxy [gpt-5.5]: " model_name
-  model_name="${model_name:-gpt-5.5}"
-
-  read -rp "Local proxy port [4000]: " proxy_port
-  proxy_port="${proxy_port:-4000}"
 
   echo ""
   info "Installing LiteLLM..."

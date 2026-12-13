@@ -156,7 +156,7 @@ configure_free() {
   echo -e "${YELLOW}⚠ Free models may use data for training. Not for sensitive code.${NC}"
   echo ""
 
-  read -rp "Proceed with free model setup? [Y/n]: " confirm
+  confirm="Y"; read -rp "Proceed with free model setup? [Y/n]: " confirm
   if [[ "${confirm,,}" == "n" ]]; then
     echo "Aborted."
     return 0
@@ -166,7 +166,7 @@ configure_free() {
   if [[ -f "$OPENCODE_CONFIG" ]]; then
     echo ""
     warn "Existing opencode.json found."
-    read -rp "Create a fresh config (backs up existing)? [Y/n]: " do_backup
+    do_backup="Y"; read -rp "Create a fresh config (backs up existing)? [Y/n]: " do_backup
     if [[ "${do_backup,,}" != "n" ]]; then
       backup_config
     fi
@@ -324,7 +324,7 @@ restore_config() {
     ((i++))
   done
 
-  read -rp "Restore which backup? [1-${#backups[@]}]: " choice
+  choice="1"; read -rp "Restore which backup? [1-${#backups[@]}]: " choice
   local idx=$((choice - 1))
 
   if [[ $idx -lt 0 || $idx -ge ${#backups[@]} ]]; then
@@ -355,7 +355,7 @@ interactive_setup() {
   echo "  4) Restore config from backup"
   echo ""
 
-  read -rp "Choice [1-4]: " mode
+  mode="1"; read -rp "Choice [1-4]: " mode
 
   case "$mode" in
     1) configure_free ;;
