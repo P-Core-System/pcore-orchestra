@@ -39,9 +39,11 @@ done
 TARGET="${POSITIONAL[0]:-.}"
 TARGET="$(cd "$TARGET" 2>/dev/null && pwd || echo "$TARGET")"
 
-# Auto-interactive if no type/name/arch flags given
-if [[ -z "$PROJECT_TYPE" && -z "$PROJECT_NAME" && -z "$ARCH" && "$INTERACTIVE" == false ]]; then
+# Auto-interactive only if explicitly requested
+if [[ "$INTERACTIVE" == true && -z "$PROJECT_TYPE" && -z "$PROJECT_NAME" && -z "$ARCH" ]]; then
   INTERACTIVE=true
+else
+  INTERACTIVE=false
 fi
 
 # ─── Colors ───────────────────────────────────────────────────────────────────

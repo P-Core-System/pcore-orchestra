@@ -185,6 +185,7 @@ generate_config() {
   if [[ -f "$OPENCODE_CONFIG" ]]; then
     warn "Existing opencode.json found."
     read -rp "Create fresh config (backs up existing)? [Y/n]: " confirm
+    confirm="${confirm:-Y}"
     if [[ "${confirm,,}" == "n" ]]; then
       echo "Aborted."
       return 0
@@ -649,6 +650,8 @@ restore_config() {
   done
 
   read -rp "Restore which? [1-${#backups[@]}]: " choice
+  choice="${choice:-1}"
+  choice="${choice:-1}"
   local idx=$((choice - 1))
 
   if [[ $idx -lt 0 || $idx -ge ${#backups[@]} ]]; then
@@ -681,6 +684,8 @@ interactive_setup() {
   echo ""
 
   read -rp "Choice [1-5]: " choice
+  choice="${choice:-1}"
+  choice="${choice:-1}"
 
   case "$choice" in
     1) generate_config "budget" ;;
