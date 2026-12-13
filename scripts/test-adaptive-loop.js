@@ -2,6 +2,7 @@
 
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { spawnSync } = require("node:child_process");
 const {
   classifyPrompt,
   selectRoute,
@@ -579,6 +580,110 @@ test("reportByOutcome: empty or missing history keeps a stable shape", () => {
     },
   ]);
   assert.equal(fallback.costPerCompletedCycle, 30000);
+});
+
+const CLAUDE_AGENTS = [
+  "orchestra.md",
+  "orchestra-planner.md",
+  "orchestra-implementer.md",
+  "orchestra-verifier.md",
+  "orchestra-reviewer.md",
+];
+const CLAUDE_HOOKS = [
+  "hooks/orchestra-prompt.js",
+  "hooks/orchestra-subagent-stop.js",
+  "hooks/orchestra-stop.js",
+  "hooks/lib/io.js",
+  "hooks/lib/state-manager.js",
+];
+const CLAUDE_HOOK_EVENTS = ["SessionStart", "UserPromptSubmit", "SubagentStop", "Stop"];
+const CODEX_AGENTS = [
+  "orchestra.toml",
+  "orchestra-planner.toml",
+  "orchestra-implementer.toml",
+  "orchestra-verifier.toml",
+  "orchestra-reviewer.toml",
+];
+function makeToml(name) {
+  return `name = "${name}"\ndescription = "health test agent"\ndeveloper_instructions = "verify the agent shape"\n`;
+}
+function writeClaudeHome(home) {
+  const agents = path.join(home, "agents");
+  fs.mkdirSync(agents, { recursive: true });
+  fs.mkdirSync(path.join(home, "hooks", "lib"), { recursive: true });
+  for (const a of CLAUDE_AGENTS) {
+    fs.writeFileSync(path.join(agents, a), "agent " + a);
+  }
+  for (const h of CLAUDE_HOOKS) {
+    fs.writeFileSync(path.join(home, h), "// " + h);
+  }
+  fs.writeFileSync(
+    path.join(home, "settings.json"),
+    JSON.stringify({
+      hooks: Object.fromEntries(CLAUDE_HOOK_EVENTS.map((e) => [e, [{ command: "x" }]])),
+    })
+  );
+}
+function writeCodexHome(home) {
+  const agents = path.join(home, "agents");
+  fs.mkdirSync(agents, { recursive: true });
+  for (const a of CODEX_AGENTS) {
+    fs.writeFileSync(path.join(agents, a), makeToml(a.replace(/\.toml$/, "")));
+  }
+}
+function spawnHealth(script, home) {
+  return spawnSync(process.execPath, [path.join(__dirname, script), "--home", home], {
+    encoding: "utf8",
+  });
+}
+function tmpDir(prefix) {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+test("health-claude.js passes with a complete Claude home", () => {
+  const tmp = tmpDir("orch-health-claude-");
+  try {
+    writeClaudeHome(path.join(tmp, "home"));
+    const r = spawnHealth("health-claude.js", path.join(tmp, "home"));
+    assert.equal(r.status, 0, r.stderr || r.stdout);
+    assert.ok(r.stdout.includes("VERDICT: PASS"), "expected pass verdict: " + (r.stdout || r.stderr));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("health-claude.js fails with an incomplete Claude home", () => {
+  const tmp = tmpDir("orch-health-claude-fail-");
+  try {
+    fs.mkdirSync(path.join(tmp, "home"), { recursive: true });
+    const r = spawnHealth("health-claude.js", path.join(tmp, "home"));
+    assert.notEqual(r.status, 0, "expected non-zero exit for incomplete home");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("health-codex.js passes with a complete Codex home", () => {
+  const tmp = tmpDir("orch-health-codex-");
+  try {
+    writeCodexHome(path.join(tmp, "home"));
+    const r = spawnHealth("health-codex.js", path.join(tmp, "home"));
+    assert.equal(r.status, 0, r.stderr || r.stdout);
+    assert.ok(r.stdout.includes("VERDICT: PASS"), "expected pass verdict: " + (r.stdout || r.stderr));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("health-codex.js fails with an incomplete Codex home", () => {
+  const tmp = tmpDir("orch-health-codex-fail-");
+  try {
+    fs.mkdirSync(path.join(tmp, "home"), { recursive: true });
+    const r = spawnHealth("health-codex.js", path.join(tmp, "home"));
+    assert.notEqual(r.status, 0, "expected non-zero exit for incomplete home");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 if (!process.exitCode) {
