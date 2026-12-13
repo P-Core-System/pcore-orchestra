@@ -38,7 +38,7 @@ for root, dirs, files in os.walk(kiro_agents_dir):
             "mcpServers": {},
             "tools": tools_list,
             "toolAliases": {},
-            "allowedTools": [],
+            "allowedTools": list(tools_list),
             "resources": [],
             "hooks": [],
             "toolsSettings": {},
