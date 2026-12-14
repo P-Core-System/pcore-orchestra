@@ -374,3 +374,39 @@ Update this file after every meaningful implementation change.
 - Commit: 40ed911 fix(opencode): sync OpenCode agent mirror to SSOT and fix spawn permissions. Pushed to origin/main.
 - Ordered-step evidence: question — spawn failures traced to frontmatter drift vs SSOT; delete — removed stale/mirror-only agent files + inertified references doc; simplify — single SSOT-driven sync script regenerated all mirrors; accelerate — none needed; automate last — sync is deterministic, idempotent, and guarded by --check CI gate.
 
+
+## 2026-12-15 — Autonomous Mission Execution (Missions #5-20)
+
+### Phase A — Critical Security & Reliability (COMMIT 47d9372)
+- Fixed `context-detector.js` fingerprint write → atomic `writeJson` (safe-write)
+- Fixed `project-identity.js` save → `mkdirSync` before write (atomic dir)
+- Added `bundle/hooks/lib/structured-logger.js` (JSON log levels: debug/info/warn/error/fatal, file + stdout)
+- Wired `observability.recordMetric` + structured `info` logging into phase advance in `orchestra-subagent-stop.js`
+- Synced OpenCode mirrors (invariant 18: byte-identical hooks)
+- Added `docs/TARGET-ARCHITECTURE.md` (target architecture design, 7 modules + integration layer)
+- Security gate already runs in core loop (evidence-runner.js:652-654) — S-08 was outdated
+- CI already has blocking secret scan + shellcheck — S-20 was outdated
+
+### Phase B — Parallel Execution & Dependencies (VERIFIED)
+- `canRunInParallel` (orchestra-spawn-matrix.js) checks file/gate/state key overlap across all 179 agents
+- `checkParallelPhases` finds future phases that can run concurrently
+- `Promise.all` dispatches parallel agents in `orchestra-subagent-stop.js` (lines 631-634)
+- Verified: plan↔implement correctly blocked (overlap on .md), verify↔review correctly blocked (gate overlap)
+
+### Phase C — Integration Layer (COMMIT 47d9372 + existing)
+- MCP server (`bundle/hooks/lib/mcp-server.js`) — stdio + Streamable HTTP, verified working after `npm install`
+- Model router (`bundle/hooks/lib/model-router.js`) — provider abstraction, task-based selection, cost-aware routing, fallback chains, usage tracking, health checks
+- Claude Code installer (`install_claude()`, sync-claude-agents.js) — 179 agents, sync clean
+- Codex installer (`install_codex()`, sync-codex-agents.js) — 179 TOML agents, sync clean
+
+### Phase D — Quality & Cleanup (COMMIT 7d43c09)
+- Removed dead barrel `orchestra-lib.js` (0 require sites)
+- Removed dead `devops.js` (only required by dead barrel)
+- Removed dead `self-improvement.js` (only required by dead barrel)
+- Synced OpenCode mirrors
+- Fixed Claude Code agent drift (3 files regenerated)
+- End-token mismatches already resolved (legacy aliases kept: AGENTS_SELECTED, WORKFLOW_ORCHESTRATED)
+- G1-G8 gate taxonomy already resolved (clean 14-name QUALITY_GATES list)
+
+### All 20 MASTER PROMPT missions addressed
+Missions #5-20 executed autonomously. Evidence-based audit → target architecture → incremental implementation → verification.
