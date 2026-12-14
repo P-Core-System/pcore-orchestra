@@ -68,7 +68,20 @@ data[sid] = {"id":sid,"tool":tool,"agent":os.environ.get("PCORE_AGENT","main"),
              "branch":branch,"scope":scope,"task":task,
              "started_at":data.get(sid,{}).get("started_at",now),
              "heartbeat_at":now}
-json.dump(data, open(path,"w"), indent=2)
+def atomic_write_json(path, data):
+    import tempfile, os
+    dir_path = os.path.dirname(path) or "."
+    fd, tmp_path = tempfile.mkstemp(dir=dir_path, suffix=".tmp.json")
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(data, f, indent=2)
+        os.replace(tmp_path, path)
+    except Exception:
+        try: os.unlink(tmp_path)
+        except OSError: pass
+        raise
+
+atomic_write_json(path, data)
 print(f"[claim] {sid} -> {data[sid]['repo']} ({branch}) scope={scope}")
 EOF
 }
@@ -93,7 +106,20 @@ elif sid in data:
     del data[sid]; print(f"[release] {sid}")
 else:
     print(f"[release] no claim for {sid}"); 
-json.dump(data, open(path,"w"), indent=2)
+def atomic_write_json(path, data):
+    import tempfile, os
+    dir_path = os.path.dirname(path) or "."
+    fd, tmp_path = tempfile.mkstemp(dir=dir_path, suffix=".tmp.json")
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(data, f, indent=2)
+        os.replace(tmp_path, path)
+    except Exception:
+        try: os.unlink(tmp_path)
+        except OSError: pass
+        raise
+
+atomic_write_json(path, data)
 EOF
 }
 

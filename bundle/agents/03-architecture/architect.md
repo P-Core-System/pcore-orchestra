@@ -5,7 +5,7 @@ description: >-
   Ensures system meets quality attributes and follows Clean/Hexagonal Architecture. Use proactively when this specialist's phase is active.
 readonly: true
 steps: 40
-tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
+tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 
 ## Models

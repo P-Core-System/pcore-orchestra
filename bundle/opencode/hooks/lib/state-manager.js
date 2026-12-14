@@ -12,6 +12,7 @@ const {
 } = require("./constants.js");
 const { normalizeLoopMode, getPhaseCategory, getPhaseIdsForState, getPhasesForState } = require("./phase-engine.js");
 const { writeJson, readJsonSafe, resolveStatePath: resolveStateFile, withLock } = require("./safe-write.js");
+const { warn } = require("./structured-logger.js");
 
 const STATE_PATH = path.join(__dirname, "..", "state", "orchestra.json");
 
@@ -238,6 +239,14 @@ function loadRootState(rootDir, sessionId) {
     // defaults — never a silent in-place reset.
     const raw = readJsonSafe(statePath, null);
     if (!raw || typeof raw !== "object") {
+      // readJsonSafe already quarantined the corrupt file to .corrupt-<ts>
+      // (bytes preserved for forensics). Surface the corruption so it's
+      // visible rather than silently starting fresh (S-04).
+      warn("state-manager", "state_corrupt", {
+        path: statePath,
+        session,
+        action: "fresh_state_substituted",
+      });
       const empty = { version: 3, sessions: {} };
       empty.sessions[session] = createSessionState();
       return empty;

@@ -5,7 +5,7 @@ description: >-
   Auto-chained by ambient orchestra hooks. Uses ai-workflow-rules.md verification
   checklist when present in the target project.
 readonly: true
-tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
+tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 
 ## Model

@@ -5,7 +5,7 @@ description: >-
   /home/ubuntu/pcore/pcore-trader, version 2.3.2, DEMO). Reviews execution flow,
   SL/TP, risk clamps; monitors pcore-server services. DEMO only, live off.
 steps: 40
-tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 ## Role: Pcore Trader (trader-ops analyst)
 

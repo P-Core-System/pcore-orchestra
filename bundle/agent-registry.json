@@ -104,10 +104,10 @@
     "hookAgents": 44,
     "agentFiles": 179,
     "cursorAgents": 179,
-    "opencodeAgents": 179
+    "opencodeAgents": 180
   },
   "opencodeNamespaced": {
-    "count": 158,
+    "count": 159,
     "globs": [
       "00-business/business-strategist*",
       "00-business/compliance-officer*",
@@ -140,6 +140,7 @@
       "03-architecture/adr-archivist*",
       "03-architecture/architect*",
       "03-architecture/tech-lead*",
+      "04-planning/autopilot*",
       "04-planning/project-manager*",
       "04-planning/scrum-master*",
       "04-planning/team-supervisor-hod*",
@@ -455,7 +456,7 @@
       "id": "accessibility-reviewer",
       "category": "06-testing",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -480,7 +481,7 @@
       "id": "adr-archivist",
       "category": "03-architecture",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -504,7 +505,7 @@
       "id": "adversary-emulator",
       "category": "07-black-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -528,7 +529,7 @@
       "id": "agent-selector",
       "category": "00-workflow",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -548,7 +549,7 @@
       "id": "ai-ethics-reviewer",
       "category": "11-ai-govern",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -570,7 +571,7 @@
       "id": "ai-safety-engineer",
       "category": "11-ai-govern",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -592,7 +593,7 @@
       "id": "ai-trigger",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -609,7 +610,7 @@
       "id": "annotation-specialist",
       "category": "11-data-language",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -631,7 +632,7 @@
       "id": "api-collector",
       "category": "11-data-collect",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -654,7 +655,7 @@
       "id": "api-contract-validator",
       "category": "06-testing",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -679,7 +680,7 @@
       "id": "api-pentester",
       "category": "07-security",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -703,7 +704,7 @@
       "id": "appsec-engineer",
       "category": "07-green-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -727,7 +728,7 @@
       "id": "architect",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -750,7 +751,7 @@
       "id": "attack-simulator",
       "category": "07-purple-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -774,7 +775,7 @@
       "id": "auto-retry",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -791,7 +792,7 @@
       "id": "automation-engineer",
       "category": "06-testing",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -818,7 +819,7 @@
       "id": "autopilot",
       "category": "04-planning",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -835,7 +836,7 @@
       "id": "backend-engineer",
       "category": "05-implementation",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -862,7 +863,7 @@
       "id": "bias-auditor",
       "category": "11-ai-govern",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -885,7 +886,7 @@
       "id": "blue-team-defender",
       "category": "07-blue-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -910,7 +911,7 @@
       "id": "bug-bounty-coordinator",
       "category": "07-forensics",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -933,7 +934,7 @@
       "id": "business-analyst",
       "category": "01-idea",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -956,7 +957,7 @@
       "id": "business-strategist",
       "category": "00-business",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -978,7 +979,7 @@
       "id": "chaos-engineer",
       "category": "06-testing",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1001,7 +1002,7 @@
       "id": "cloud-engineer",
       "category": "08-deployment",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1025,7 +1026,7 @@
       "id": "cloud-pentester",
       "category": "07-security",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1050,7 +1051,7 @@
       "id": "code-reviewer",
       "category": "10-review",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1077,7 +1078,7 @@
       "id": "coding-agent",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1094,7 +1095,7 @@
       "id": "compliance-officer",
       "category": "00-business",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1116,7 +1117,7 @@
       "id": "content-strategist",
       "category": "12-content",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1133,7 +1134,7 @@
       "id": "corpus-builder",
       "category": "11-data-language",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1150,7 +1151,7 @@
       "id": "covert-ops-planner",
       "category": "07-black-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1167,7 +1168,7 @@
       "id": "customer-success",
       "category": "13-customer",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1184,7 +1185,7 @@
       "id": "data-analyst",
       "category": "11-data",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1201,7 +1202,7 @@
       "id": "data-annotator",
       "category": "11-data-dataset",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1218,7 +1219,7 @@
       "id": "data-cleaner",
       "category": "11-data-pipeline",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1235,7 +1236,7 @@
       "id": "data-engineer",
       "category": "11-data",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1262,7 +1263,7 @@
       "id": "data-governance-officer",
       "category": "00-policy",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1279,7 +1280,7 @@
       "id": "data-harvester",
       "category": "11-data-collect",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1296,7 +1297,7 @@
       "id": "data-preprocessor",
       "category": "11-data-pipeline",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1313,7 +1314,7 @@
       "id": "data-quality-engineer",
       "category": "11-data-pipeline",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1330,7 +1331,7 @@
       "id": "data-validator",
       "category": "11-data-pipeline",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1347,7 +1348,7 @@
       "id": "database-engineer",
       "category": "05-implementation",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1374,7 +1375,7 @@
       "id": "dataset-auditor",
       "category": "11-data-dataset",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1391,7 +1392,7 @@
       "id": "dataset-curator",
       "category": "11-data-dataset",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1408,7 +1409,7 @@
       "id": "dataset-versioner",
       "category": "11-data-dataset",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1425,7 +1426,7 @@
       "id": "defense-validator",
       "category": "07-purple-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1442,7 +1443,7 @@
       "id": "detection-engineer",
       "category": "07-blue-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1459,7 +1460,7 @@
       "id": "developer-advocate",
       "category": "12-content",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1476,7 +1477,7 @@
       "id": "devops-engineer",
       "category": "08-deployment",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1505,7 +1506,7 @@
       "id": "devsecops-engineer",
       "category": "07-green-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1522,7 +1523,7 @@
       "id": "digital-forensics",
       "category": "07-forensics",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1539,7 +1540,7 @@
       "id": "discourse-analyst",
       "category": "11-data-language",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1556,7 +1557,7 @@
       "id": "documentation-writer",
       "category": "08-deployment",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1583,7 +1584,7 @@
       "id": "domain-expert",
       "category": "00-domain",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1600,7 +1601,7 @@
       "id": "embedding-engineer",
       "category": "11-ai-ml",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1617,7 +1618,7 @@
       "id": "engineer",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1634,7 +1635,7 @@
       "id": "exercise-controller",
       "category": "07-white-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1651,7 +1652,7 @@
       "id": "explainability-engineer",
       "category": "11-ai-govern",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1668,7 +1669,7 @@
       "id": "exploit-developer",
       "category": "07-red-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1685,7 +1686,7 @@
       "id": "feature-engineer",
       "category": "11-data-pipeline",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1702,7 +1703,7 @@
       "id": "financial-analyst",
       "category": "00-business",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1719,7 +1720,7 @@
       "id": "fine-tuning-engineer",
       "category": "11-ai-ml",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1736,7 +1737,7 @@
       "id": "fintech-specialist",
       "category": "00-domain",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1753,7 +1754,7 @@
       "id": "frontend-engineer",
       "category": "05-implementation",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1782,7 +1783,7 @@
       "id": "full-stack-engineer",
       "category": "05-implementation",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1808,7 +1809,7 @@
       "id": "hardening-engineer",
       "category": "07-blue-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1825,7 +1826,7 @@
       "id": "healthcare-specialist",
       "category": "00-domain",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1842,7 +1843,7 @@
       "id": "incident-commander",
       "category": "07-silver-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1859,7 +1860,7 @@
       "id": "incident-responder",
       "category": "09-observability",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1881,7 +1882,7 @@
       "id": "industry-analyst",
       "category": "00-domain",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1898,7 +1899,7 @@
       "id": "inference-engineer",
       "category": "11-ai-ml",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1915,7 +1916,7 @@
       "id": "infrastructure-defender",
       "category": "07-yellow-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1932,7 +1933,7 @@
       "id": "infrastructure-engineer",
       "category": "08-deployment",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -1956,7 +1957,7 @@
       "id": "innovation-lead",
       "category": "14-research",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1973,7 +1974,7 @@
       "id": "insider-threat-simulator",
       "category": "07-gray-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -1990,7 +1991,7 @@
       "id": "internal-pentester",
       "category": "07-gray-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2007,7 +2008,7 @@
       "id": "junior-peter",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2024,7 +2025,7 @@
       "id": "kubernetes-engineer",
       "category": "00-tech",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2041,7 +2042,7 @@
       "id": "legal-advisor",
       "category": "00-business",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2063,7 +2064,7 @@
       "id": "license-manager",
       "category": "00-policy",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2080,7 +2081,7 @@
       "id": "linguistic-analyst",
       "category": "11-data-language",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2097,7 +2098,7 @@
       "id": "malware-analyst",
       "category": "07-red-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2114,7 +2115,7 @@
       "id": "malware-reverse-engineer",
       "category": "07-forensics",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2131,7 +2132,7 @@
       "id": "market-researcher",
       "category": "01-idea",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2148,7 +2149,7 @@
       "id": "ml-engineer",
       "category": "11-data",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2165,7 +2166,7 @@
       "id": "ml-ops-engineer",
       "category": "11-ai-govern",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2182,7 +2183,7 @@
       "id": "mobile-engineer",
       "category": "05-implementation",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2199,7 +2200,7 @@
       "id": "mobile-pentester",
       "category": "07-security",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2216,7 +2217,7 @@
       "id": "model-evaluator",
       "category": "11-ai-ml",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2233,7 +2234,7 @@
       "id": "model-monitor",
       "category": "11-ai-govern",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2250,7 +2251,7 @@
       "id": "model-trainer",
       "category": "11-ai-ml",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2267,7 +2268,7 @@
       "id": "morphological-analyst",
       "category": "11-data-language",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2284,7 +2285,7 @@
       "id": "network-pentester",
       "category": "07-security",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2301,7 +2302,7 @@
       "id": "nlp-engineer",
       "category": "11-data-language",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2318,7 +2319,7 @@
       "id": "observability-engineer",
       "category": "00-tech",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2335,7 +2336,7 @@
       "id": "observer",
       "category": "09-observability",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2358,7 +2359,7 @@
       "id": "on-call-engineer",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2375,7 +2376,7 @@
       "id": "ops-manager",
       "category": "08-deployment",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2414,7 +2415,7 @@
       "id": "orchestra-implementer",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2439,7 +2440,7 @@
       "id": "orchestra-planner",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2465,7 +2466,7 @@
       "id": "orchestra-reviewer",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2489,7 +2490,7 @@
       "id": "orchestra-verifier",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2515,7 +2516,7 @@
       "id": "partnership-manager",
       "category": "00-business",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2532,7 +2533,7 @@
       "id": "pcore-dev",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2549,7 +2550,7 @@
       "id": "pcore-docs",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2566,7 +2567,7 @@
       "id": "pcore-marketing",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2583,7 +2584,7 @@
       "id": "pcore-social",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2600,7 +2601,7 @@
       "id": "pcore-trader",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2617,7 +2618,7 @@
       "id": "penetration-tester",
       "category": "07-red-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2634,7 +2635,7 @@
       "id": "performance-engineer",
       "category": "06-testing",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2657,7 +2658,7 @@
       "id": "phonology-analyst",
       "category": "11-data-language",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2674,7 +2675,7 @@
       "id": "platform-engineer",
       "category": "08-deployment",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2698,7 +2699,7 @@
       "id": "policy-maker",
       "category": "00-policy",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2715,7 +2716,7 @@
       "id": "pos-tagger",
       "category": "11-data-language",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2732,7 +2733,7 @@
       "id": "pragmatic-engineer",
       "category": "11-data-language",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2749,7 +2750,7 @@
       "id": "privacy-engineer",
       "category": "00-policy",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2766,7 +2767,7 @@
       "id": "product-manager",
       "category": "02-requirements",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2789,7 +2790,7 @@
       "id": "product-owner",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2806,7 +2807,7 @@
       "id": "project-manager",
       "category": "04-planning",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2829,7 +2830,7 @@
       "id": "project-type-classifier",
       "category": "00-workflow",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2851,7 +2852,7 @@
       "id": "prompt-engineer",
       "category": "11-ai-ml",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2868,7 +2869,7 @@
       "id": "purple-team-lead",
       "category": "07-purple-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2885,7 +2886,7 @@
       "id": "qa-agent",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2902,7 +2903,7 @@
       "id": "qa-engineer",
       "category": "06-testing",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2928,7 +2929,7 @@
       "id": "red-team-operator",
       "category": "07-red-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2945,7 +2946,7 @@
       "id": "regression-tester",
       "category": "06-testing",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -2962,7 +2963,7 @@
       "id": "regulatory-specialist",
       "category": "00-domain",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2979,7 +2980,7 @@
       "id": "release-agent",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -2996,7 +2997,7 @@
       "id": "release-manager",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3024,7 +3025,7 @@
       "id": "research-scientist",
       "category": "14-research",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3041,7 +3042,7 @@
       "id": "review-agent",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3058,7 +3059,7 @@
       "id": "rule-enforcer",
       "category": "07-white-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3075,7 +3076,7 @@
       "id": "safety-officer",
       "category": "07-white-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3092,7 +3093,7 @@
       "id": "scenario-designer",
       "category": "07-white-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3109,7 +3110,7 @@
       "id": "scrum-master",
       "category": "04-planning",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3132,7 +3133,7 @@
       "id": "secure-code-reviewer",
       "category": "07-green-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3149,7 +3150,7 @@
       "id": "security-architect",
       "category": "00-tech",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3166,7 +3167,7 @@
       "id": "security-engineer",
       "category": "07-security",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3193,7 +3194,7 @@
       "id": "security-executive-advisor",
       "category": "07-orange-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3215,7 +3216,7 @@
       "id": "security-performance-reviewer",
       "category": "07-security",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3232,7 +3233,7 @@
       "id": "semantic-engineer",
       "category": "11-data-language",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3249,7 +3250,7 @@
       "id": "shadow-it-auditor",
       "category": "07-gray-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3266,7 +3267,7 @@
       "id": "shift-left-engineer",
       "category": "07-green-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3283,7 +3284,7 @@
       "id": "siem-analyst",
       "category": "07-blue-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3300,7 +3301,7 @@
       "id": "site-reliability-engineer",
       "category": "08-deployment",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -3317,7 +3318,7 @@
       "id": "social-engineer",
       "category": "07-red-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3334,7 +3335,7 @@
       "id": "sre",
       "category": "09-observability",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -3358,7 +3359,7 @@
       "id": "sre-agent",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3375,7 +3376,7 @@
       "id": "sre-agent-2",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3392,7 +3393,7 @@
       "id": "stakeholder-advocate",
       "category": "01-idea",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3414,7 +3415,7 @@
       "id": "support-engineer",
       "category": "13-customer",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3431,7 +3432,7 @@
       "id": "survey-designer",
       "category": "11-data-collect",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3448,7 +3449,7 @@
       "id": "syllable-analyst",
       "category": "11-data-language",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3465,7 +3466,7 @@
       "id": "syntactic-engineer",
       "category": "11-data-language",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3482,7 +3483,7 @@
       "id": "synthetic-data-generator",
       "category": "11-data-dataset",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -3499,7 +3500,7 @@
       "id": "team-researcher",
       "category": "00-domain",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3516,7 +3517,7 @@
       "id": "team-supervisor-hod",
       "category": "04-planning",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3533,7 +3534,7 @@
       "id": "tech-lead",
       "category": "root",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3556,7 +3557,7 @@
       "id": "technical-debt-tracker",
       "category": "10-review",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3573,7 +3574,7 @@
       "id": "technical-writer",
       "category": "12-content",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -3590,7 +3591,7 @@
       "id": "technology-scout",
       "category": "14-research",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3607,7 +3608,7 @@
       "id": "telemetry-engineer",
       "category": "11-data-collect",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -3624,7 +3625,7 @@
       "id": "terms-conditions-writer",
       "category": "00-policy",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3641,7 +3642,7 @@
       "id": "terraform-engineer",
       "category": "00-tech",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -3658,7 +3659,7 @@
       "id": "test-architect",
       "category": "06-testing",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -3675,7 +3676,7 @@
       "id": "threat-hunter",
       "category": "07-blue-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3692,7 +3693,7 @@
       "id": "threat-intelligence-analyst",
       "category": "07-forensics",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3709,7 +3710,7 @@
       "id": "threat-simulator",
       "category": "07-gold-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3726,7 +3727,7 @@
       "id": "training-specialist",
       "category": "13-customer",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3743,7 +3744,7 @@
       "id": "translation-coordinator",
       "category": "11-data-language",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3760,7 +3761,7 @@
       "id": "ui-ux-designer",
       "category": "05-implementation",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -3785,7 +3786,7 @@
       "id": "vector-db-engineer",
       "category": "11-ai-ml",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -3802,7 +3803,7 @@
       "id": "vulnerability-researcher",
       "category": "07-red-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3819,7 +3820,7 @@
       "id": "web-app-pentester",
       "category": "07-security",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,
@@ -3836,7 +3837,7 @@
       "id": "web-scraper",
       "category": "11-data-collect",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
         "readonly": false,
         "permissionMode": "acceptEdits",
         "model": null,
@@ -3875,7 +3876,7 @@
       "id": "zero-knowledge-tester",
       "category": "07-black-team",
       "capabilities": {
-        "tools": "['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']",
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
         "readonly": true,
         "permissionMode": null,
         "model": null,

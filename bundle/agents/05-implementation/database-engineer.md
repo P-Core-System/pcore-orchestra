@@ -4,7 +4,7 @@ description: >-
   Enterprise SDLC Phase 18 — Database schema, migrations, query optimization.
   Ensures data integrity, performance, and scalability. Use proactively when this specialist's phase is active.
 steps: 20
-tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 
 ## Models
