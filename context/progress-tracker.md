@@ -364,3 +364,13 @@ Update this file after every meaningful implementation change.
 - Ordered-step evidence: question — done by planner (spec source logs/daily-orchestra-verification-2026-12-07.md); delete — pcore-trader untracked dir already absent, nothing removed; simplify — phase-engine reorder + context-detector export only; accelerate — npm test + test-mirror-sync run; automate — N/A (one-off fixes).
 - Key files: bundle/hooks/lib/phase-engine.js (+ opencode mirror), bundle/hooks/lib/context-detector.js (+ opencode mirror), context/progress-tracker.md.
 - Impact: getAgentForPhase("plan")/("review") return core agents again; syncWorkspaceIdentity no longer throws; mirror invariant intact for touched files.
+
+## 2026-12-14 — OpenCode agent spawn fix (ssot sync + hidden:true restoration)
+
+- Root cause: bundle/opencode/agents/ mirror drifted from bundle/agents/ SSOT — 22 agent files regenerated stale, causing OpenCode `subagent` spawn failures (wrong/missing frontmatter: hidden:true, mode: subagent, steps, permission blocks) and per-request prompt index bloat (~18.9K tokens).
+- Fix: ran `scripts/sync-opencode-agents.js --force-core` to regenerate all 183 OpenCode agent mirrors from SSOT; each non-conductor agent now emits `hidden: true`, `mode: subagent`, role-capped `steps`, and explicit `permission:` blocks (edit/bash/websearch/webfetch/skill allowlists). Conductor `orchestra.md` stays `mode: primary`.
+- Synced installed `~/.config/opencode/agents/` to match the regenerated mirror (root files + subdirs), preserving locally-owned zolai-* and 07-security/secret-scan.md files.
+- Verification: `sync-opencode-agents.js --check` clean (183 files up to date); `orchestra-health-opencode.js` exit 0 (all agents, hooks, lib, skill, state, config OK); `node --check` on all OpenCode hook JS files OK; no TypeScript errors in pcore-assistant auth.ts/settings.ts/agent-loop.ts.
+- Commit: 40ed911 fix(opencode): sync OpenCode agent mirror to SSOT and fix spawn permissions. Pushed to origin/main.
+- Ordered-step evidence: question — spawn failures traced to frontmatter drift vs SSOT; delete — removed stale/mirror-only agent files + inertified references doc; simplify — single SSOT-driven sync script regenerated all mirrors; accelerate — none needed; automate last — sync is deterministic, idempotent, and guarded by --check CI gate.
+
