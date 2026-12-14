@@ -5,7 +5,7 @@ description: >-
   design review, threat modeling, security requirements, security
   architecture.
 disallowedTools: Write, Edit, NotebookEdit
-tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
+tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
 ---
 
 ## Models

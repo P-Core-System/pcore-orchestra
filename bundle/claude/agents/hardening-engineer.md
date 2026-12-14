@@ -4,7 +4,7 @@ description: >-
   Enterprise SDLC Phase 6,7 — System hardening, CIS benchmarks, STIG
   compliance, secure configuration, baseline enforcement, drift detection.
 disallowedTools: Write, Edit, NotebookEdit
-tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
+tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
 ---
 
 ## Models

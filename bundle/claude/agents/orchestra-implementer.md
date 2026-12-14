@@ -6,7 +6,7 @@ description: >-
   features, even without /orchestra. Auto-chained by ambient orchestra
   hooks. Follows target project context/*.md conventions when present.
 permissionMode: acceptEdits
-tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
+tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
 ---
 
 ## Model
