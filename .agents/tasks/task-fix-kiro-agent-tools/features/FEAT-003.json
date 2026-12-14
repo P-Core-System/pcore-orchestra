@@ -1,0 +1,46 @@
+{
+  "id": "FEAT-003",
+  "type": "feat",
+  "description": "Align the Kiro runtime and documentation with Kiro's official sub-agent, hook, permission, and discovery flows. Kiro should use its native conductor-driven subagent mechanism rather than Cursor Task output, while shared hooks understand Kiro's documented SubagentStop payload and Kiro V3 loads global standalone hook files.",
+  "status": "blocked",
+  "steps": [
+    "In bundle/hooks/lib/io.js normalizeHookInput(), add Kiro V3 normalization grounded in https://kiro.dev/docs/hooks/types/: map agent_name to subagent_type; for hook_event_name=SubagentStop default status to completed when absent (the trigger only fires after a finished turn); map last_assistant_message into summary; and map USER_PROMPT into prompt when Kiro supplies the prompt through the documented environment variable. Mirror the file byte-identically to bundle/opencode/hooks/lib/io.js.",
+    "Add kiro to SUPPORTED_HOSTS in bundle/hooks/lib/spawn-adapter.js. Implement a Kiro conductor-driven adapter result that does not emit Cursor/Qoder tool-call JSON: success true, taskCall null, result.mode=conductor-driven, and a clear instruction to use Kiro subagent/<agent> or invoke_sub_agent. Mirror the change byte-identically.",
+    "In bundle/hooks/orchestra-subagent-stop.js detectHost(), recognize the installed ~/.kiro hook path. Keep Kiro state host=kiro. In Kiro, do not call spawnSubagent from handleFixRequired/handlePhaseComplete or other auto-chain paths: Kiro's conductor invokes the next native subagent after reading the prior result. Preserve state/phase/fix bookkeeping and skip only the synthetic spawn/emission. For outcome.decision=block and token-missing resume paths, emit Kiro's documented {decision:'block',reason} shape so the same subagent can continue when appropriate. Mirror byte-identically.",
+    "Add a kiro entry to bundle/hooks/lib/orchestra-spawn-matrix.js with the native invoke_sub_agent / subagent/<name> flow, conductor-driven phase chain, ~/.kiro state path, and no Cursor Task wording. Update spawnLine, handoffBlock, ambientContextBlock, and toolsMatrixMarkdown to include Kiro accurately. Mirror byte-identically.",
+    "Extend scripts/merge-kiro-settings.js (or add a focused helper it calls) to write a current Kiro V3 standalone global hook document at <kiro-home>/hooks/orchestra-hooks.json with version v1 and a hooks array. Convert bundle/hooks.json events to SessionStart, UserPromptSubmit, SubagentStop, and Stop; use absolute node commands; preserve SubagentStop matchers and timeouts; omit loop_limit and other unsupported fields. Keep the existing settings.json merge as a legacy compatibility path. Export builders and guard main so tests can import them.",
+    "Update bundle/hooks/orchestra-health.js for Kiro's flat .json agents (if not already complete from FEAT-002) and make the hook check aware of the standalone global hook document, without weakening existing Cursor/Qoder checks. Mirror if shared.",
+    "Update docs/orchestra-cross-platform.md Kiro section to remove the incorrect Task(subagent_type=...) claim and Kiro built-in crew claims. Document: ~/.kiro/agents/<name>.json flat V3 JSON; valid tools selectors; permissions.rules replacing allowedTools/toolAliases/toolsSettings; native invoke_sub_agent/subagent/<name> conductor flow; global ~/.kiro/hooks/*.json; SubagentStop agent_name/last_assistant_message normalization; and that Cursor/OpenCode syntax must not be used on Kiro.",
+    "Update bundle/agents/references/orchestra-spawn-matrix.md with the same Kiro flow. Update bundle/skills/orchestra-loop/SKILL.md and its bundle/opencode/skills/orchestra-loop/SKILL.md mirror, bundle/skills/orchestra-install/SKILL.md, and bundle/rules/orchestra-loop.mdc so Kiro install/spawn instructions are present and accurate.",
+    "Update README.md Kiro row/install notes to state that Kiro installs flat V3 custom-agent JSON and Node-based generation; mention the official tool-selector and permissions model. Keep the statement that Python remains optional for unrelated UI/design scripts.",
+    "Update context/architecture.md Kiro integration/storage rows and system boundaries to describe flat ~/.kiro/agents JSON, ~/.kiro/hooks/*.json, the Node generator, and conductor-driven subagents. Keep edits concise because architecture.md is already over its size budget. Update context/project-overview.md Kiro success flow and context/code-standards.md self-check list.",
+    "Add scripts/test-kiro-flow.js covering Kiro payload normalization, standalone hook generation (v1 array, trigger names, absolute commands, matcher/timeout, no loop_limit), spawn-matrix Kiro wording, and conductor-driven spawn adapter behavior. Use temporary homes only.",
+    "Add the new Kiro flow suite to .github/workflows/ci.yml and context/code-standards.md. Update context/progress-tracker.md with a 2026-12-13 entry naming the diagnosis, key files, official docs consulted, and user impact."
+  ],
+  "acceptance_criteria": [
+    "A Kiro SubagentStop payload with agent_name/last_assistant_message is normalized so shared hooks see subagent_type, completed status, and the final assistant text.",
+    "Kiro auto-chaining no longer emits Cursor Task or Qoder Agent tool-call JSON from the SubagentStop hook; the conductor-driven flow is documented in the spawn matrix and generated conductor prompt.",
+    "Kiro missing-token/block paths use the official decision:block/reason contract where continuing the same subagent is appropriate.",
+    "The installer writes a valid standalone <kiro-home>/hooks/orchestra-hooks.json V3 document in addition to legacy settings compatibility, with UserPromptSubmit for prompt submit and SubagentStop matchers.",
+    "Kiro health/full-registry checks see the flat generated JSON agents.",
+    "No Kiro documentation instructs users to use Task(subagent_type=...), allowedTools, toolAliases, toolsSettings, or kiro.yaml crew registration as the current Kiro V3 path.",
+    "node scripts/test-kiro-flow.js, node scripts/test-mirror-sync.js, node scripts/test-kiro-agent-configs.js, and node --check on all changed JavaScript pass.",
+    "context/progress-tracker.md records the 2026-12-13 Kiro repair with key files and impact; README and relevant context docs agree with the implementation."
+  ],
+  "verification": [
+    "node --check bundle/hooks/lib/io.js",
+    "node --check bundle/hooks/orchestra-subagent-stop.js",
+    "node --check bundle/hooks/lib/spawn-adapter.js",
+    "node --check bundle/hooks/lib/orchestra-spawn-matrix.js",
+    "node --check scripts/merge-kiro-settings.js",
+    "node scripts/test-kiro-flow.js",
+    "node scripts/test-kiro-agent-configs.js",
+    "node scripts/test-mirror-sync.js",
+    "node scripts/test-agent-sync.js"
+  ],
+  "blocked_reason": {
+    "retryable": false,
+    "detail": "Documentation workstream is complete and readback checks passed, but shell verification is blocked by the host bwrap/AppArmor policy. Re-run every command in the verification array in a shell-capable environment before marking this feature complete."
+  },
+  "findings": "Runtime steps 1-6 and 11 were already present from the earlier workstream. Documentation steps 7-10 and progress-tracker step 12 are now written: docs/orchestra-cross-platform.md, bundle/agents/references/orchestra-spawn-matrix.md, both orchestra-loop SKILL.md mirrors, bundle/skills/orchestra-install/SKILL.md, bundle/rules/orchestra-loop.mdc, README.md, context/architecture.md, context/project-overview.md, and context/progress-tracker.md. The docs now cover flat Node-generated ~/.kiro/agents/<name>.json, staged ~/.kiro/orchestra-agent-src Markdown, valid selectors and permissions.rules, native conductor-driven invoke_sub_agent / subagent/<name>, no hook-generated Cursor Task or Qoder Agent JSON, SubagentStop agent_name/last_assistant_message/status/USER_PROMPT normalization, decision:block/reason continuation, standalone ~/.kiro/hooks/orchestra-hooks.json with version v1 and PascalCase triggers, and legacy settings.json compatibility. Stale Kiro built-in crew, Cursor Task, legacy-field, and false Cursor model-pool claims were removed or marked superseded, including historical progress-tracker entries. The Python statement remains only for unrelated optional UI/design scripts. Official docs consulted: configuration-reference, subagents, hooks/types, hooks/actions, cli/v3/hooks-migration, creating, examples, troubleshooting, tools, and permissions. Per delegation, no runtime hooks, generator scripts, test scripts, installers, CI, context/code-standards.md, or FEAT-002.json were edited; no commit or push was made. Readback and stale-claim searches found no file truncation. Verification NOT RUN: execute_bash is blocked by bwrap/AppArmor, so node --check, test-kiro-flow, test-kiro-agent-configs, test-mirror-sync, test-agent-sync, install parity, and registry checks remain unexecuted. Do not treat this feature as verified until those commands run."
+}

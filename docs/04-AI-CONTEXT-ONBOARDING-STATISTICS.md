@@ -594,7 +594,7 @@ node bundle/hooks/orchestra-health.js
 | Installers | 1,159 lines (bash + PowerShell) | `install.sh` (611), `install.ps1` (548) |
 | Scripts | 57 JS (52 top-level + 5 `lib/`) + 17 shell | Automation, suites, service managers, watcher, MCP knowledge server |
 | Templates | 42 files | Six-file context blanks, specs, AGENTS, 29 architecture templates |
-| Agents | 162 agent files, 27 hook agents | Generated SSOT: `bundle/agent-registry.json` |
+| Agents | 162 agent files; hook coverage generated from the registry | Generated SSOT: `bundle/agent-registry.json` |
 
 ## Dependencies
 

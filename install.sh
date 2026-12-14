@@ -360,9 +360,8 @@ MERGE
 ###############################################################################
 # Kiro IDE installation
 ###############################################################################
-# Kiro is VS Code-based (like Cursor), so it uses the same hook/agent/skill
-# layout: hooks/ + hooks.json, agents/, skills/, rules/, plus autonomy config
-# (cli-config.json, permissions.json, sandbox.json) merged at install time.
+# Kiro shares the Cursor hook/skill/rule payload, but custom agents are
+# generated as flat V3 JSON in agents/ from a separate Markdown staging dir.
 install_kiro() {
   echo "==> Installing P-Core Orchestra to $KIRO"
 
@@ -381,13 +380,18 @@ install_kiro() {
     cp -f "$BUNDLE/opencode/state/orchestra.json" "$KIRO/hooks/state/orchestra.json" 2>/dev/null ||       cp -f "$BUNDLE/hooks/state/orchestra.json" "$KIRO/hooks/state/orchestra.json" 2>/dev/null ||       echo '{}' > "$KIRO/hooks/state/orchestra.json"
   fi
 
-  # Agents
-  cp -f "$BUNDLE/agents/"*.md "$KIRO/agents/"
+  # Stage Markdown source outside Kiro's flat JSON discovery directory. Kiro
+  # discovers global custom agents as ~/.kiro/agents/<name>.json; nested
+  # Markdown copies would be ignored or duplicate the generated JSON.
+  local KIRO_AGENT_SRC="$KIRO/orchestra-agent-src"
+  rm -rf "$KIRO_AGENT_SRC"
+  mkdir -p "$KIRO_AGENT_SRC"
+  cp -f "$BUNDLE/agents/"*.md "$KIRO_AGENT_SRC/"
   for agent_dir in "$BUNDLE/agents"/*/; do
     [ -d "$agent_dir" ] || continue
     dir_name=$(basename "$agent_dir")
-    mkdir -p "$KIRO/agents/$dir_name"
-    cp -rf "$agent_dir"* "$KIRO/agents/$dir_name/"
+    mkdir -p "$KIRO_AGENT_SRC/$dir_name"
+    cp -rf "$agent_dir"* "$KIRO_AGENT_SRC/$dir_name/"
   done
   cp -f "$BUNDLE/rules/"*.mdc "$KIRO/rules/"
   cp -f "$BUNDLE/ORCHESTRA.md" "$KIRO/ORCHESTRA.md"
@@ -452,20 +456,11 @@ MERGE
   cp -f "$BUNDLE/config/kiro/kiro-sandbox.json" "$KIRO/sandbox.json" 2>/dev/null || true
   cp -rf "$BUNDLE/config/kiro/crew/"* "$KIRO/crew/" 2>/dev/null || true
 
-  # Generate individual agent JSON configs for Kiro selector
-  python3 "$ROOT/scripts/generate-kiro-agent-configs.py" "$KIRO"
+  # Generate flat Kiro V3 JSON custom agents from the staged Markdown.
+  node "$ROOT/scripts/generate-kiro-agent-configs.js" "$KIRO" --source "$KIRO_AGENT_SRC"
 
-  # Auto-create workspace symlink so all projects share the same global agents
-  # Kiro CLI is workspace-first; symlink makes global agents visible in every project
-  if [ -d "$PWD/.kiro" ] || [ "$PWD" != "$HOME" ]; then
-    if [ ! -e "$PWD/.kiro/agents" ]; then
-      ln -s "$KIRO/agents" "$PWD/.kiro/agents" 2>/dev/null &&         echo "  Linked: $PWD/.kiro/agents -> $KIRO/agents" ||         echo "  Note: Run 'ln -s $KIRO/agents .kiro/agents' in any project dir to share agents"
-    else
-      echo "  Note: $PWD/.kiro/agents already exists (not overwriting)"
-    fi
-  fi
-
-  echo "  Kiro agents:    $KIRO/agents/"
+  echo "  Kiro agents:    $KIRO/agents/*.json (flat V3 custom agents)"
+  echo "  Kiro source:    $KIRO/orchestra-agent-src/ (staged Markdown, not discovery)"
 
   echo "  Kiro hooks:     $KIRO/hooks/"
   echo "  Kiro skills:    $KIRO/skills/"
@@ -1036,6 +1031,29 @@ _rm_bundle_dirs() {
   for d in "$srcset"/*/; do [ -d "$d" ] && rm -rf "$dest/$(basename "$d")"; done
 }
 
+# Remove only source-mapped Kiro agent files. Flat <name>.json is current
+# managed output; nested .md/.json paths are legacy installs. Unknown user
+# files and their category directories are left in place.
+_rm_kiro_agent_files() {
+  local dest="$1" srcset="$2" a rel base
+  [ -d "$srcset" ] || return 0
+  for a in "$srcset"/*.md "$srcset"/*/*.md; do
+    [ -f "$a" ] || continue
+    rel="${a#"$srcset"/}"
+    base="$(basename "${a%.md}")"
+    case "$rel" in
+      references/*)
+        rm -f "$dest/$rel" "$dest/${rel%.md}.json"
+        continue
+        ;;
+      */*)
+        rm -f "$dest/$rel" "$dest/${rel%.md}.json"
+        ;;
+    esac
+    rm -f "$dest/$base.json"
+  done
+}
+
 uninstall_cursor() {
   echo "==> Uninstalling Orchestra from $CURSOR"
   rm -f "$CURSOR/hooks/"orchestra-*.js
@@ -1053,22 +1071,69 @@ uninstall_cursor() {
 }
 
 
+# Remove only orchestra hook groups from Kiro settings.json. The V3 merger
+# preserves unrelated settings, so uninstall must preserve them too.
+strip_kiro_settings_hooks() {
+  local f="$1"
+  [[ -f "$f" ]] || return 0
+  command -v node >/dev/null 2>&1 || { echo "  WARN: node missing — could not strip $f"; return 1; }
+  node -e '
+    const fs = require("fs");
+    const f = process.argv[1];
+    let j;
+    try { j = JSON.parse(fs.readFileSync(f, "utf8")); } catch { process.exit(0); }
+    const orch = (c) => typeof c === "string" && /orchestra-[^"]*\.js/.test(c);
+    const hooks = j && j.hooks;
+    if (hooks && typeof hooks === "object" && !Array.isArray(hooks)) {
+      for (const ev of Object.keys(hooks)) {
+        if (!Array.isArray(hooks[ev])) continue;
+        hooks[ev] = hooks[ev].filter((group) => {
+          if (!group || !Array.isArray(group.hooks)) return true;
+          if (group.hooks.length === 0) return true;
+          const kept = group.hooks.filter((h) => !(h && orch(h.command)));
+          if (kept.length === 0) return false;
+          group.hooks = kept;
+          return true;
+        });
+        if (hooks[ev].length === 0) delete hooks[ev];
+      }
+      if (Object.keys(hooks).length === 0) delete j.hooks;
+    }
+    fs.writeFileSync(f, JSON.stringify(j, null, 2) + "\n");
+  ' "$f" 2>/dev/null && echo "  stripped orchestra hooks from $(basename "$f")" || true
+}
+
 uninstall_kiro() {
   echo "==> Uninstalling Orchestra from $KIRO"
   KIRO="${KIRO_CONFIG_DIR:-$HOME/.kiro}"
   rm -f "$KIRO/hooks/"orchestra-*.js
-  rm -rf "$KIRO/hooks/lib" "$KIRO/hooks/state"
-  for a in "$BUNDLE/agents"/*.md; do [ -f "$a" ] && rm -f "$KIRO/agents/$(basename "$a")"; done
-  rm -rf "$KIRO/agents/references"
-  _rm_bundle_dirs "$KIRO/agents" "$BUNDLE/agents"
+  rm -f "$KIRO/hooks/orchestra-hooks.json"
+  rm -rf "$KIRO/hooks/lib"
+  # Preserve hooks/state: it contains the user's runtime history, not just
+  # orchestra-owned code. Removing it is a separate explicit choice.
+  echo "  Preserved runtime state: $KIRO/hooks/state"
+  # Root Markdown was only installed for root-level source agents. Nested
+  # specialists must not remove a user-authored root file with the same name.
+  for a in "$BUNDLE/agents"/*.md; do
+    [ -f "$a" ] || continue
+    rm -f "$KIRO/agents/$(basename "$a")"
+  done
+  # Current flat JSON plus source-mapped legacy nested files only. Never
+  # recursively remove bundle-named category directories: they may contain
+  # user-owned agents that the generator deliberately preserves.
+  _rm_kiro_agent_files "$KIRO/agents" "$BUNDLE/agents"
+  # Staging is fully orchestra-owned and rebuilt from the bundle on install.
+  rm -rf "$KIRO/orchestra-agent-src"
   _rm_bundle_dirs "$KIRO/skills" "$BUNDLE/skills"
   _rm_bundle_dirs "$KIRO/skills-cursor" "$BUNDLE/skills-cursor"
   rm -f "$KIRO/rules/orchestra-loop.mdc" "$KIRO/ORCHESTRA.md"
   restore_backup "$KIRO/hooks.json" || strip_orchestra_hooks "$KIRO/hooks.json"
+  restore_backup "$KIRO/settings.json" || true
+  strip_kiro_settings_hooks "$KIRO/settings.json"
   for cf in cli-config.json permissions.json sandbox.json; do restore_backup "$KIRO/$cf" || true; done
   rm -f "$KIRO/kiro.yaml"
-  rm -rf "$KIRO/crew"
-  rm -f "$KIRO/settings.json"
+  rm -f "$KIRO/crew/orchestra-crew.yaml"
+  rmdir "$KIRO/crew" 2>/dev/null || true
 }
 
 uninstall_opencode() {
@@ -1304,8 +1369,8 @@ if [[ "$INSTALL_CODEX" -eq 1 ]]; then
 fi
 if [[ "$INSTALL_KIRO" -eq 1 ]]; then
   echo "  Kiro global:     $KIRO"
-  echo "  Kiro config:     $KIRO/kiro.yaml (full-access crew agents + auto-approve)"
-  echo "  Kiro crew:       $KIRO/crew/ (orchestra + 14 stage agents as built-in crew)"
+  echo "  Kiro config:     $KIRO/kiro.yaml + permissions (legacy crew compatibility)"
+  echo "  Kiro agents:    $KIRO/agents/*.json (flat V3 custom agents)"
   echo "  Kiro hooks:      Settings → Hooks (restart Kiro IDE)"
   echo "  Kiro autonomy:   cli-config.json + permissions.json + sandbox.json (unrestricted)"
   echo "  Kiro test:       node $KIRO/hooks/orchestra-health.js"

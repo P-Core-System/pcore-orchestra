@@ -35,6 +35,8 @@ const LIBS = [
   "orchestra-config.js", "handoff-enforcer.js", "metrics-report.js", "workspace-identity.js",
   "semantic-memory.js", "plan-artifact.js", "cycle-report.js", "memory-index.js",
   "phase-commit-gate.js", "greenfield-intake.js", "greenfield-scaffold.js",
+  "spawn-adapter.js", "orchestra-spawn-matrix.js", "phase-outcome.js",
+  "request-budget.js",
 ];
 
 const AGENT_NAMES = [
@@ -209,7 +211,9 @@ function listAgentBasenames(agentsDir) {
     for (const e of entries) {
       const p = path.join(d, e.name);
       if (e.isDirectory()) walk(p);
-      else if (e.name.endsWith(".md")) have.add(e.name.replace(/\.md$/, ""));
+      else if (e.name.endsWith(".md") || e.name.endsWith(".json")) {
+        have.add(e.name.replace(/\.(md|json)$/, ""));
+      }
     }
   })(agentsDir);
   return have;

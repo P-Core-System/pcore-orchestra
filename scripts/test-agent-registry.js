@@ -5,8 +5,8 @@
  * Step 4 self-check: agent registry SSOT generator.
  *
  * The registry is derived from bundle/hooks/lib/constants.js
- * (CORE_PHASES + SDLC_PHASES + DELIVERY_EXTRA_AGENTS) and must stay in sync
- * with every hooks.json copy plus the agent files on disk.
+ * (CORE_PHASES + SDLC_PHASES + SDLC_7STAGE_PHASES + DELIVERY_EXTRA_AGENTS)
+ * and must stay in sync with every hooks.json copy plus the agent files on disk.
  */
 
 const fs = require("node:fs");
@@ -32,20 +32,22 @@ function check(name, cond, detail) {
   }
 }
 
-/** The 33-name matcher that ships with the generator (27 core/sdlc/delivery + 6 OpenBot P-Core agents). */
+/** The 44-name matcher derived from core + enterprise SDLC + 7-stage + delivery + OpenBot. */
 const BASELINE = [
-  "business-analyst", "product-manager", "architect", "tech-lead", "project-manager",
-  "backend-engineer", "frontend-engineer", "full-stack-engineer", "database-engineer",
-  "qa-engineer", "automation-engineer", "security-engineer", "accessibility-reviewer",
-  "documentation-writer", "release-manager", "devops-engineer", "sre", "observer",
-  "code-reviewer", "performance-engineer", "platform-engineer", "cloud-engineer",
-  "infrastructure-engineer", "orchestra-planner", "orchestra-implementer",
-  "orchestra-verifier", "orchestra-reviewer",
-  "pcore-dev", "pcore-docs", "pcore-marketing", "pcore-social", "pcore-trader", "junior-peter",
+  "accessibility-reviewer", "ai-trigger", "architect", "auto-retry", "automation-engineer",
+  "backend-engineer", "business-analyst", "cloud-engineer", "code-reviewer", "coding-agent",
+  "database-engineer", "devops-engineer", "documentation-writer", "engineer",
+  "frontend-engineer", "full-stack-engineer", "infrastructure-engineer", "junior-peter",
+  "observer", "on-call-engineer", "orchestra-implementer", "orchestra-planner",
+  "orchestra-reviewer", "orchestra-verifier", "pcore-dev", "pcore-docs",
+  "pcore-marketing", "pcore-social", "pcore-trader", "performance-engineer",
+  "platform-engineer", "product-manager", "product-owner", "project-manager",
+  "qa-agent", "qa-engineer", "release-agent", "release-manager", "review-agent",
+  "security-engineer", "sre", "sre-agent", "sre-agent-2", "tech-lead",
 ];
 
 const CORE4 = "orchestra-planner|orchestra-implementer|orchestra-verifier|orchestra-reviewer";
-const QUALITY3 = "orchestra-reviewer|code-reviewer|release-manager";
+const QUALITY3 = "orchestra-reviewer|code-reviewer|release-manager|review-agent|release-agent";
 
 function setEq(a, b) {
   const sa = Array.from(new Set(a)).sort();
@@ -75,7 +77,7 @@ const gen = require("./gen-agent-registry.js");
 
 check("generator exports derive()", typeof gen.derive === "function", typeof gen.derive);
 const roster = gen.derive();
-check("derive().hookAgents is the baseline 33 (set equality)", setEq(roster.hookAgents, BASELINE), JSON.stringify(roster.hookAgents));
+check("derive().hookAgents is the baseline 44 (set equality)", setEq(roster.hookAgents, BASELINE), JSON.stringify(roster.hookAgents));
 check(
   "hookAgents sorted + unique",
   eqSortedUnique(roster.hookAgents),
@@ -88,9 +90,29 @@ check(
   JSON.stringify(roster.deliveryExtra)
 );
 check(
-  "core ∪ sdlc ∪ delivery == hookAgents",
-  setEq(roster.hookAgents, roster.core.concat(roster.sdlc, roster.deliveryExtra, roster.pcore)),
+  "core ∪ enterprise ∪ seven-stage ∪ delivery == hookAgents",
+  setEq(
+    roster.hookAgents,
+    roster.core.concat(roster.sdlc, roster.sdlc7Stage, roster.deliveryExtra, roster.pcore)
+  ),
   JSON.stringify(roster.hookAgents)
+);
+check(
+  "seven-stage entry, approval, and operate agents are in the matcher",
+  [
+    "ai-trigger",
+    "product-owner",
+    "coding-agent",
+    "engineer",
+    "qa-agent",
+    "auto-retry",
+    "review-agent",
+    "release-agent",
+    "sre-agent",
+    "sre-agent-2",
+    "on-call-engineer",
+  ].every((name) => roster.hookAgents.includes(name)),
+  JSON.stringify(roster.sdlc7Stage)
 );
 
 function eqSortedUnique(list) {
@@ -115,15 +137,15 @@ for (const rel of HOOKS_COPIES) {
   const mem = (obj.hooks.subagentStop || []).find((e) => /orchestra-memory\.js/.test(e.command));
   check(`${rel}: memory matcher stays the core 4`, mem && mem.matcher === CORE4, mem && mem.matcher);
   const qg = (obj.hooks.subagentStop || []).find((e) => /orchestra-quality-gate\.js/.test(e.command));
-  check(`${rel}: quality-gate matcher stays the 3`, qg && qg.matcher === QUALITY3, qg && qg.matcher);
+  check(`${rel}: quality-gate matcher includes stage reviewer/releaser`, qg && qg.matcher === QUALITY3, qg && qg.matcher);
 }
 
 // ------------------------------------------------------------- registry
 check("bundle/agent-registry.json exists", fs.existsSync(REGISTRY));
 const reg = JSON.parse(fs.readFileSync(REGISTRY, "utf8"));
 check("registry hookMatcher == derived matcher", reg.hookMatcher === roster.matcher, String(reg.hookMatcher));
-check("registry hookAgents == baseline 33", setEq(reg.hookAgents, BASELINE), JSON.stringify(reg.hookAgents));
-check("registry counts.hookAgents == 33", reg.counts && reg.counts.hookAgents === 33, JSON.stringify(reg.counts));
+check("registry hookAgents == baseline 44", setEq(reg.hookAgents, BASELINE), JSON.stringify(reg.hookAgents));
+check("registry counts.hookAgents == 44", reg.counts && reg.counts.hookAgents === 44, JSON.stringify(reg.counts));
 check(
   "every hook agent appears in registry.agents",
   roster.hookAgents.every((a) => reg.agents.includes(a)),

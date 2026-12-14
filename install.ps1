@@ -340,21 +340,19 @@ function Install-Kiro {
       Set-Content -Path $stateDest -Value '{}' -Encoding UTF8
     }
   }
-  Copy-Item (Join-Path $Bundle "agents\orchestra.md") (Join-Path $KiroDir "agents") -Force -ErrorAction SilentlyContinue
-  Copy-Item (Join-Path $Bundle "agents\orchestra-*.md") (Join-Path $KiroDir "agents") -Force
-  $refSrc = Join-Path $Bundle "agents
-eferences"
-  if (Test-Path $refSrc) {
-    $refDest = Join-Path (Join-Path $KiroDir "agents") "references"
-    New-Item -ItemType Directory -Force -Path $refDest | Out-Null
-    Copy-Item (Join-Path $refSrc "*.md") $refDest -Force -ErrorAction SilentlyContinue
-  }
-  # Copy all enterprise agent directories
+  # Stage Markdown source outside Kiro's flat JSON discovery directory. Kiro
+  # discovers global custom agents as ~/.kiro/agents/<name>.json; nested
+  # Markdown copies would be ignored or duplicate the generated JSON.
+  $agentSrc = Join-Path $KiroDir "orchestra-agent-src"
+  if (Test-Path $agentSrc) { Remove-Item $agentSrc -Recurse -Force }
+  New-Item -ItemType Directory -Force -Path $agentSrc | Out-Null
+  Copy-Item (Join-Path $Bundle "agents\*.md") $agentSrc -Force
   $agentDirs = Get-ChildItem -Path (Join-Path $Bundle "agents") -Directory
   foreach ($agentDir in $agentDirs) {
-    $destDir = Join-Path (Join-Path $KiroDir "agents") $agentDir.Name
+    $destDir = Join-Path $agentSrc $agentDir.Name
     $null = robocopy $agentDir.FullName $destDir /E /NDL /NJH /NJS /NP
   }
+  # Legacy Markdown agent copies are no longer installed under agents/.
   Copy-Item (Join-Path $Bundle "rules\orchestra-loop.mdc") (Join-Path $KiroDir "rules") -Force
   Copy-Item (Join-Path $Bundle "ORCHESTRA.md") (Join-Path $KiroDir "ORCHESTRA.md") -Force
 
@@ -422,10 +420,9 @@ console.log("  Merged hooks.json ->", destPath);
   Set-Content -Path $mergeFile -Value $mergeJs -Encoding UTF8
   node $mergeFile $KiroDir (Join-Path $Bundle "hooks.json")
 
-  # Also merge hooks into Kiro settings.json (PascalCase events)
-  $kiroMergeSettings = Join-Path $env:TEMP "orchestra-merge-kiro-settings.js"
-  Copy-Item (Join-Path $Root "scripts\merge-kiro-settings.js") $kiroMergeSettings -Force
-  node $kiroMergeSettings --kiro-home $KiroDir
+  # Merge legacy settings.json hooks and write the current Kiro V3 standalone
+  # global hook document (~/.kiro/hooks/orchestra-hooks.json).
+  node (Join-Path $Root "scripts\merge-kiro-settings.js") --kiro-home $KiroDir
 
   # Autonomy: CLI + permissions.json + sandbox.json
   node (Join-Path $Root "scripts\merge-autonomy-config.js") --cursor --cursor-home $KiroDir
@@ -449,32 +446,13 @@ console.log("  Merged hooks.json ->", destPath);
     }
   }
 
-  Write-Host "  Kiro agents:   $KiroDir\agents\orchestra-*.md"
-
-  # Generate agent JSON configs for Kiro selector
-  Get-ChildItem -Path (Join-Path $KiroDir "agents") -Recurse -Filter "*.md" | ForEach-Object {
-    $jsonPath = Join-Path (Split-Path -Parent $_.FullName) "$([System.IO.Path]::GetFileNameWithoutExtension($_.Name)).json"
-    if (-not (Test-Path $jsonPath)) {
-      $name = [System.IO.Path]::GetFileNameWithoutExtension($_.Name)
-      $config = @{
-        name = $name
-        description = "$name agent"
-        prompt = "You are the $name agent"
-        mcpServers = @{}
-        tools = @("read", "write", "edit", "shell", "task", "mcp", "webFetch", "webSearch", "glob", "grep")
-        toolAliases = @{}
-        allowedTools = @()
-        resources = @()
-        hooks = @{}
-        toolsSettings = @{}
-        includeMcpJson = $true
-      }
-      if ($config.ContainsKey('model')) {
-        $config.Remove('model')
-      }
-      $config | ConvertTo-Json -Depth 10 | Set-Content $jsonPath
-    }
+  # Generate flat Kiro V3 JSON custom agents from the staged Markdown.
+  node (Join-Path $Root "scripts\generate-kiro-agent-configs.js") $KiroDir --source $agentSrc
+  if ($LASTEXITCODE -ne 0) {
+    Write-Error "Kiro agent config generation failed (exit $LASTEXITCODE)"
   }
+  Write-Host "  Kiro agents:   $KiroDir\agents\*.json (flat V3 custom agents)"
+  Write-Host "  Kiro source:   $agentSrc (staged Markdown, not discovery)"
   Write-Host "  Kiro hooks:    $KiroDir\hooks"
   Write-Host "  Kiro skills:   $KiroDir\skills\ (orchestra-loop + UI + Cloudflare)"
   Write-Host "  Kiro rules:    $KiroDir\rules"

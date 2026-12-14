@@ -222,6 +222,51 @@ else
   bad "ps1: Git Bash candidates must precede Get-Command bash in Find-GitBash"
 fi
 
+# ---------------------------------------------------------------------------
+# Kiro V3 agent generation — shared Node generator, no Python/inline stubs
+# ---------------------------------------------------------------------------
+has "$SH" 'node "$ROOT/scripts/generate-kiro-agent-configs.js" "$KIRO" --source "$KIRO_AGENT_SRC"' \
+  && ok "kiro sh: invokes the shared Node generator"
+  || bad "kiro sh: shared Node generator call missing"
+
+has "$PS1" 'node (Join-Path $Root "scripts\generate-kiro-agent-configs.js") $KiroDir --source $agentSrc' \
+  && ok "kiro ps1: invokes the shared Node generator"
+  || bad "kiro ps1: shared Node generator call missing"
+
+has "$SH" 'orchestra-agent-src' \
+  && has "$PS1" 'orchestra-agent-src' \
+  && ok "kiro: both installers stage Markdown outside agents/"
+  || bad "kiro: staging path missing from one or both installers"
+
+lacks "$SH" 'generate-kiro-agent-configs.py' \
+  && lacks "$PS1" 'generate-kiro-agent-configs.py' \
+  && ok "kiro: old Python generator path is gone from both installers"
+  || bad "kiro: an installer still references the old Python generator"
+
+kiro_sh_fn="$(awk '/^install_kiro\(\)/{f=1} f{print} f&&/^}/{exit}' "$SH")"
+if printf '%s' "$kiro_sh_fn" | grep -qF 'python3'; then
+  bad "kiro sh: python3 dependency remains in install_kiro"
+else
+  ok "kiro sh: no python3 dependency"
+fi
+
+lacks "$PS1" 'Generate agent JSON configs for Kiro selector' \
+  && lacks "$PS1" 'ConvertTo-Json -Depth 10 | Set-Content $jsonPath' \
+  && ok "kiro ps1: legacy inline JSON generator is gone"
+  || bad "kiro ps1: legacy inline JSON generator remains"
+
+lacks "$SH" 'ln -s "$KIRO/agents"' \
+  && lacks "$SH" 'Auto-create workspace symlink' \
+  && ok "kiro sh: no workspace .kiro/agents symlink side effect"
+  || bad "kiro sh: workspace symlink creation still present"
+
+has "$SH" 'strip_kiro_settings_hooks' \
+  && lacks "$SH" 'rm -f "$KIRO/settings.json"' \
+  && lacks "$SH" 'rm -rf "$KIRO/crew"' \
+  && has "$SH" 'rm -f "$KIRO/crew/orchestra-crew.yaml"' \
+  && ok "kiro sh: uninstall preserves user settings and crew files"
+  || bad "kiro sh: uninstall still deletes user settings or crew"
+
 echo ""
 echo "install.ps1 parity test: ${GREEN}$PASS passed${NC}, ${RED}$FAIL failed${NC}"
 [[ "$FAIL" -eq 0 ]] || exit 1

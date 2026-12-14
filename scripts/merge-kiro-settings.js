@@ -2,13 +2,16 @@
 "use strict";
 
 /**
- * Merge orchestra hooks into a Kiro IDE settings.json.
+ * Merge orchestra hooks into Kiro.
  *
- * Converts bundle/hooks.json (Cursor event names, relative commands) to the
- * Kiro settings hooks schema (PascalCase events, nested matcher/hooks arrays,
- * absolute commands anchored at the Kiro home). All other settings keys
- * (model, security, permissions, mcpServers, ...) are preserved untouched.
- * Idempotent: hook entries are deduped by command string.
+ * Writes two surfaces:
+ *   1. A current Kiro V3 standalone global hook document at
+ *      <kiro-home>/hooks/orchestra-hooks.json ({version:"v1", hooks:[...]})
+ *      with PascalCase triggers, absolute node commands, and no loop_limit.
+ *   2. The legacy settings.json hooks object, kept for older Kiro builds.
+ *
+ * Converts bundle/hooks.json (Cursor event names, relative commands) to both
+ * shapes. All unrelated settings keys are preserved. Idempotent.
  *
  * Usage:
  *   node scripts/merge-kiro-settings.js [--kiro-home DIR] [--dry-run]
@@ -22,7 +25,7 @@ const os = require("node:os");
 
 const ROOT = path.join(__dirname, "..");
 
-// Cursor hooks.json event -> Kiro settings.json hooks event
+// Cursor hooks.json event -> Kiro trigger (settings + standalone hooks)
 const EVENT_MAP = {
   sessionStart: "SessionStart",
   beforeSubmitPrompt: "UserPromptSubmit",
@@ -46,9 +49,15 @@ function parseArgs(argv) {
   return opts;
 }
 
-/** `node ./hooks/x.js` -> `node <kiroHome>/hooks/x.js`; other commands pass through. */
+/** `node ./hooks/x.js` -> `node "<kiroHome>/hooks/x.js"`; other commands pass through. */
 function absolutizeCommand(command, kiroHome) {
-  return command.replace(/(\.\/hooks\/)/g, `${kiroHome.replace(/\\/g, "/")}/hooks/`);
+  const home = String(kiroHome).replace(/\\/g, "/").replace(/\/+$/, "");
+  return command.replace(/\.\/hooks\/([^\s"']+)/g, (_match, script) => {
+    const absolute = `${home}/hooks/${script}`;
+    // Kiro executes hook commands through a shell. Quote the whole script
+    // argument so profiles such as "/home/user name/.kiro" stay one path.
+    return `"${absolute.replace(/(["$`\\])/g, "\\$1")}"`;
+  });
 }
 
 /** Convert one Cursor hooks.json event array to Kiro matcher-group entries. */
@@ -87,6 +96,68 @@ function buildHooks(source, kiroHome) {
   return hooks;
 }
 
+/** Human-readable, unique name derived from the hook command. */
+function hookNameForCommand(command, trigger) {
+  const clean = String(command).trim().replace(/["']+$/g, "");
+  const base = path.basename(clean).replace(/\.js$/i, "");
+  return base || `orchestra-${String(trigger).toLowerCase()}`;
+}
+
+/**
+ * Convert one Cursor hooks.json event array to Kiro V3 standalone hook
+ * definitions. Kiro matchers apply to SubagentStop; the Cursor prompt
+ * "matcher" is a Cursor artifact and is intentionally not copied.
+ */
+function convertStandaloneEvent(entries, trigger, kiroHome) {
+  const hooks = [];
+  for (const entry of entries || []) {
+    if (!entry || typeof entry.command !== "string") continue;
+    const hook = {
+      name: hookNameForCommand(entry.command, trigger),
+      trigger,
+    };
+    if (trigger === "SubagentStop" && entry.matcher) {
+      hook.matcher = entry.matcher;
+    }
+    hook.action = {
+      type: "command",
+      command: absolutizeCommand(entry.command, kiroHome),
+    };
+    if (typeof entry.timeout === "number") hook.timeout = entry.timeout;
+    hooks.push(hook);
+  }
+  return hooks;
+}
+
+/**
+ * Build the standalone global hook document Kiro CLI V3 loads from
+ * ~/.kiro/hooks/*.json. Unsupported Cursor-only fields such as loop_limit
+ * are deliberately omitted.
+ */
+function buildStandaloneHooks(source, kiroHome) {
+  const hooks = [];
+  for (const [cursorEvent, entries] of Object.entries(source.hooks || {})) {
+    const trigger = EVENT_MAP[cursorEvent];
+    if (!trigger) continue;
+    hooks.push(...convertStandaloneEvent(entries, trigger, kiroHome));
+  }
+  return { version: "v1", hooks };
+}
+
+function standaloneHooksPath(kiroHome) {
+  return path.join(kiroHome, "hooks", "orchestra-hooks.json");
+}
+
+/** Write the standalone document; returns its path. dryRun writes nothing. */
+function writeStandaloneHooks(document, kiroHome, dryRun) {
+  const dest = standaloneHooksPath(kiroHome);
+  if (!dryRun) {
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, `${JSON.stringify(document, null, 2)}\n`);
+  }
+  return dest;
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const hooksSrc = path.join(ROOT, "bundle", "hooks.json");
@@ -112,14 +183,37 @@ function main() {
   }
 
   const out = JSON.stringify(settings, null, 2) + "\n";
+  const standalone = buildStandaloneHooks(source, opts.kiroHome);
+  const standalonePath = standaloneHooksPath(opts.kiroHome);
   if (opts.dryRun) {
     console.log(`DRY RUN: would write ${settingsPath}`);
     console.log(out);
+    console.log(`DRY RUN: would write ${standalonePath}`);
+    console.log(`${JSON.stringify(standalone, null, 2)}\n`);
   } else {
     fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
     fs.writeFileSync(settingsPath, out);
     console.log(`  Merged orchestra hooks -> ${settingsPath}`);
+    const written = writeStandaloneHooks(standalone, opts.kiroHome, false);
+    console.log(`  Wrote Kiro V3 global hooks -> ${written}`);
   }
 }
 
-main();
+if (require.main === module) {
+  main();
+}
+
+module.exports = {
+  EVENT_MAP,
+  absolutizeCommand,
+  convertEvent,
+  dedupeGroups,
+  buildHooks,
+  hookNameForCommand,
+  convertStandaloneEvent,
+  buildStandaloneHooks,
+  standaloneHooksPath,
+  writeStandaloneHooks,
+  parseArgs,
+  main,
+};

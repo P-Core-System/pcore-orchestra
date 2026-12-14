@@ -1,4 +1,4 @@
-# Orchestra spawn matrix (Cursor + OpenCode + Qoder + Claude Code + Codex + DeepAI Code)
+# Orchestra spawn matrix (Cursor + OpenCode + Qoder + Kiro + Claude Code + Codex + DeepAI Code)
 
 ## Cursor IDE
 
@@ -27,6 +27,19 @@ If `Task` rejects `subagent_type=orchestra-*` (enum / unknown agent), the parent
 - **Entry:** Ambient parent agent OR `orchestra` conductor agent (`qoder --agent orchestra`)
 - **Agents:** `~/.qoder/agents/` — converted frontmatter via `scripts/sync-qoder-agents.js`
 - **Hook input:** stdin JSON carries `agent_type`; `lib/io.js` `normalizeHookInput()` maps it to `subagent_type` so the shared Cursor hooks work unchanged
+
+## Kiro CLI / IDE V3
+
+- **Spawn:** native `invoke_sub_agent(agent_name="orchestra-planner", prompt="goal + handoff…")` or the per-agent `subagent/orchestra-planner` dispatch tool (likewise for implementer, verifier, reviewer, and specialists)
+- **Chain:** conductor-driven. The `orchestra` conductor invokes each native subagent, inspects its end token, and invokes the next one. Kiro `SubagentStop` hooks keep state/phase bookkeeping but never emit Cursor `Task` or Qoder `Agent` tool-call JSON
+- **SubagentStop:** Kiro sends `agent_name` and `last_assistant_message`; `lib/io.js` maps them to `subagent_type` and `summary`, defaults `status` to `completed`, and reads prompt-submit text from `USER_PROMPT`
+- **Continue same agent:** missing-token and block paths emit `{ "decision": "block", "reason": "…" }`; Kiro runs another turn when the subagent has not been canceled or reached its turn limit
+- **Entry:** Kiro `orchestra` custom agent; global config is flat `~/.kiro/agents/orchestra.json`
+- **Agent generation:** installers stage Markdown in `~/.kiro/orchestra-agent-src/` and run `node scripts/generate-kiro-agent-configs.js`; discovery is only flat `~/.kiro/agents/<name>.json`, with folded descriptions, full prompt bodies, and no malformed array stubs
+- **Tools:** valid V3 selectors `read`, `write`, `shell`, `web`, `@mcp`, `subagent`, `subagent/<name>` (plus documented direct IDs). `permissions.rules` replaces `toolsSettings`; `allowedTools` is migration input and `toolAliases` is legacy; none are emitted. Source `readonly`/`edit: deny` removes `write` and adds `fs_write` deny; subagent permission `match` uses bare agent names while `tools` keeps `subagent/<name>`
+- **Hooks:** global standalone `~/.kiro/hooks/orchestra-hooks.json` uses `{ "version": "v1", "hooks": [...] }`, PascalCase triggers (`SessionStart`, `UserPromptSubmit`, `SubagentStop`, `Stop`), shell-quoted absolute Node commands, matchers/timeouts, and no `loop_limit`. Prompt Submit and Session Start stdout is plain context (not Cursor JSON); SubagentStop uses `decision:"block"` / `reason` for continuation. SubagentStop/lifecycle matchers cover every core, enterprise, 7-stage, and delivery agent; the quality gate also covers stage reviewer/releaser. The `settings.json` merge remains legacy compatibility
+- **State / health:** `~/.kiro/hooks/state/orchestra.json`; `node ~/.kiro/hooks/orchestra-health.js`
+- **Do not use:** Cursor `Task(subagent_type=...)`, OpenCode `task` / `subagent` payloads, Qoder `Agent` JSON, or `kiro.yaml` crew registration as the current Kiro V3 custom-agent path
 
 ## Claude Code CLI
 

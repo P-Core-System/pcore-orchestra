@@ -80,6 +80,13 @@ jobs:
           bash scripts/test-health-agents.sh
           bash scripts/test-install-ps1-parity.sh
           bash scripts/lint-install-ps1.sh
+      - name: Kiro suites (V3 custom-agent JSON + runtime flow)
+        run: |
+          set -e
+          node scripts/test-kiro-agent-configs.js
+          node scripts/test-kiro-flow.js
+          node scripts/test-kiro-health.js
+          node scripts/test-kiro-install-lifecycle.js
       - name: Studio suites (data layer, UI, server, integration)
         run: |
           set -e

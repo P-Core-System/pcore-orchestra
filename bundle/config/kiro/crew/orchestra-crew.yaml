@@ -21,19 +21,14 @@ crew:
     readonly: true
     autoAck: true
     supervised: false
-    fullAccess: true
-    autoAcceptFileChanges: true
+    fullAccess: false
+    autoAcceptFileChanges: false
     tools:
-      - Task
-      - Read
-      - Write
-      - Edit
-      - Delete
-      - Shell
-      - Mcp
-      - WebFetch
-      - WebSearch
-      - GenerateImage
+      - read
+      - shell
+      - web
+      - '@mcp'
+      - subagent
     capabilities:
       - spawnSubagents
       - runSDLC
@@ -62,10 +57,9 @@ crew:
     autoAck: true
     supervised: false
     tools:
-      - Read
-      - WebFetch
-      - WebSearch
-      - Mcp
+      - read
+      - web
+      - '@mcp'
     capabilities:
       - researchCodebase
       - producePlan
@@ -89,13 +83,11 @@ crew:
     fullAccess: true
     autoAcceptFileChanges: true
     tools:
-      - Read
-      - Write
-      - Edit
-      - Delete
-      - Shell
-      - Task
-      - Mcp
+      - read
+      - write
+      - shell
+      - '@mcp'
+      - subagent
     capabilities:
       - editFiles
       - runSyntaxCheck
@@ -118,9 +110,9 @@ crew:
     autoAck: true
     supervised: false
     tools:
-      - Read
-      - Shell
-      - WebFetch
+      - read
+      - shell
+      - web
     capabilities:
       - runTests
       - runLint
@@ -143,9 +135,8 @@ crew:
     autoAck: true
     supervised: false
     tools:
-      - Read
-      - WebFetch
-      - WebSearch
+      - read
+      - web
     capabilities:
       - reviewCode
       - approveRelease

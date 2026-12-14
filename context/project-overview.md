@@ -2,7 +2,7 @@
 
 ## Overview
 
-P-Core Orchestra is a portable, ambient multi-agent workflow for **Cursor**, **OpenCode CLI**, **Qoder CLI**, and **Kiro**. It automatically chains four specialized subagents — planner, implementer, verifier, reviewer — on build/fix/refactor prompts without requiring `/orchestra`. It integrates the **Six-File Context Methodology** so target projects with a `context/` folder give agents stable product, architecture, and workflow grounding across sessions.
+P-Core Orchestra is a portable, ambient multi-agent workflow for **Cursor**, **OpenCode CLI**, **Qoder CLI**, and **Kiro**. It chains four specialized subagents — planner, implementer, verifier, reviewer — on build/fix/refactor prompts. Cursor/Qoder start ambiently through hooks, OpenCode uses its `orchestra` default conductor, and Kiro uses the global `orchestra` V3 custom agent with native `invoke_sub_agent` / `subagent/<name>` dispatch. It integrates the **Six-File Context Methodology** so target projects with a `context/` folder give agents stable product, architecture, and workflow grounding across sessions.
 
 ## Goals
 
@@ -16,11 +16,11 @@ P-Core Orchestra is a portable, ambient multi-agent workflow for **Cursor**, **O
 ## Core User Flow
 
 1. Developer clones `pcore-orchestra` and runs `install.sh` (or `install.ps1`).
-2. Developer restarts the host — Cursor, OpenCode desktop/CLI, Qoder session, or Kiro IDE — so hooks and the ambient plugin load.
+2. Developer restarts the host — Cursor, OpenCode desktop/CLI, Qoder session, Kiro IDE/CLI, Claude Code, or Codex — so hooks, plugins, and agent configs load.
 3. Developer opens any project; optionally runs `init-context.sh` to add six context files.
-4. Developer asks "fix the login bug" — ambient hooks (Cursor/Qoder) or the OpenCode conductor starts the planner.
-5. Hooks chain implementer → verifier → reviewer; `FIX_REQUIRED` loops back to implementer.
-6. On completion, `progress-tracker.md` in the target project should be updated (implementer responsibility).
+4. Developer asks "fix the login bug" — Cursor/Qoder ambient hooks or the OpenCode conductor starts the planner. On Kiro, the developer starts the global `orchestra` custom agent (`kiro-cli chat --agent orchestra "…"`), which invokes `subagent/orchestra-planner` natively.
+5. Cursor/Qoder hooks chain implementer → verifier → reviewer on `subagentStop`. OpenCode and Kiro conductors invoke native subagents after each result; Kiro uses `invoke_sub_agent` / `subagent/<name>`, while `SubagentStop` only normalizes/bookkeeps and may return `decision:"block"` + `reason` to continue the same subagent.
+6. `FIX_REQUIRED` loops back to implementer on every host. On completion, `progress-tracker.md` in the target project should be updated (implementer responsibility).
 
 ## Features
 
@@ -28,7 +28,8 @@ P-Core Orchestra is a portable, ambient multi-agent workflow for **Cursor**, **O
 
 - Ambient prompt classification (implement verbs, multistep, explicit `/orchestra`).
 - Phase state in `<host-hooks>/state/orchestra.json` (`~/.cursor/`, `~/.config/opencode/`, or `~/.qoder/`; `PCORE_STATE_DIR` overrides).
-- Subagent chaining via `subagentStop` hook follow-up messages.
+- Subagent chaining via the host's native contract: Cursor/Qoder `subagentStop` follow-ups; OpenCode `subagent`; Kiro conductor `invoke_sub_agent` / per-agent `subagent/<name>` with hooks limited to normalization, bookkeeping, and block/resume.
+- Kiro permission and ownership parity: generated flat V3 agents preserve source `readonly`/`edit: deny` (no `write` selector + `fs_write` deny), subagent permission `match` values are bare names, and SubagentStop matchers cover all 7-stage entry/approval agents. Install/uninstall/generate do not create workspace symlinks or delete user settings, custom crew files, runtime state, or nested-only root Markdown.
 - Max iteration guard (default 8).
 - **Project-type specialist routing**: medium/complex core loops auto-insert the type's missing specialists (product-owner, product-manager, ui-ux-designer, project-manager, architect, type engineers/testers/reviewers) into the plan→implement→verify→review spine based on `project.yaml` `type`. The `ai-agent` type routes design to product-owner → prompt-engineer, planning to project-manager, implement to ml-engineer + backend-engineer, verify to qa-engineer + model-evaluator, and review to code-reviewer + ai-safety-engineer; its SDLC template is `templates/architectures/29-ai-agent-sdlc.md`.
 - **Corporate tier**: large org / multi-team / program / portfolio signals escalate to coordination + governance agents (agent-selector, project-type-classifier, workflow-orchestrator, per-track scrum-master/project-manager, governance committee, corporate close).
@@ -51,7 +52,7 @@ P-Core Orchestra is a portable, ambient multi-agent workflow for **Cursor**, **O
 
 ### Distribution
 
-- `install.sh` / `install.ps1` — global install (Cursor, OpenCode, Qoder, **Kiro**, Claude Code, Codex), optional `--project` bridge.
+- `install.sh` / `install.ps1` — global install (Cursor, OpenCode, Qoder, **Kiro**, Claude Code, Codex), optional `--project` bridge. Kiro stages Markdown under `~/.kiro/orchestra-agent-src/`, generates flat V3 `~/.kiro/agents/<name>.json` with the Node generator, and writes `~/.kiro/hooks/orchestra-hooks.json` plus the legacy `settings.json` compatibility merge.
 - `project-bridge/` — repo-local `.cursor/hooks.json` delegating to global hooks.
 - `scripts/init-context.sh` / `init-context.ps1` — scaffold context in target repos.
 
@@ -67,7 +68,7 @@ P-Core Orchestra is a portable, ambient multi-agent workflow for **Cursor**, **O
 ### In Scope
 
 - Hooks, subagents, skills, and rules for Cursor, OpenCode CLI, Qoder CLI, and Kiro IDE.
-- Node.js hook scripts (no Python runtime dependency).
+- Node.js hook scripts and Kiro agent generation (no Python runtime dependency). Python 3 remains optional only for unrelated UI/design skill scripts such as `ui-ux-pro-max` `search.py`.
 - Six-file context templates and bootstrap scripts.
 - Local read-only Studio dashboard (`server/` + `studio/`).
 - Documentation for install, usage, uninstall.
@@ -82,7 +83,7 @@ P-Core Orchestra is a portable, ambient multi-agent workflow for **Cursor**, **O
 ## Success Criteria
 
 1. `node ~/.cursor/hooks/orchestra-health.js` passes on a fresh install.
-2. A build/fix prompt auto-launches `orchestra-planner` without `/orchestra` in Cursor, OpenCode, Qoder CLI, and Kiro IDE.
+2. A build/fix prompt auto-launches `orchestra-planner` without `/orchestra` in Cursor, OpenCode, and Qoder. In Kiro, starting the global `orchestra` custom agent invokes `subagent/orchestra-planner` and then the native implementer → verifier → reviewer chain; hooks do not synthesize Cursor Task/Qoder Agent JSON.
 3. `init-context.sh <dir>` creates six files + `AGENTS.md` without overwriting existing files.
 4. Opening a project with `context/` injects six-file read instructions at session start.
 5. Standalone git repo installs independently of any sibling project.

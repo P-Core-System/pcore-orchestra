@@ -108,7 +108,7 @@ function buildCompletionContract(state, nextAgentId) {
   return lines;
 }
 
-function buildPhaseHandoff(state, nextAgentId) {
+function buildPhaseHandoff(state, nextAgentId, platform = "cursor") {
   const lines = [HANDOFF_RULES, ""];
 
   // Contract before goal/history so it is never crowded out of a long handoff.
@@ -116,7 +116,7 @@ function buildPhaseHandoff(state, nextAgentId) {
 
   lines.push(
     `Goal: ${state.goal || "(none)"}`,
-    `Auto-continue: ${spawnLine("cursor", nextAgentId)} immediately — do not wait for the user.`,
+    `Auto-continue: ${spawnLine(platform, nextAgentId)} immediately — do not wait for the user.`,
   );
 
   const completed = state.memory?.phases_completed;

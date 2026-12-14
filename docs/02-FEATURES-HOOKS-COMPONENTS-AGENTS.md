@@ -276,7 +276,8 @@ of creating a new one per event.
 ```
 
 The matcher lists shown above are abbreviated; the shipped `hooks.json` matchstrings are
-generated from `bundle/agent-registry.json` and cover all 27 hook agents.
+generated from `bundle/agent-registry.json` and cover every hook agent in that registry,
+including core, enterprise, seven-stage, delivery, and P-Core hook agents.
 
 ## Hook Execution Order per Subagent Cycle
 

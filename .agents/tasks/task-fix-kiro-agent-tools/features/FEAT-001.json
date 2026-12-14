@@ -1,0 +1,31 @@
+{
+  "id": "FEAT-001",
+  "type": "chore",
+  "description": "Establish the dependency and test baseline before changing the Kiro integration. This is the required environment-setup feature for an existing repository.",
+  "status": "blocked",
+  "steps": [
+    "From /home/peter/Documents/Project/pcore/pcore-orchestra run npm ci.",
+    "Run npm test to capture the existing baseline.",
+    "Run targeted baseline checks: node scripts/test-agent-sync.js, node scripts/test-mirror-sync.js, node scripts/test-merge-qoder-settings.js, and node scripts/gen-agent-registry.js --check.",
+    "Run bash scripts/test-install-ps1-parity.sh if shell execution is available.",
+    "Record baseline failures separately from regressions. Do not fix unrelated pre-existing failures.",
+    "If command execution is blocked by the host bwrap/AppArmor sandbox, record the exact error and mark this feature blocked with retryable=true rather than claiming a green baseline."
+  ],
+  "acceptance_criteria": [
+    "Dependencies are installed or an environmental blocker is explicitly recorded.",
+    "Baseline command results and any pre-existing failures are recorded in findings.",
+    "No source files are changed by this feature."
+  ],
+  "verification": [
+    "npm test",
+    "node scripts/test-agent-sync.js",
+    "node scripts/test-mirror-sync.js",
+    "node scripts/test-merge-qoder-settings.js",
+    "node scripts/gen-agent-registry.js --check"
+  ],
+  "blocked_reason": {
+    "retryable": true,
+    "detail": "Host sandbox cannot start: bwrap user namespaces blocked by AppArmor (Ubuntu 24.04+). Every execute_bash call, including 'npm ci' and 'node --version', fails before the command runs with exit code -1 and error: 'The sandbox could not start because this system blocks bwrap from creating user namespaces (AppArmor does this by default on Ubuntu 24.04 and later), so this command was not run.' No baseline commands could be executed in this environment. Unblock by allowing bwrap with an AppArmor profile containing the 'userns,' rule, or running 'sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0', then start a new session."
+  },
+  "findings": "ENVIRONMENT BLOCKER (identical to the planner briefing). No commands executed; no green or red baseline was established. Exact error returned by every execute_bash attempt in /home/peter/Documents/Project/pcore/pcore-orchestra (exit code -1, command never started): 'The sandbox could not start because this system blocks bwrap from creating user namespaces (AppArmor does this by default on Ubuntu 24.04 and later), so this command was not run. Allow bwrap with an AppArmor profile for the bwrap binary (usually /usr/bin/bwrap) that includes the \"userns,\" rule, or run \"sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0\" (this lifts the block for every program), then start a new session or turn the sandbox off and on. You can also disable the sandbox to run without isolation.' | npm ci: NOT RUN (blocked). Dependency install state unverified; node_modules presence could not be checked. | npm test baseline: NOT RUN (blocked). No baseline captured. | Targeted baselines NOT RUN (blocked): node scripts/test-agent-sync.js, node scripts/test-mirror-sync.js, node scripts/test-merge-qoder-settings.js, node scripts/gen-agent-registry.js --check. | bash scripts/test-install-ps1-parity.sh: NOT RUN (blocked). | Baseline failures: none recorded, because nothing executed; do not treat this as a passing baseline. | Source files changed by this feature: NONE. The only write was this FEAT-001.json status/findings update under .agents/tasks/task-fix-kiro-agent-tools/; all execute_bash calls are rejected pre-execution so no build/test side effects occurred. | Required next action when a shell-capable environment is available: run npm ci, npm test, the four targeted baseline checks, and bash scripts/test-install-ps1-parity.sh; record results here; separate pre-existing failures from regressions; do not fix unrelated failures."
+}

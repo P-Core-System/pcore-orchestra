@@ -65,6 +65,8 @@ const LIBS = [
   "orchestra-config.js", "handoff-enforcer.js", "metrics-report.js", "workspace-identity.js",
   "semantic-memory.js", "plan-artifact.js", "cycle-report.js", "memory-index.js",
   "phase-commit-gate.js", "greenfield-intake.js", "greenfield-scaffold.js",
+  "spawn-adapter.js", "orchestra-spawn-matrix.js", "phase-outcome.js",
+  "request-budget.js",
 ];
 
 const AGENT_NAMES = [
@@ -129,7 +131,200 @@ function checkLibs() {
   }
 }
 
+/** True when this health script is installed in a Kiro config home. */
+function isKiroHome() {
+  const root = path.resolve(ROOT);
+  if (path.basename(root) === ".kiro") return true;
+  try {
+    if (fs.existsSync(path.join(root, "hooks", "orchestra-hooks.json"))) return true;
+    return Boolean(
+      process.env.KIRO_CONFIG_DIR &&
+        path.resolve(process.env.KIRO_CONFIG_DIR) === root
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Phase/stage agents the conductor actually delegates to. This mirrors the
+ * registry SSOT: core + enterprise SDLC + 7-stage entry/approval agents +
+ * delivery/P-Core agents. Kiro's SubagentStop hooks must cover all of them.
+ */
+function conductorHookAgents() {
+  try {
+    const {
+      CORE_PHASES,
+      SDLC_PHASES,
+      SDLC_7STAGE_PHASES,
+      DELIVERY_EXTRA_AGENTS,
+      PCORE_AGENTS,
+    } = require("./lib/constants.js");
+    const names = new Set();
+    for (const phase of CORE_PHASES || []) names.add(phase.agent);
+    for (const phase of SDLC_PHASES || []) names.add(phase.agent);
+    for (const phase of SDLC_7STAGE_PHASES || []) {
+      names.add(phase.agent);
+      for (const approval of phase.approvalAgents || []) names.add(approval);
+    }
+    for (const name of [...(DELIVERY_EXTRA_AGENTS || []), ...(PCORE_AGENTS || [])]) {
+      names.add(name);
+    }
+    return [...names].sort();
+  } catch {
+    return [];
+  }
+}
+
+function hookCommand(hook) {
+  return hook && hook.action && hook.action.type === "command"
+    ? hook.action.command
+    : null;
+}
+
+function matcherNames(hook) {
+  return typeof hook?.matcher === "string"
+    ? hook.matcher.split("|").filter(Boolean)
+    : [];
+}
+
+function hooksMatchingAgent(hooks, agent) {
+  return hooks.filter((hook) => matcherNames(hook).includes(agent));
+}
+
+/**
+ * Kiro CLI V3 loads global hooks from ~/.kiro/hooks/*.json. Validate the
+ * orchestra-owned standalone document rather than Cursor's hooks.json shape.
+ */
+function checkKiroHooks() {
+  const file = path.join(ROOT, "hooks", "orchestra-hooks.json");
+  console.log("\n=== Kiro global hooks ===");
+  if (!fs.existsSync(file)) {
+    console.log("MISSING hooks/orchestra-hooks.json");
+    ok = false;
+    return;
+  }
+  let doc;
+  try {
+    doc = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (e) {
+    console.log("BAD orchestra-hooks.json parse:", e.message);
+    ok = false;
+    return;
+  }
+  if (!doc || doc.version !== "v1" || !Array.isArray(doc.hooks)) {
+    console.log("BAD orchestra-hooks.json: expected { version: \"v1\", hooks: [] }");
+    ok = false;
+    return;
+  }
+  console.log("OK  hooks/orchestra-hooks.json");
+  const hooks = doc.hooks.filter((h) => h && typeof h === "object");
+  const triggers = new Set(hooks.map((h) => h.trigger));
+  const required = ["SessionStart", "UserPromptSubmit", "SubagentStop", "Stop"];
+  for (const trigger of required) {
+    const present = triggers.has(trigger);
+    console.log(present ? "OK  " : "MISSING ", `trigger ${trigger}`);
+    if (!present) ok = false;
+  }
+  const commands = hooks
+    .map((h) => (h.action && h.action.type === "command" ? h.action.command : null))
+    .filter((c) => typeof c === "string");
+  const absolute = commands.length > 0 &&
+    commands.every((c) => c.startsWith("node ") && !c.includes("./hooks/"));
+  console.log(absolute ? "OK  " : "FAIL ", "commands are absolute node invocations");
+  if (!absolute) ok = false;
+  const subagentHooks = hooks.filter((h) => h.trigger === "SubagentStop");
+  const stopHooks = hooks.filter((h) => h.trigger === "Stop");
+  const commandOf = (hook) => hookCommand(hook) || "";
+  const has = (list, name) => list.some((h) => commandOf(h).includes(name));
+  const hasLifecycle = has(subagentHooks, "orchestra-lifecycle");
+  const hasMemory = has(subagentHooks, "orchestra-memory");
+  const hasHeartbeat = has(stopHooks, "orchestra-heartbeat");
+  const hasQualityGate = has(subagentHooks, "orchestra-quality-gate");
+  console.log("    lifecycle hook:", hasLifecycle ? "OK" : "MISSING");
+  console.log("    memory hook:", hasMemory ? "OK" : "MISSING");
+  console.log("    heartbeat hook:", hasHeartbeat ? "OK" : "MISSING");
+  console.log("    quality gate hook:", hasQualityGate ? "OK" : "MISSING");
+  if (!hasLifecycle || !hasMemory || !hasHeartbeat) ok = false;
+
+  const matchers = subagentHooks.flatMap(matcherNames);
+  console.log("    subagent patterns:", matchers.length);
+  if (matchers.length === 0) ok = false;
+
+  // Every phase/stage agent the conductor can delegate to must have both
+  // the SubagentStop continuation hook and lifecycle bookkeeping. A matcher
+  // that only covers the old core/enterprise list silently skips stages.
+  const requiredAgents = conductorHookAgents();
+  const continuation = subagentHooks.filter((h) =>
+    commandOf(h).includes("orchestra-subagent-stop.js")
+  );
+  const lifecycle = subagentHooks.filter((h) =>
+    commandOf(h).includes("orchestra-lifecycle.js")
+  );
+  const missingContinuation = requiredAgents.filter(
+    (name) => hooksMatchingAgent(continuation, name).length === 0
+  );
+  const missingLifecycle = requiredAgents.filter(
+    (name) => hooksMatchingAgent(lifecycle, name).length === 0
+  );
+  console.log(
+    missingContinuation.length ? "FAIL" : "OK  ",
+    `SubagentStop stage coverage (${requiredAgents.length - missingContinuation.length}/${requiredAgents.length})`
+  );
+  if (missingContinuation.length) {
+    console.log("    MISSING continuation:", missingContinuation.join(", "));
+    ok = false;
+  }
+  if (missingLifecycle.length) {
+    console.log("    MISSING lifecycle:", missingLifecycle.join(", "));
+    ok = false;
+  }
+
+  const qualityGate = subagentHooks.filter((h) =>
+    commandOf(h).includes("orchestra-quality-gate.js")
+  );
+  const missingQuality = ["review-agent", "release-agent"].filter(
+    (name) => hooksMatchingAgent(qualityGate, name).length === 0
+  );
+  console.log(
+    missingQuality.length ? "FAIL" : "OK  ",
+    "quality gate covers stage reviewer/releaser"
+  );
+  if (missingQuality.length) {
+    console.log("    MISSING quality gate:", missingQuality.join(", "));
+    ok = false;
+  }
+
+  try {
+    const conductor = JSON.parse(
+      fs.readFileSync(path.join(ROOT, "agents", "orchestra.json"), "utf8")
+    );
+    const tools = Array.isArray(conductor.tools) ? conductor.tools : [];
+    const missingTools = requiredAgents.filter(
+      (name) => !tools.includes(`subagent/${name}`)
+    );
+    console.log(
+      missingTools.length ? "FAIL" : "OK  ",
+      "conductor exposes native tools for every stage agent"
+    );
+    if (missingTools.length) {
+      console.log("    MISSING conductor tools:", missingTools.slice(0, 12).join(", "));
+      ok = false;
+    }
+  } catch (e) {
+    console.log("FAIL agents/orchestra.json:", e.message);
+    ok = false;
+  }
+  const unsupported = JSON.stringify(doc).includes("loop_limit");
+  console.log(unsupported ? "FAIL" : "OK  ", "no unsupported loop_limit field");
+  if (unsupported) ok = false;
+}
+
 function checkHooksJson() {
+  if (isKiroHome()) {
+    checkKiroHooks();
+    return;
+  }
   const hooksJson = path.join(ROOT, "hooks.json");
   const settingsJson = path.join(ROOT, "settings.json");
   if (fs.existsSync(hooksJson)) {
@@ -267,16 +462,125 @@ function listAgentBasenames(agentsDir) {
     for (const e of entries) {
       const p = path.join(d, e.name);
       if (e.isDirectory()) walk(p);
-      else if (e.name.endsWith(".md")) have.add(e.name.replace(/\.md$/, ""));
+      else if (e.name.endsWith(".md") || e.name.endsWith(".json")) {
+        have.add(e.name.replace(/\.(md|json)$/, ""));
+      }
     }
   })(agentsDir);
   return have;
 }
 
+/** Kiro V3 discovers flat agents/*.json; user nested files are not installs. */
+function listFlatAgentBasenames(agentsDir, extension = ".json") {
+  const have = new Set();
+  let entries;
+  try {
+    entries = fs.readdirSync(agentsDir, { withFileTypes: true });
+  } catch {
+    return have;
+  }
+  for (const entry of entries) {
+    if (entry.isFile() && entry.name.endsWith(extension)) {
+      have.add(entry.name.slice(0, -extension.length));
+    }
+  }
+  return have;
+}
+
+function validateKiroAgents(agentsDir, expected) {
+  let invalid = 0;
+  for (const name of expected) {
+    const file = path.join(agentsDir, `${name}.json`);
+    if (!fs.existsSync(file)) continue;
+    let config;
+    try {
+      config = JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch (e) {
+      console.log(`    INVALID ${name}.json: ${e.message}`);
+      invalid++;
+      continue;
+    }
+    const problems = [];
+    if (!config || typeof config !== "object" || Array.isArray(config)) {
+      problems.push("not an object");
+    } else {
+      if (typeof config.name !== "string" || !config.name) problems.push("name");
+      if (typeof config.description !== "string" || !config.description) {
+        problems.push("description");
+      }
+      if (typeof config.prompt !== "string" || !config.prompt) problems.push("prompt");
+      if (!Array.isArray(config.tools) || config.tools.length === 0) {
+        problems.push("tools");
+      }
+      if (!config.permissions || !Array.isArray(config.permissions.rules)) {
+        problems.push("permissions.rules");
+      }
+      for (const legacy of ["allowedTools", "toolAliases", "toolsSettings"]) {
+        if (legacy in config) problems.push(`legacy ${legacy}`);
+      }
+    }
+    if (problems.length) {
+      console.log(`    INVALID ${name}.json: ${problems.join(", ")}`);
+      invalid++;
+    }
+  }
+  if (invalid === 0) {
+    console.log("    flat V3 schema: OK");
+  } else {
+    console.log(`    flat V3 schema: ${invalid} invalid agent file(s)`);
+    ok = false;
+  }
+}
+
+function checkKiroAgents(agentsDir) {
+  const regPath = locateRegistry();
+  let expected = null;
+  if (regPath) {
+    try {
+      const reg = JSON.parse(fs.readFileSync(regPath, "utf8"));
+      if (Array.isArray(reg.agents)) expected = reg.agents;
+    } catch (e) {
+      console.log("    WARN: could not parse agent-registry.json:", e.message);
+    }
+  }
+  if (!expected) {
+    expected = [...new Set([
+      ...conductorHookAgents(),
+      ...AGENT_NAMES.map((name) => name.replace(/\.md$/, "").split("/").pop()),
+    ])].sort();
+  }
+
+  const installed = listFlatAgentBasenames(agentsDir, ".json");
+  const missing = expected.filter((name) => !installed.has(name));
+  console.log(`    source: ${regPath || "stage/core fallback"}`);
+  console.log(
+    `    Kiro flat agents: ${expected.length - missing.length}/${expected.length} present`
+  );
+  if (missing.length) {
+    console.log(
+      "    MISSING:",
+      missing.slice(0, 12).join(", ") + (missing.length > 12 ? ` … +${missing.length - 12} more` : "")
+    );
+    ok = false;
+  }
+  validateKiroAgents(agentsDir, expected);
+}
+
 function checkAgents() {
   const agentsDir = path.join(ROOT, "agents");
-  if (!fs.existsSync(agentsDir)) return;
+  if (!fs.existsSync(agentsDir)) {
+    if (isKiroHome()) {
+      console.log("\n=== Agents ===");
+      console.log("MISSING agents/ (Kiro flat V3 configs are required)");
+      ok = false;
+    }
+    return;
+  }
   console.log("\n=== Agents ===");
+  if (isKiroHome()) {
+    checkKiroAgents(agentsDir);
+    return;
+  }
   const installed = listAgentBasenames(agentsDir);
   const regPath = locateRegistry();
   if (regPath) {

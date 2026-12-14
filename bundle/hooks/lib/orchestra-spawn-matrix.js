@@ -1,11 +1,12 @@
 /**
- * Cross-platform orchestra spawn syntax — Cursor, OpenCode, Qoder,
+ * Cross-platform orchestra spawn syntax — Cursor, OpenCode, Qoder, Kiro,
  * Claude Code, Codex CLI, and DeepAI Code.
  * Installed to ~/.cursor/hooks/lib/ and used by orchestra hooks.
  *
  * Host capabilities differ in ways the loop must respect rather than average:
  *   - Cursor / Qoder / Claude / Codex / OpenCode have an agent surface the
- *     hooks can chain; DeepAI Code has no hook config and no ambient rule.
+ *     hooks can chain; Kiro is conductor-driven through native subagents.
+ *   - DeepAI Code has no hook config and no ambient rule.
  *   - DeepAI delegation does NOT copy parent history into the child, so every
  *     round must restate the brief. That is a correctness rule, not a style
  *     preference.
@@ -67,6 +68,27 @@ const PLATFORMS = {
     statePath: "~/.qoder/hooks/state/orchestra.json",
     health: "node ~/.qoder/hooks/orchestra-health.js",
     fixScript: "bash install.sh --qoder && restart Qoder CLI",
+  },
+  kiro: {
+    id: "kiro",
+    label: "Kiro CLI (V3)",
+    orchestrator: "`orchestra` custom agent (flat ~/.kiro/agents/orchestra.json)",
+    spawnTool: "invoke_sub_agent",
+    spawnSyntax:
+      'invoke_sub_agent(agent_name="orchestra-planner", prompt="goal + handoff…") or the per-agent subagent/orchestra-planner tool',
+    spawnExample:
+      "Invoke Kiro native subagent/orchestra-planner (backed by invoke_sub_agent), then implementer, verifier, reviewer as each result returns",
+    phaseChain:
+      "Conductor-driven: Kiro invokes each native subagent; SubagentStop hooks normalize agent_name/last_assistant_message, record bookkeeping, and never emit Cursor Task/Qoder Agent JSON.",
+    entryPoint: "Kiro custom agent `orchestra` (global flat JSON under ~/.kiro/agents/)",
+    statePath: "~/.kiro/hooks/state/orchestra.json",
+    health: "node ~/.kiro/hooks/orchestra-health.js",
+    fixScript: "bash install.sh --kiro && restart Kiro CLI",
+    notes: [
+      "Tools use V3 selectors: read, write, shell, web, @mcp, subagent/<name>; permissions.rules replaces allowedTools/toolAliases/toolsSettings.",
+      "Global standalone hooks are ~/.kiro/hooks/*.json with version v1; no loop_limit.",
+      "Do not use Cursor Task(subagent_type=...) or OpenCode/Qoder tool-call JSON on Kiro.",
+    ],
   },
   deepai: {
     id: "deepai",
@@ -135,6 +157,9 @@ function spawnLine(platform, agentId) {
   if (!p) return `launch **${agentId}** via Cursor **Task** tool (subagent_type)`;
   if (p.id === "opencode") return `call **${p.spawnTool}** tool → agent \`${agentId}\``;
   if (p.id === "codex") return `call **${p.spawnTool}** tool → agent_type \`${agentId}\``;
+  if (p.id === "kiro") {
+    return `invoke Kiro native **subagent/${agentId}** (backed by \`invoke_sub_agent\`)`;
+  }
   if (p.id === "deepai") {
     return `delegate one task via **${p.spawnTool}** → role+task carries the brief (no history copy)`;
   }
@@ -162,6 +187,7 @@ function ambientContextBlock() {
     "",
     "Cursor: hooks chain phases on subagentStop — Task subagent_type orchestra-*.",
     "OpenCode: default_agent orchestra — subagent tool spawns hidden orchestra-* phases.",
+    "Kiro: conductor invokes native subagent/<name> (invoke_sub_agent); hooks never emit Cursor Task JSON.",
     "",
     "Phase agents (never user entry on OpenCode): orchestra-planner, orchestra-implementer, orchestra-verifier, orchestra-reviewer.",
     "Skip: pure questions, 'no orchestra', trivial hi/thanks.",
@@ -170,19 +196,19 @@ function ambientContextBlock() {
 }
 
 function toolsMatrixMarkdown() {
-  return `| Capability | Cursor | OpenCode | Qoder CLI | Claude Code | Codex CLI | DeepAI Code |
-|------------|--------|----------|-----------|-------------|-----------|-------------|
-| Spawn subagent | \`Task\` + \`subagent_type\` | \`subagent\` tool + agent name | \`Agent\` + \`subagent_type\` | \`Agent\` (alias \`Task\`) + \`subagent_type\` | \`spawn_agent\` + \`agent_type\` | \`delegate_task\` (+ \`orchestrator_capabilities\` first) |
-| Agent definitions | \`~/.cursor/agents/*.md\` | \`~/.config/opencode/agents/*.md\` | \`~/.qoder/agents/*.md\` | \`.claude/agents/*.md\` (name+description frontmatter) | \`.codex/agents/*.toml\` (name, description, developer_instructions) | none — provider catalog owns models/agents |
-| Conductor agent | Optional (\`orchestra.md\`) | Required (\`default_agent: orchestra\`) | Optional (\`--agent orchestra\`) | Optional (\`--agent orchestra\`) | AGENTS.md instructions | the top-level thread itself |
-| Phase auto-chain | Hooks (\`subagentStop\`) | Conductor loops subagent calls | Hooks (\`SubagentStop\`, \`settings.json\`) | Hooks (\`SubagentStop\` block+reason) | Not wired yet (hooks gated by \`features.hooks\`) | Conductor re-delegates each round |
-| History to child | copied into Task prompt | copied into subagent prompt | copied into Agent prompt | copied into Agent prompt | copied into spawn payload | **NOT copied** — restate the brief every round |
-| Ambient policy | rule \`orchestra-loop.mdc\` | ambient plugin on system prompt | rule + hooks | CLAUDE.md | AGENTS.md | skill \`orchestra-loop\` + AGENTS.md (no ambient) |
-| Hooks config | \`~/.cursor/hooks.json\` (\`version:1\`) | Plugin policy (no hooks) | \`~/.qoder/settings.json\` | \`.claude/settings.json\` / \`~/.claude/settings.json\` | \`~/.codex/hooks.json\` / \`.codex/hooks.json\` | none available |
-| Prompt index diet | skills + agents dir | hidden agents + lazy skills | \`~/.qoder/skills\` | \`~/.claude/skills\` | \`~/.agents/skills\` | \`~/.agents/skills\` (shared with Codex) |
-| MCP | Cursor MCP config | \`opencode.json\` → \`mcp\` (remote can block startup) | \`settings.json\` mcpServers or \`.mcp.json\` | \`.mcp.json\` + \`claude mcp add\` (also serves \`claude mcp serve\`) | \`config.toml\` \`[mcp_servers.x]\` stdio + \`url=\` HTTP | app-managed |
-| Plan file | \`.cursor/orchestra-plan.md\` | Same path (shared) | Same path (shared) | Same path (shared) | Same path (shared) | Same path (shared) |
-| State | \`~/.cursor/hooks/state/orchestra.json\` | \`~/.config/opencode/hooks/state/orchestra.json\` | \`~/.qoder/hooks/state/orchestra.json\` | shared hook state (not installed yet) | not installed yet | shared (\`PCORE_STATE_DIR\`) |`;
+  return `| Capability | Cursor | OpenCode | Qoder CLI | Kiro CLI | Claude Code | Codex CLI | DeepAI Code |
+|------------|--------|----------|-----------|----------|-------------|-----------|-------------|
+| Spawn subagent | \`Task\` + \`subagent_type\` | \`subagent\` tool + agent name | \`Agent\` + \`subagent_type\` | \`invoke_sub_agent\` / \`subagent/<name>\` | \`Agent\` (alias \`Task\`) + \`subagent_type\` | \`spawn_agent\` + \`agent_type\` | \`delegate_task\` (+ \`orchestrator_capabilities\` first) |
+| Agent definitions | \`~/.cursor/agents/*.md\` | \`~/.config/opencode/agents/*.md\` | \`~/.qoder/agents/*.md\` | \`~/.kiro/agents/*.json\` (flat V3) | \`.claude/agents/*.md\` (name+description frontmatter) | \`.codex/agents/*.toml\` (name, description, developer_instructions) | none — provider catalog owns models/agents |
+| Conductor agent | Optional (\`orchestra.md\`) | Required (\`default_agent: orchestra\`) | Optional (\`--agent orchestra\`) | \`orchestra.json\` (conductor-driven) | Optional (\`--agent orchestra\`) | AGENTS.md instructions | the top-level thread itself |
+| Phase auto-chain | Hooks (\`subagentStop\`) | Conductor loops subagent calls | Hooks (\`SubagentStop\`, \`settings.json\`) | Conductor invokes native subagents after hook bookkeeping | Hooks (\`SubagentStop\` block+reason) | Not wired yet (hooks gated by \`features.hooks\`) | Conductor re-delegates each round |
+| History to child | copied into Task prompt | copied into subagent prompt | copied into Agent prompt | passed in the native subagent prompt | copied into Agent prompt | copied into spawn payload | **NOT copied** — restate the brief every round |
+| Ambient policy | rule \`orchestra-loop.mdc\` | ambient plugin on system prompt | rule + hooks | hooks + steering | CLAUDE.md | AGENTS.md | skill \`orchestra-loop\` + AGENTS.md (no ambient) |
+| Hooks config | \`~/.cursor/hooks.json\` (\`version:1\`) | Plugin policy (no hooks) | \`~/.qoder/settings.json\` | \`~/.kiro/hooks/*.json\` (\`version:"v1"\`) | \`.claude/settings.json\` / \`~/.claude/settings.json\` | \`~/.codex/hooks.json\` / \`.codex/hooks.json\` | none available |
+| Prompt index diet | skills + agents dir | hidden agents + lazy skills | \`~/.qoder/skills\` | flat generated JSON agents | \`~/.claude/skills\` | \`~/.agents/skills\` | \`~/.agents/skills\` (shared with Codex) |
+| MCP | Cursor MCP config | \`opencode.json\` → \`mcp\` (remote can block startup) | \`settings.json\` mcpServers or \`.mcp.json\` | agent \`mcpServers\` + \`includeMcpJson\` | \`.mcp.json\` + \`claude mcp add\` (also serves \`claude mcp serve\`) | \`config.toml\` \`[mcp_servers.x]\` stdio + \`url=\` HTTP | app-managed |
+| Plan file | \`.cursor/orchestra-plan.md\` | Same path (shared) | Same path (shared) | Same path (shared) | Same path (shared) | Same path (shared) | Same path (shared) |
+| State | \`~/.cursor/hooks/state/orchestra.json\` | \`~/.config/opencode/hooks/state/orchestra.json\` | \`~/.qoder/hooks/state/orchestra.json\` | \`~/.kiro/hooks/state/orchestra.json\` | shared hook state (not installed yet) | not installed yet | shared (\`PCORE_STATE_DIR\`) |`;
 }
 
 module.exports = {

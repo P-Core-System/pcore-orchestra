@@ -3,7 +3,7 @@
 ## Node hook scripts
 
 - `"use strict"` at top; CommonJS (`require`), no ESM in hooks (Cursor spawns node directly).
-- All hooks: read stdin JSON, write JSON to stdout via `emit()`, exit 0.
+- All hooks: read stdin JSON, write JSON to stdout via `emit()`, exit 0. Kiro is the contract exception for prompt/session context: Prompt Submit and Session Start stdout is plain text added to the agent context, while SubagentStop continuation uses Kiro's `{ "decision": "block", "reason": "..." }` JSON shape.
 - Shared logic lives in `orchestra-lib.js`; individual hooks stay thin.
 - Windows-safe paths: use `path.join`, support `USERPROFILE` and `HOME`.
 - Fail silently for hooks: `.catch(() => emit({}))` — never break Cursor on hook errors.
@@ -38,6 +38,10 @@ node scripts/test-state-manager-compat.js
 node scripts/test-conductor-state.js
 node scripts/test-phase-outcome.js
 node scripts/test-agent-registry.js
+node scripts/test-kiro-agent-configs.js
+node scripts/test-kiro-flow.js
+node scripts/test-kiro-health.js
+node scripts/test-kiro-install-lifecycle.js
 node scripts/test-agent-capabilities.js
 node scripts/test-handshake-contract.js
 node scripts/test-mirror-sync.js
@@ -109,6 +113,19 @@ bash scripts/test-health-agents.sh
 node scripts/gen-agent-registry.js --check
 node scripts/scan-secrets.js --dir . --fail-on=high
 ```
+
+#### Live Kiro environment gate
+
+The Node suites cannot prove Kiro CLI discovery, tool availability, permission
+precedence, or live hook behavior. In a shell-capable environment with an
+authenticated Kiro CLI, run `bash install.sh --kiro`, the four
+`scripts/test-kiro-*.js` suites, `node scripts/test-mirror-sync.js`, and
+`node scripts/gen-agent-registry.js --check`, then run `kiro-cli chat` against
+both `orchestra` and a read-only agent. Use `/agent list`, `/agent schema`, and
+`/tools` to verify discovery and effective tools/permissions, attempt a
+write-tool call that must be unavailable or denied, and confirm native
+`SubagentStop` continuation. Record the observed results; do not treat these
+environmental checks as covered by static CI.
 
 All must exit 0. `.github/workflows/ci.yml` runs the same list on every PR minus
 `test-agent-capabilities.js` (a local gate; its installed-tree check skips on a

@@ -1,8 +1,8 @@
 "use strict";
 
 /**
- * Host-agnostic spawn adapter for Cursor, OpenCode, Claude Code, Codex, and Qoder CLI.
- * Normalizes subagent spawning across platforms.
+ * Host-agnostic spawn adapter for Cursor, OpenCode, Claude Code, Codex, Qoder CLI,
+ * Kiro, and DeepAI Code. Normalizes subagent spawning across platforms.
  */
 
 const fs = require("node:fs");
@@ -16,7 +16,7 @@ try {
   harnessObs = require("./harness-observability.js");
 } catch {}
 
-const SUPPORTED_HOSTS = ["cursor", "opencode", "claude-code", "codex", "qoder", "deepai"];
+const SUPPORTED_HOSTS = ["cursor", "opencode", "claude-code", "codex", "qoder", "kiro", "deepai"];
 const PHASE_AGENTS = [
   "orchestra-planner",
   "orchestra-implementer",
@@ -170,7 +170,7 @@ function observeResult(provenance, ok, error, artifacts) {
  * @param {string} agentId - Agent identifier (e.g., "orchestra-planner")
  * @param {object} payload - Payload to pass to the agent
  * @param {string|null} worktreePath - Optional worktree path for isolation
- * @param {string} host - Target host: "cursor", "opencode", "claude-code", "codex", "qoder"
+ * @param {string} host - Target host: "cursor", "opencode", "claude-code", "codex", "qoder", "kiro", "deepai"
  * @returns {Promise<{success: boolean, result: any, error: string|null, artifacts: string[]}>}
  */
 async function spawn(agentId, payload, worktreePath, host) {
@@ -230,6 +230,8 @@ function dispatchSpawn(agentId, fullPayload, host) {
       return spawnCodex(agentId, fullPayload);
     case "qoder":
       return spawnQoder(agentId, fullPayload);
+    case "kiro":
+      return spawnKiro(agentId, fullPayload);
     case "deepai":
       return spawnDeepAI(agentId, fullPayload);
     default:
@@ -340,6 +342,36 @@ function spawnQoder(agentId, payload) {
     process.stdout.write(JSON.stringify(taskCall) + "\n");
 
     resolve(normalizeResponse(true, { taskCall }, null, []));
+  });
+}
+
+/**
+ * Kiro V3: the conductor is already running inside Kiro and must invoke the
+ * native per-agent subagent tool. Hooks must not emit Cursor Task or Qoder
+ * Agent JSON because Kiro does not execute tool calls printed by hooks.
+ */
+function spawnKiro(agentId, payload) {
+  return new Promise((resolve) => {
+    const instruction = [
+      `Invoke Kiro's native subagent/${agentId} tool (backed by invoke_sub_agent),`,
+      "then wait for the returned result before starting the next phase.",
+      "Pass the goal, handoff, and phase context in the subagent prompt.",
+      "Do not emit Cursor/Qoder tool-call JSON; Kiro executes the native subagent itself.",
+    ].join(" ");
+    resolve(
+      normalizeResponse(
+        true,
+        {
+          mode: "conductor-driven",
+          taskCall: null,
+          agentId,
+          instruction,
+          payload,
+        },
+        null,
+        []
+      )
+    );
   });
 }
 

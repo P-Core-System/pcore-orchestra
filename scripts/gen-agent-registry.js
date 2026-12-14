@@ -47,15 +47,37 @@ function uniqSorted(list) {
   return Array.from(new Set(list)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
-/** core ∪ sdlc ∪ delivery extras, sorted, plus the joined matcher string. */
+/** core ∪ enterprise SDLC ∪ seven-stage ∪ delivery extras, sorted. */
 function derive() {
-  const { CORE_PHASES, SDLC_PHASES, DELIVERY_EXTRA_AGENTS, PCORE_AGENTS } = require("../bundle/hooks/lib/constants.js");
+  const {
+    CORE_PHASES,
+    SDLC_PHASES,
+    SDLC_7STAGE_PHASES,
+    DELIVERY_EXTRA_AGENTS,
+    PCORE_AGENTS,
+  } = require("../bundle/hooks/lib/constants.js");
   const core = uniqSorted(CORE_PHASES.map((p) => p.agent));
   const sdlc = uniqSorted(SDLC_PHASES.map((p) => p.agent));
+  // The conductor's documented 7-stage loop uses these stage and approval
+  // agents. They must receive SubagentStop/lifecycle hooks just like the
+  // enterprise chain; otherwise Kiro (and other hosts) skip phase bookkeeping.
+  const sdlc7Stage = uniqSorted(
+    SDLC_7STAGE_PHASES.flatMap((p) => [p.agent, ...(p.approvalAgents || [])])
+  );
   const deliveryExtra = uniqSorted(DELIVERY_EXTRA_AGENTS);
   const pcore = uniqSorted(PCORE_AGENTS);
-  const hookAgents = uniqSorted(core.concat(sdlc, deliveryExtra, pcore));
-  return { core, sdlc, deliveryExtra, pcore, hookAgents, matcher: hookAgents.join("|") };
+  const hookAgents = uniqSorted(
+    core.concat(sdlc, sdlc7Stage, deliveryExtra, pcore)
+  );
+  return {
+    core,
+    sdlc,
+    sdlc7Stage,
+    deliveryExtra,
+    pcore,
+    hookAgents,
+    matcher: hookAgents.join("|"),
+  };
 }
 
 /** `name:` from a YAML frontmatter block; null when there is none. */
@@ -468,6 +490,7 @@ function buildRegistry(roster) {
     sources: {
       core: roster.core,
       sdlc: roster.sdlc,
+      sdlc7Stage: roster.sdlc7Stage,
       deliveryExtra: roster.deliveryExtra,
     },
     counts: {

@@ -66,7 +66,16 @@ const mcpServerInstances = new WeakMap();
 
 /** Detect host from environment or state. */
 function detectHost(state) {
-  // Check state.host first (explicitly set)
+  // Installed Kiro hooks live under ~/.kiro/hooks. This must win over a
+  // previously persisted host: older hooks defaulted Kiro runs to "cursor"
+  // before Kiro was a supported host.
+  if (/(^|[\\/])\.kiro([\\/]|$)/.test(__dirname)) return "kiro";
+  // Custom KIRO_CONFIG_DIR installs may not live under a `.kiro` directory.
+  // The standalone hook document is the Kiro-owned marker in that case.
+  try {
+    if (fs.existsSync(path.join(__dirname, "orchestra-hooks.json"))) return "kiro";
+  } catch {}
+  // Check state.host next (explicitly set)
   if (state?.host && SUPPORTED_HOSTS.includes(state.host)) {
     return state.host;
   }
@@ -80,6 +89,19 @@ function detectHost(state) {
   if (/(^|[\\/])\.qoder([\\/]|$)/.test(__dirname)) return "qoder";
   // Default to cursor for backward compatibility
   return "cursor";
+}
+
+/**
+ * Kiro's SubagentStop hook cannot synthesize the next spawn. The Kiro
+ * conductor invokes native subagent/<agent> tools after reading the result,
+ * so the hook keeps bookkeeping but skips adapter emission.
+ */
+function isConductorDrivenHost(host) {
+  return host === "kiro";
+}
+
+function conductorSpawnLine(agentId) {
+  return `Invoke Kiro native **subagent/${agentId}** (backed by \`invoke_sub_agent\`) to continue.`;
 }
 
 /** Spawn subagent via adapter with fallback to stdout emission. */
@@ -217,19 +239,28 @@ function checkParallelPhases(state, nextPhase, nextAgentId) {
 }
 
 /** Emit concurrent spawn message for parallel phases. */
-function emitConcurrentSpawn(state, nextPhase, nextAgentId, parallelPhase) {
+function emitConcurrentSpawn(state, nextPhase, nextAgentId, parallelPhase, host = "cursor") {
   const nextAgentDisplay = getAgentDisplayName(nextAgentId);
   const parallelAgentDisplay = getAgentDisplayName(parallelPhase.agentId);
   const phases = getPhasesForMode(state.loopMode, state);
-  
+  const lines =
+    host === "kiro"
+      ? [
+          `**Parallel phase execution detected** — phases can run concurrently.`,
+          `Kiro conductor: invoke **subagent/${nextAgentId}** for phase **${nextPhase}**.`,
+          `Also invoke **subagent/${parallelPhase.agentId}** for phase **${parallelPhase.phase.id}**.`,
+          `Goal: ${state.goal}`,
+          `Phase ${phases.findIndex(p => p.id === nextPhase) + 1} of ${phases.length} + Phase ${phases.findIndex(p => p.id === parallelPhase.phase.id) + 1} of ${phases.length}`,
+        ]
+      : [
+          `**Parallel phase execution detected** — phases can run concurrently.`,
+          `Launch **${nextAgentId}** (${nextAgentDisplay}) for phase **${nextPhase}**.`,
+          `Simultaneously launch **${parallelPhase.agentId}** (${parallelAgentDisplay}) for phase **${parallelPhase.phase.id}**.`,
+          `Goal: ${state.goal}`,
+          `Phase ${phases.findIndex(p => p.id === nextPhase) + 1} of ${phases.length} + Phase ${phases.findIndex(p => p.id === parallelPhase.phase.id) + 1} of ${phases.length}`,
+        ];
   emit({
-    followup_message: [
-      `**Parallel phase execution detected** — phases can run concurrently.`,
-      `Launch **${nextAgentId}** (${nextAgentDisplay}) for phase **${nextPhase}**.`,
-      `Simultaneously launch **${parallelPhase.agentId}** (${parallelAgentDisplay}) for phase **${parallelPhase.phase.id}**.`,
-      `Goal: ${state.goal}`,
-      `Phase ${phases.findIndex(p => p.id === nextPhase) + 1} of ${phases.length} + Phase ${phases.findIndex(p => p.id === parallelPhase.phase.id) + 1} of ${phases.length}`,
-    ].filter(Boolean).join("\n\n"),
+    followup_message: lines.filter(Boolean).join("\n\n"),
   });
 }
 
@@ -250,13 +281,15 @@ async function handleFixRequired(state) {
   const mode = normalizeLoopMode(loopMode);
   const phase = state.currentPhase;
 
-  // 7-stage: replay the build stage with coding-agent.
+  // 7-stage: return to the previous stage for fix (not always build).
+  // Per 7-Stage SDLC: "Return to previous stage with feedback."
   // Core: always replay implement with orchestra-implementer.
   let agentId;
   let fixPhase;
   if (mode === LOOP_MODE_SDLC_7STAGE) {
-    agentId = "coding-agent";
-    fixPhase = "build";
+    const prevPhase = getPrevPhase(state.currentPhase, state);
+    fixPhase = prevPhase || "build";
+    agentId = getAgentForPhase(fixPhase, state);
   } else {
     agentId = "orchestra-implementer";
     fixPhase = getImplementPhaseId(loopMode);
@@ -265,6 +298,31 @@ async function handleFixRequired(state) {
   state.currentPhase = fixPhase;
   if (!state.memory) state.memory = { ...DEFAULT_STATE.memory };
   state.memory.fix_cycles = (state.memory.fix_cycles || 0) + 1;
+  // Per-stage fix loop limit: max 3 fix loops per stage, then escalate.
+  state.memory.fixCyclesPerStage = state.memory.fixCyclesPerStage || {};
+  const stageKey = state.currentPhase;
+  state.memory.fixCyclesPerStage[stageKey] = (state.memory.fixCyclesPerStage[stageKey] || 0) + 1;
+  const stageFixLimit = 3;
+  if (state.memory.fixCyclesPerStage[stageKey] >= stageFixLimit) {
+    emitLifecycleEvent(state, "max_fix_loops", state.currentPhase, {
+      stage: stageKey,
+      fixCycles: state.memory.fixCyclesPerStage[stageKey],
+      limit: stageFixLimit,
+    });
+    recordOrchestrationRun(state, "max_fix_loops");
+    try { writeCycleReport(state, "max_fix_loops"); } catch {}
+    state.active = false;
+    state.currentPhase = "idle";
+    saveState(state);
+    if (state.runId && mcpServerStop) {
+      try { await mcpServerStop(state.runId); } catch {}
+    }
+    emit({
+      followup_message:
+        `SDLC 7-stage: max fix loops (${stageFixLimit}) reached for stage **${stageKey}**. Escalate to user — no further automatic fix replays for this stage.`,
+    });
+    return true;
+  }
   emitLifecycleEvent(state, "fix_required", state.currentPhase, {
     iteration: state.iteration,
     fix_cycle: state.memory.fix_cycles,
@@ -305,19 +363,25 @@ async function handleFixRequired(state) {
   startPhaseTimer(state, fixPhase, agentId);
   saveState(state);
 
-  // Spawn the stage's fix agent via adapter for the fix loop
+  // Kiro's conductor invokes the fix agent natively; only synthetic spawn
+  // emission is skipped. All state/phase bookkeeping above stays identical.
   const host = detectHost(state);
   const payload = {
     goal: state.goal,
     fixRequired: true,
     iteration: state.iteration,
   };
-  await spawnSubagent(agentId, payload, state.worktreePath, host);
+  if (!isConductorDrivenHost(host)) {
+    await spawnSubagent(agentId, payload, state.worktreePath, host);
+  }
 
   const modeLabel = mode === LOOP_MODE_ENTERPRISE ? "Enterprise" : mode === LOOP_MODE_SDLC_7STAGE ? "SDLC 7-stage" : "Core";
+  const fixMessage =
+    host === "kiro"
+      ? `${modeLabel} loop — FIX_REQUIRED. Kiro conductor: invoke **subagent/${agentId}** (native invoke_sub_agent) to address blockers, then **commit**, then continue to re-run the ${fixPhase} stage.\n\nGoal: ${state.goal}\n\nPhase commit gate: fixes must be committed before re-running ${fixPhase}.`
+      : `${modeLabel} loop — FIX_REQUIRED. Launch **${agentId}** to address blockers, then **commit**, then continue to re-run the ${fixPhase} stage.\n\nGoal: ${state.goal}\n\nPhase commit gate: fixes must be committed before re-running ${fixPhase}.`;
   emit({
-    followup_message:
-      `${modeLabel} loop — FIX_REQUIRED. Launch **${agentId}** to address blockers, then **commit**, then continue to re-run the ${fixPhase} stage.\n\nGoal: ${state.goal}\n\nPhase commit gate: fixes must be committed before re-running ${fixPhase}.`,
+    followup_message: fixMessage,
   });
   return true;
 }
@@ -552,7 +616,6 @@ async function handlePhaseComplete(state, chain) {
   // Check for parallel phase execution
   const parallelPhase = checkParallelPhases(state, nextPhase, nextAgentId);
   if (parallelPhase) {
-    // Spawn both agents concurrently via adapter
     const host = detectHost(state);
     const payload = {
       goal: state.goal,
@@ -561,12 +624,17 @@ async function handlePhaseComplete(state, chain) {
       evidence: evidenceBlock,
       sixFile: sixFileValidation || null,
     };
-    await Promise.all([
-      spawnSubagent(nextAgentId, payload, state.worktreePath, host),
-      spawnSubagent(parallelPhase.agentId, payload, state.worktreePath, host),
-    ]);
+    // Kiro's conductor must invoke the native subagents itself; do not emit
+    // synthetic Cursor/Qoder tool-call JSON from the hook.
+    if (!isConductorDrivenHost(host)) {
+      // Spawn both agents concurrently via adapter
+      await Promise.all([
+        spawnSubagent(nextAgentId, payload, state.worktreePath, host),
+        spawnSubagent(parallelPhase.agentId, payload, state.worktreePath, host),
+      ]);
+    }
     // Also emit concurrent spawn message for backward compatibility
-    emitConcurrentSpawn(state, nextPhase, nextAgentId, parallelPhase);
+    emitConcurrentSpawn(state, nextPhase, nextAgentId, parallelPhase, host);
     return true;
   }
 
@@ -579,7 +647,9 @@ async function handlePhaseComplete(state, chain) {
     evidence: evidenceBlock,
     sixFile: sixFileValidation || null,
   };
-  const spawnResult = await spawnSubagent(nextAgentId, payload, state.worktreePath, host);
+  const spawnResult = isConductorDrivenHost(host)
+    ? null
+    : await spawnSubagent(nextAgentId, payload, state.worktreePath, host);
   
   // Use normalized response to drive phase outcome evaluation
   if (spawnResult && !spawnResult.success) {
@@ -599,7 +669,7 @@ async function handlePhaseComplete(state, chain) {
   emit({
     followup_message: [
       `${modeLabel} — ${categoryLabel} Phase: **${phaseLabel}**`,
-      `Launch **${nextAgentId}** (${nextAgentDisplay}) subagent to continue.`,
+      isConductorDrivenHost(host) ? conductorSpawnLine(nextAgentId) : `Launch **${nextAgentId}** (${nextAgentDisplay}) subagent to continue.`,
       `Goal: ${state.goal}`,
       `Phase ${phases.findIndex((p) => p.id === nextPhase) + 1} of ${phases.length}`,
       enrichedHandoff,
@@ -632,7 +702,9 @@ async function main() {
     s.iteration = (s.iteration || 0) + 1;
 
     endPhaseTimer(s, "completed");
-    if (!s.host) s.host = detectHost(s);
+    // Reconcile every run: the installed Kiro path must repair legacy state
+    // that defaulted to host=cursor before Kiro was a supported host.
+    s.host = detectHost(s);
     recordPhaseTokens(s, input, subagentType);
     emitLifecycleEvent(s, "phase_complete", s.currentPhase, {
       subagent: subagentType,
@@ -775,10 +847,60 @@ async function main() {
       iteration: state.iteration,
     });
     saveState(state);
-    // Claude Code resumes the same subagent on decision:block and delivers
-    // reason as its next instruction; Cursor/Qoder/OpenCode read a followup.
+
+    // Auto-continue on missing end token (subagent hit max steps).
+    // Resume the same agent up to 5 times per stage, then escalate.
+    // The actual respawn is triggered by the conductor reading state;
+    // this hook only tracks attempts and emits the followup.
+    if (outcome.reason === "token-missing") {
+      state.memory.resumeAttemptsPerStage = state.memory.resumeAttemptsPerStage || {};
+      const stageKey = state.currentPhase;
+      state.memory.resumeAttemptsPerStage[stageKey] = (state.memory.resumeAttemptsPerStage[stageKey] || 0) + 1;
+      const resumeLimit = 5;
+      saveState(state);
+      if (state.memory.resumeAttemptsPerStage[stageKey] < resumeLimit) {
+        const runMode = normalizeLoopMode(state.loopMode);
+        const modeLabel = runMode === LOOP_MODE_ENTERPRISE ? "Enterprise" : runMode === LOOP_MODE_SDLC_7STAGE ? "SDLC 7-stage" : "Core";
+        const expectedLine = outcome.expected ? ` Expected end token: ${outcome.expected.join(" or ")}.` : "";
+        const resumeMessage =
+          state.host === "kiro"
+            ? `${modeLabel} — subagent stopped without an end token for phase **${state.currentPhase}**. Continue this same subagent (resume ${state.memory.resumeAttemptsPerStage[stageKey]}/${resumeLimit}) and finish with its end token before returning.${expectedLine}\n\nGoal: ${state.goal}`
+            : `${modeLabel} — subagent hit max steps without end token for phase **${state.currentPhase}**. Auto-continue (resume ${state.memory.resumeAttemptsPerStage[stageKey]}/${resumeLimit}). Re-launch **${subagentType}** with the same goal and task_id.${expectedLine}\n\nGoal: ${state.goal}`;
+        // Claude Code and Kiro both continue the same subagent on
+        // decision:block and feed reason back as its next instruction.
+        emit(
+          state.host === "claude-code" || state.host === "kiro"
+            ? { decision: "block", reason: resumeMessage }
+            : { followup_message: resumeMessage }
+        );
+        return;
+      }
+      // Resume limit reached — escalate.
+      emitLifecycleEvent(state, "max_resume_attempts", state.currentPhase, {
+        stage: stageKey,
+        resumeAttempts: state.memory.resumeAttemptsPerStage[stageKey],
+        limit: resumeLimit,
+      });
+      recordOrchestrationRun(state, "max_resume_attempts");
+      try { writeCycleReport(state, "max_resume_attempts"); } catch {}
+      state.active = false;
+      state.currentPhase = "idle";
+      saveState(state);
+      if (state.runId && mcpServerStop) {
+        try { await mcpServerStop(state.runId); } catch {}
+      }
+      emit({
+        followup_message:
+          `SDLC 7-stage: max resume attempts (${resumeLimit}) reached for stage **${stageKey}**. Escalate to user — subagent cannot produce its end token.`,
+      });
+      return;
+    }
+
+    // Claude Code and Kiro resume the same subagent on decision:block and
+    // deliver reason as its next instruction; Cursor/Qoder/OpenCode read a
+    // followup message instead.
     emit(
-      state.host === "claude-code"
+      state.host === "claude-code" || state.host === "kiro"
         ? { decision: "block", reason: outcome.message }
         : { followup_message: outcome.message }
     );

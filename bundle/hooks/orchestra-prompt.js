@@ -36,6 +36,46 @@ try {
   harnessObs = require("./lib/harness-observability.js");
 } catch {}
 
+/**
+ * Detect Kiro only from an explicit host or this hook installation.
+ * Ambient KIRO_CONFIG_DIR and USER_PROMPT are process-wide signals; neither
+ * may switch a Cursor/Qoder hook to Kiro's plain-text output contract.
+ */
+function detectPromptHost() {
+  const explicit = String(process.env.PCORE_HOOK_HOST || "").trim().toLowerCase();
+  if (explicit) return explicit === "kiro" ? "kiro" : "other";
+  if (/(^|[\\/])\.kiro([\\/]|$)/.test(__dirname)) return "kiro";
+  try {
+    if (require("node:fs").existsSync(require("node:path").join(__dirname, "orchestra-hooks.json"))) {
+      return "kiro";
+    }
+  } catch {}
+  return "other";
+}
+
+function launchInstruction(agent, host) {
+  if (host === "kiro") {
+    return `Invoke Kiro native **subagent/${agent}** (backed by \`invoke_sub_agent\`).`;
+  }
+  return `Launch **${agent}** subagent to continue.`;
+}
+
+/**
+ * Cursor reads JSON `{additional_context}`. Kiro's Prompt Submit contract
+ * adds raw stdout to the agent context, so emitting JSON there would give
+ * the conductor a serialized blob instead of the handoff.
+ */
+function emitPrompt(payload, host) {
+  if (host !== "kiro") {
+    emit(payload);
+    return;
+  }
+  const text = typeof payload?.additional_context === "string"
+    ? payload.additional_context
+    : "";
+  if (text) process.stdout.write(text.endsWith("\n") ? text : `${text}\n`);
+}
+
 /** Record a received input â€” additive-only, never throws. */
 function observeInput(input, prompt, sessionId, state) {
   try {
@@ -63,17 +103,17 @@ function observeClassification(classified, sessionId, state) {
   }
 }
 
-function handleDisable(state, sessionId) {
+function handleDisable(state, sessionId, host) {
   const session = getSessionState(state, sessionId);
   session.ambient = false;
   session.active = false;
   session.currentPhase = "idle";
   setSessionState(state, session, sessionId);
   saveState(null, state, sessionId);
-  emit({
+  emitPrompt({
     additional_context:
       "Orchestra ambient mode disabled for this machine. Re-enable: node ~/.cursor/hooks/orchestra-enable.js ambient-on",
-  });
+  }, host);
 }
 
 function handleEnable(state, sessionId) {
@@ -87,7 +127,7 @@ function agentForCheckpointPhase(phase) {
   return getAgentForPhase(phase) || "orchestra-planner";
 }
 
-function handleResume(state, input, sessionId) {
+function handleResume(state, input, sessionId, host) {
   const session = getSessionState(state, sessionId);
   const crash = detectCrashRecovery(session);
   if (session.active && crash) {
@@ -114,7 +154,7 @@ function handleResume(state, input, sessionId) {
     const cp = resumeOrchestra(session);
     if (cp) {
       const agent = agentForCheckpointPhase(cp.phase);
-      emit({
+      emitPrompt({
         additional_context: [
           AMBIENT_CONTEXT,
           crash
@@ -123,31 +163,31 @@ function handleResume(state, input, sessionId) {
           `Goal: ${cp.goal}`,
           `Mode: ${session.loopMode || "core"}`,
           `Phase: ${cp.phase} (iteration ${cp.iteration}).`,
-          `Launch **${agent}** subagent to continue.`,
+          launchInstruction(agent, host),
         ].join("\n\n"),
-      });
+      }, host);
       return true;
     }
   }
   return false;
 }
 
-function handleBareResume(state, sessionId) {
+function handleBareResume(state, sessionId, host) {
   const session = getSessionState(state, sessionId);
   if (session.resumable?.paused && session.resumable?.checkpoint) {
     const cp = resumeOrchestra(session);
     if (cp) {
       const agent = agentForCheckpointPhase(cp.phase);
-      emit({
+      emitPrompt({
         additional_context: [
           AMBIENT_CONTEXT,
           `Orchestra RESUMED from checkpoint (paused at ${cp.timestamp}).`,
           `Goal: ${cp.goal}`,
           `Mode: ${session.loopMode || "core"}`,
           `Phase: ${cp.phase} (iteration ${cp.iteration}).`,
-          `Launch **${agent}** subagent to continue.`,
+          launchInstruction(agent, host),
         ].join("\n\n"),
-      });
+      }, host);
       return true;
     }
   }
@@ -159,10 +199,11 @@ async function main() {
   const sessionId = getSessionId();
   const state = loadRootState(null, sessionId);
   const prompt = extractPrompt(input);
+  const host = detectPromptHost(input);
   observeInput(input, prompt, sessionId, state);
 
   if (/\b(disable orchestra|orchestra off)\b/i.test(prompt)) {
-    handleDisable(state, sessionId);
+    handleDisable(state, sessionId, host);
     return;
   }
 
@@ -171,19 +212,19 @@ async function main() {
   }
 
   if (/\b(resume orchestra|continue orchestra|approve plan)\b/i.test(prompt)) {
-    if (handleResume(state, input, sessionId)) return;
-    emit({
+    if (handleResume(state, input, sessionId, host)) return;
+    emitPrompt({
       additional_context: "No paused orchestration found to resume. Starting fresh if needed.",
-    });
+    }, host);
     return;
   }
 
   const session = getSessionState(state, sessionId);
   if (/\b(resume|continue)\b/i.test(prompt) && !session.active) {
-    if (handleBareResume(state, sessionId)) return;
-    emit({
+    if (handleBareResume(state, sessionId, host)) return;
+    emitPrompt({
       additional_context: "No paused orchestration found to resume. Starting fresh if needed.",
-    });
+    }, host);
     return;
   }
 
@@ -219,9 +260,9 @@ async function main() {
     if (session.ambient !== false) {
       const parts = [AMBIENT_CONTEXT];
       if (ctxBlock) parts.push(ctxBlock);
-      emit({ additional_context: parts.join("\n\n") });
+      emitPrompt({ additional_context: parts.join("\n\n") }, host);
     } else {
-      emit(ctxBlock ? { additional_context: ctxBlock } : {});
+      emitPrompt(ctxBlock ? { additional_context: ctxBlock } : {}, host);
     }
     return;
   }
@@ -231,13 +272,13 @@ async function main() {
     const parts = [
       AMBIENT_CONTEXT,
       `Orchestra already active for this goal. Mode: ${session.loopMode}. Phase: ${session.currentPhase}.`,
-      `Launch **${agent}** subagent for the current phase.`,
-      buildPhaseHandoff(session, agent),
+      launchInstruction(agent, host),
+      buildPhaseHandoff(session, agent, host === "kiro" ? "kiro" : "cursor"),
     ];
     const warn = handoffWarningBlock(prompt);
     if (warn) parts.push(warn);
     if (ctxBlock) parts.push(ctxBlock);
-    emit({ additional_context: parts.join("\n\n") });
+    emitPrompt({ additional_context: parts.join("\n\n") }, host);
     return;
   }
 
@@ -251,7 +292,7 @@ async function main() {
         "Ask the user for concrete target, success criteria, and constraints. Then re-run with a clearer implement prompt.",
     ];
     if (ctxBlock) parts.push(ctxBlock);
-    emit({ additional_context: parts.join("\n\n") });
+    emitPrompt({ additional_context: parts.join("\n\n") }, host);
     return;
   }
 
@@ -289,8 +330,8 @@ async function main() {
     `Orchestra auto-started (${reason}, route=${freshSession.loopMode || "core"} / ${routeReason || "default"}) â€” no /orchestra needed.`,
     `Mode: ${modeLabel}`,
     `Goal: ${goal || prompt}`,
-    `Phase: ${freshSession.currentPhase} â€” launch **${firstAgent}** subagent first (Task tool). Do not implement until planning completes.`,
-    buildPhaseHandoff(freshSession, firstAgent),
+    `Phase: ${freshSession.currentPhase} — ${launchInstruction(firstAgent, host)} Do not implement until planning completes.`,
+    buildPhaseHandoff(freshSession, firstAgent, host === "kiro" ? "kiro" : "cursor"),
   ];
 
   if (informal || inferFromContext) {
@@ -373,7 +414,7 @@ async function main() {
     if (line) parts.push(line);
   } catch {}
 
-  emit({ additional_context: parts.join("\n\n") });
+  emitPrompt({ additional_context: parts.join("\n\n") }, host);
 }
 
 main().catch(() => {

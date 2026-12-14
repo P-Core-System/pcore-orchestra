@@ -1,0 +1,7 @@
+{
+  "task_id": "task-fix-kiro-agent-tools",
+  "task_description": "Repair Kiro agent/tool generation and align the pcore-orchestra Kiro install and runtime flow with current official Kiro documentation so Kiro agents have valid tools, complete agent prompts, discoverable flat configs, and a native conductor-driven sub-agent flow.",
+  "status": "in_progress",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003"],
+  "blocked_reason": null
+}
