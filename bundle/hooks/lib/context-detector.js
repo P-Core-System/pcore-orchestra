@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { findProjectIdentity } = require('./project-identity.js');
+const { writeJson } = require('./safe-write.js');
 
 const SELECTIVE_INJECTION_PATH = path.resolve('context/selective-injection.json');
 const CONTEXT_DIR = path.resolve('context');
@@ -122,7 +123,7 @@ function loadContextFingerprint(key) {
 function saveContextFingerprint(key, fingerprint) {
   key = key || 'default';
   const fpPath = path.resolve('context/.fingerprint-' + key);
-  fs.writeFileSync(fpPath, fingerprint || '', 'utf8');
+  writeJson(fpPath, fingerprint || '');
 }
 
 function estimateTokens(text) {

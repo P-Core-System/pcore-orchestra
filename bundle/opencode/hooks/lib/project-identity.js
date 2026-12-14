@@ -621,6 +621,7 @@ function saveProjectIdentity(rootDir, identity) {
 
   try {
     const yaml = identityToYaml(identity);
+    fs.mkdirSync(path.dirname(destPath), { recursive: true });
     fs.writeFileSync(destPath, yaml, "utf8");
     return true;
   } catch (e) {

@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { findProjectIdentity } = require('./project-identity.js');
+const { writeJson } = require('./safe-write.js');
 
 const SELECTIVE_INJECTION_PATH = path.resolve('context/selective-injection.json');
 const CONTEXT_DIR = path.resolve('context');
@@ -21,6 +22,16 @@ const DEFAULT_BUDGET_MAP = {
 };
 
 const SELECTIVE_LOAD_KEYS = ['load', 'skip', 'phase_pointer_only', 'budget_tokens'];
+const PROJECT_YAML_NAME = "project.yaml";
+
+function detectProjectYamlInWorkspaces(input) {
+  const cwd = input && input.cwd ? input.cwd : process.cwd();
+  const p = path.resolve(cwd, PROJECT_YAML_NAME);
+  if (fs.existsSync(p)) {
+    return { root: path.dirname(p), projectYaml: p };
+  }
+  return null;
+}
 
 function safeRead(p) {
   try {
@@ -112,7 +123,7 @@ function loadContextFingerprint(key) {
 function saveContextFingerprint(key, fingerprint) {
   key = key || 'default';
   const fpPath = path.resolve('context/.fingerprint-' + key);
-  fs.writeFileSync(fpPath, fingerprint || '', 'utf8');
+  writeJson(fpPath, fingerprint || '');
 }
 
 function estimateTokens(text) {
@@ -219,4 +230,5 @@ module.exports = {
   detectProjectYamlInWorkspaces: detectProjectYamlInWorkspaces,
   AMBIENT_CONTEXT: AMBIENT_CONTEXT,
   PARENT_HANDOFF_CONTEXT: PARENT_HANDOFF_CONTEXT,
+  detectProjectYamlInWorkspaces: detectProjectYamlInWorkspaces,
 };

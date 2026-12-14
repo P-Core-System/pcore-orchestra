@@ -420,6 +420,7 @@ async function handlePhaseComplete(state, chain) {
   const phases = getPhasesForMode(state.loopMode, state);
   const nextPhase = chain.nextPhase;
   state.currentPhase = nextPhase;
+  try { recordMetric({ metrics: [], slos: [], incidents: [] }, { name: "orchestra.phase.advance", value: 1, unit: "count", labels: { from: state.last_subagent || "start", to: nextPhase, mode: state.loopMode } }); info("orchestra-subagent-stop", "phase_advance", { from: state.last_subagent, to: nextPhase, mode: state.loopMode }); } catch {}
 
   emitLifecycleEvent(state, "phase_advance", state.currentPhase, {
     from: state.last_subagent,
