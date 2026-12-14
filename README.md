@@ -259,14 +259,8 @@ orchestra-studio enable-autostart   # enable autostart on login (systemd/launchd
 orchestra-studio disable-autostart  # disable autostart
 orchestra-studio --foreground       # run server directly (dev mode)
 
-# Or bypass the service and serve the built SPA by hand:
-npx serve -l 0 ~/.config/opencode/studio/dist
-# Or Cursor: npx serve -l 0 ~/.cursor/studio/dist
-```
-
 The service runs on **http://localhost:3110** by default (`install.sh --studio`
-installs it with `--port 3110`); the manual `npx serve` fallback picks its own
-port and prints it.
+installs it with `--port 3110`).
 
 ### Studio Features
 
