@@ -6,7 +6,7 @@ description: >-
   human intervention. Auto-approves all gates, auto-commits changes, and
   self-heals on failures. Use for unattended operation.
 permissionMode: acceptEdits
-tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 
 ## Identity

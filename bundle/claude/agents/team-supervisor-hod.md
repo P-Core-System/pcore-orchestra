@@ -5,7 +5,7 @@ description: >-
   out one session per free member on its member branch/worktree, collect
   SHA completion reports. Use proactively when supervising a member team.
 disallowedTools: Write, Edit, NotebookEdit
-tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
+tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 
 ## Models

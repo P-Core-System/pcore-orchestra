@@ -5,7 +5,7 @@ description: >-
   implementation for correctness, completeness, and adherence to plan.
   Gates merge: no approval, no merge to main.
 disallowedTools: Write, Edit, NotebookEdit
-tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
+tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 
 ## Model

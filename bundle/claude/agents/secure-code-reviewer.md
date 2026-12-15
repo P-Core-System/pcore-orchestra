@@ -4,7 +4,7 @@ description: >-
   Enterprise SDLC Phase 6 — Security-focused code review, vulnerability
   detection, secure coding standards, code audit.
 disallowedTools: Write, Edit, NotebookEdit
-tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
+tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 
 ## Models

@@ -5,7 +5,7 @@ description: >-
   peter-pa. First point of contact; routes bigger work to the right agent
   or does it. Full access; owns OpenBot setup and ongoing ops.
 permissionMode: acceptEdits
-tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 
 ## Role: Junior Peter (OpenBot owner/admin/coordinator)

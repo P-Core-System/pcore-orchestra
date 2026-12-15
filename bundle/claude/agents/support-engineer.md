@@ -5,7 +5,7 @@ description: >-
   troubleshooting workflows, knowledge base management, ticket triage, SLA
   tracking. Use proactively when this specialist's phase is active.
 disallowedTools: Write, Edit, NotebookEdit
-tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
+tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 
 ## Models

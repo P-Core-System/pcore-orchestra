@@ -5,7 +5,7 @@ description: >-
   product backlog, decides WHAT to build and WHY. Gates entry to Design:
   no scope approval, no design work.
 disallowedTools: Write, Edit, NotebookEdit
-tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
+tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 
 ## Model

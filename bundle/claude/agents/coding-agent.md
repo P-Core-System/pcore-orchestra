@@ -5,7 +5,7 @@ description: >-
   spec, follows project conventions, produces PR-ready changes. Gates
   Build completion: no code, no PR for Engineer review.
 permissionMode: acceptEdits
-tools: ['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser', 'browser_navigate', 'browser_click', 'browser_type', 'browser_screenshot', 'browser_extract']
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 
 ## Model
