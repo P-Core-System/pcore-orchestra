@@ -463,3 +463,56 @@ Executed in 4 phases across 3 commits:
 - S-14, S-15, S-16, S-21: Design decisions in install scripts / optional features
 
 All commits pushed to origin/main (9f57b82).
+
+## 2026-12-16 — SDLC extension + Claude Code hooks + loop detection (COMMIT pending)
+
+### SDLC pipeline extension
+- Added `uat` stage (between review→deploy, agent `uat-agent`, exit token `UAT_COMPLETE`, approval gate product-owner → `UAT_PASSED` + product-manager → `UAT_SIGNED_OFF`) to `SDLC_7STAGE_PHASES` in `bundle/hooks/lib/constants.js`.
+- Added `post-deploy-verify` stage (between deploy→operate, agent `sre-agent`, exit token `POST_DEPLOY_COMPLETE`, approval gate observer → `SLO_HEALTHY_POST_DEPLOY` + sre → `POST_DEPLOY_SIGNED_OFF`).
+- Added `UAT_COMPLETE`/`POST_DEPLOY_COMPLETE` to `SDLC_7STAGE_END_TOKENS`.
+- Created `bundle/agents/uat-agent.md` (readonly UAT agent, steps: 40).
+- Added `"uat"` to `isFixPhase`/`isGateEnforcedPhase` in `bundle/hooks/lib/phase-outcome.js` for `LOOP_MODE_SDLC_7STAGE`.
+- Mirrors synced: `bundle/claude/agents/uat-agent.md`, `bundle/opencode/agents/uat-agent.md`, `bundle/codex/agents/uat-agent.toml`, `bundle/qoder/agents/uat-agent.md`.
+
+### Claude Code host integration
+- `uat-agent` added to `bundle/hooks.json` subagentStop matcher (both chained entries).
+- Agent bundles regenerated via `sync-claude-agents.js` (180 files, no drift), `sync-codex-agents.js` (179 TOML agents), `sync-qoder-agents.js`, `sync-opencode-agents.js --force-core` (184 files).
+- `install.sh --claude --dry-run` previews `SubagentStop` registration via `merge-claude-settings.js`.
+
+### Loop-detection governance
+- New `bundle/hooks/lib/loop-detector.js` + byte-identical OpenCode mirror `bundle/opencode/hooks/lib/loop-detector.js`.
+- Exports: `trackDelegation`, `detectCircularDelegation`, `trackToolCall`, `detectRepeatedToolCalls`, `isLoopBlocked`, `resetLoopState`, `loadLoopState`/`saveLoopState`.
+- Defaults: 3 repeated identical tool calls within 5-min rolling window blocks; 5-deep delegation chain blocks circular delegation.
+- Enforcement: `orchestra-subagent-stop.js` (pre-spawn guard in `handlePhaseComplete` + `handleFixRequired`) and `spawn-adapter.js` `spawn()` (pre-spawn guard).
+- Emits `loop_blocked` lifecycle event with chain + offending call when blocked.
+
+### Registry + mirrors
+- `bundle/agent-registry.json` regenerated via `gen-agent-registry.js` (44 hook agents, 180 agent files incl. uat-agent).
+- Conductor `orchestra.md` task allowlist updated (`uat-agent*` added).
+- `bundle/hooks.json`, `project-bridge/hooks.json`, `.cursor/hooks.json` regenerated.
+- All `bundle/hooks/lib/` changes mirrored byte-identically to `bundle/opencode/hooks/lib/` (invariant 18).
+
+### Ordered-step evidence
+- Question — owner: Peter (user); source evidence: `context/architecture.md` invariant 12 (phase chain extensible), `bundle/codex/agents/orchestra.toml:30-34` (documents UAT + post-deploy verify pipeline).
+- Delete — nothing removed; `uat-agent.md` is additive.
+- Simplify — loop-detector is a single new module (~100 lines) with clear exports; no new dependencies.
+- Accelerate — enforcement at spawn/phase transition prevents runaway before it starts.
+- Automate last — loop detection is deterministic (thresholds: 3 repeated calls, 5-deep chain), bounded authority, rollback via `resetLoopState()`.
+
+### Key files
+- `bundle/hooks/lib/constants.js` (+ opencode mirror)
+- `bundle/hooks/lib/phase-outcome.js` (+ opencode mirror)
+- `bundle/agents/uat-agent.md` (+ 4 host mirrors)
+- `bundle/hooks/lib/loop-detector.js` (+ opencode mirror)
+- `bundle/hooks/orchestra-subagent-stop.js` (+ opencode mirror)
+- `bundle/hooks/lib/spawn-adapter.js` (+ opencode mirror)
+- `bundle/hooks.json` (+ project-bridge, .cursor mirrors)
+- `bundle/agent-registry.json`
+- `context/progress-tracker.md` (this entry)
+
+### Impact
+- SDLC 7-stage pipeline extended from 7 to 9 stages (PLAN→DESIGN→BUILD→TEST→REVIEW→UAT→DEPLOY→POST-DEPLOY-VERIFY→OPERATE).
+- Claude Code host integration now has SubagentStop hook wiring for phase chaining.
+- Loop detection prevents circular delegation and repeated tool calls at spawn time.
+- Core 4-phase loop untouched (backward compatible).
+

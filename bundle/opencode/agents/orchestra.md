@@ -347,6 +347,7 @@ permission:
     "pcore-trader*": allow
     "autopilot*": allow
     "04-planning/autopilot*": allow
+    "uat-agent*": allow
     # END GENERATED: task allowlist
   bash: allow
   edit: deny

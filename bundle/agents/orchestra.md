@@ -188,6 +188,7 @@ permission:
     "pcore-social*": allow
     "pcore-trader*": allow
     "autopilot*": allow
+    "uat-agent*": allow
     # END GENERATED: task allowlist
   bash: allow
   edit: deny

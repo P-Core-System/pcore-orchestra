@@ -123,6 +123,15 @@ const SDLC_7STAGE_PHASES = [
     requiredTokens: ["REVIEW_APPROVED"],
   },
   {
+    id: "uat",
+    category: "uat",
+    agent: "uat-agent",
+    readonly: true,
+    approvalAgents: ["product-owner", "product-manager"],
+    exitToken: "UAT_COMPLETE",
+    requiredTokens: ["UAT_COMPLETE"],
+  },
+  {
     id: "deploy",
     category: "deploy",
     agent: "release-agent",
@@ -130,6 +139,15 @@ const SDLC_7STAGE_PHASES = [
     approvalAgents: ["release-manager"],
     exitToken: "DEPLOY_COMPLETE",
     requiredTokens: ["ROLLOUT_COMPLETE", "RELEASE_APPROVED"],
+  },
+  {
+    id: "post-deploy-verify",
+    category: "post-deploy-verify",
+    agent: "sre-agent",
+    readonly: true,
+    approvalAgents: ["observer", "sre"],
+    exitToken: "POST_DEPLOY_COMPLETE",
+    requiredTokens: ["POST_DEPLOY_COMPLETE"],
   },
   {
     id: "operate",
@@ -202,6 +220,8 @@ const SDLC_7STAGE_END_TOKENS = {
   test: ["TESTS_PASS"],
   review: ["REVIEW_APPROVED"],
   deploy: ["DEPLOY_COMPLETE"],
+  uat: ["UAT_COMPLETE"],
+  "post-deploy-verify": ["POST_DEPLOY_COMPLETE"],
   operate: ["OPERATE_STEADY_STATE"],
 };
 

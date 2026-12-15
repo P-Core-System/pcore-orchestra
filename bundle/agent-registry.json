@@ -1,7 +1,7 @@
 {
   "version": 2,
   "generator": "scripts/gen-agent-registry.js",
-  "hookMatcher": "accessibility-reviewer|ai-trigger|architect|auto-retry|automation-engineer|backend-engineer|business-analyst|cloud-engineer|code-reviewer|coding-agent|database-engineer|devops-engineer|documentation-writer|engineer|frontend-engineer|full-stack-engineer|infrastructure-engineer|junior-peter|observer|on-call-engineer|orchestra-implementer|orchestra-planner|orchestra-reviewer|orchestra-verifier|pcore-dev|pcore-docs|pcore-marketing|pcore-social|pcore-trader|performance-engineer|platform-engineer|product-manager|product-owner|project-manager|qa-agent|qa-engineer|release-agent|release-manager|review-agent|security-engineer|sre|sre-agent|sre-agent-2|tech-lead",
+  "hookMatcher": "accessibility-reviewer|ai-trigger|architect|auto-retry|automation-engineer|backend-engineer|business-analyst|cloud-engineer|code-reviewer|coding-agent|database-engineer|devops-engineer|documentation-writer|engineer|frontend-engineer|full-stack-engineer|infrastructure-engineer|junior-peter|observer|on-call-engineer|orchestra-implementer|orchestra-planner|orchestra-reviewer|orchestra-verifier|pcore-dev|pcore-docs|pcore-marketing|pcore-social|pcore-trader|performance-engineer|platform-engineer|product-manager|product-owner|project-manager|qa-agent|qa-engineer|release-agent|release-manager|review-agent|security-engineer|sre|sre-agent|sre-agent-2|tech-lead|uat-agent",
   "hookAgents": [
     "accessibility-reviewer",
     "ai-trigger",
@@ -46,7 +46,8 @@
     "sre",
     "sre-agent",
     "sre-agent-2",
-    "tech-lead"
+    "tech-lead",
+    "uat-agent"
   ],
   "sources": {
     "core": [
@@ -79,15 +80,19 @@
       "auto-retry",
       "coding-agent",
       "engineer",
+      "observer",
       "on-call-engineer",
+      "product-manager",
       "product-owner",
       "qa-agent",
       "release-agent",
       "release-manager",
       "review-agent",
+      "sre",
       "sre-agent",
       "sre-agent-2",
-      "tech-lead"
+      "tech-lead",
+      "uat-agent"
     ],
     "deliveryExtra": [
       "backend-engineer",
@@ -101,10 +106,10 @@
     ]
   },
   "counts": {
-    "hookAgents": 44,
-    "agentFiles": 179,
-    "cursorAgents": 179,
-    "opencodeAgents": 180
+    "hookAgents": 45,
+    "agentFiles": 180,
+    "cursorAgents": 180,
+    "opencodeAgents": 181
   },
   "opencodeNamespaced": {
     "count": 159,
@@ -443,6 +448,7 @@
     "threat-simulator",
     "training-specialist",
     "translation-coordinator",
+    "uat-agent",
     "ui-ux-designer",
     "vector-db-engineer",
     "vulnerability-researcher",
@@ -3751,6 +3757,23 @@
         "effort": null
       },
       "description": "Enterprise SDLC Phase 0,11 — Translation pipeline design, bilingual data collection, translation quality assessment, localization workflow, machine translation evaluation. Use proactively when this specialist's phase is active.",
+      "independence": {
+        "files": [],
+        "gates": [],
+        "stateKeys": []
+      }
+    },
+    {
+      "id": "uat-agent",
+      "category": "root",
+      "capabilities": {
+        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
+        "readonly": true,
+        "permissionMode": null,
+        "model": null,
+        "effort": null
+      },
+      "description": "SDLC 7-stage User Acceptance Testing stage — validates the build against user acceptance criteria before deploy. Gates UAT completion: no acceptance sign-off, no UAT pass.",
       "independence": {
         "files": [],
         "gates": [],

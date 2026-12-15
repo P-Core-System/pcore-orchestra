@@ -42,6 +42,7 @@
 | `bundle/hooks/lib/team-done.js` | SHA completion reports: `team-done.json` shared team inbox (30/31 carve-out), append-only `{member, team, sha, branch, summary}`; `isHexSha` gate (`DONE_BAD_SHA` / `DONE_NO_MEMBER` refusals); `latestByMember` for the HOD release decision; safe-write only (invariant 15); byte-identical OpenCode mirror (invariant 18) |
 | `bundle/hooks/lib/team-research.js` | R&D option scoring (pure): `scoreOption` 0..100 (maturity 25 / maintenance 20 / license 20 binary / docs 15 / perf 10 / cost 10; missing inputs score 0) + `pickBest` (score desc, name-tiebreak, margins; empty → null, never throws); no fs/cp/env (invariants 15/19); byte-identical OpenCode mirror (invariant 18) |
 | `scripts/team-sessions.sh` | Thin CLI over `session-claims.js` (`claim`/`heartbeat`/`release`/`list`/`who`/`check`/`gc`/`dispatch`/`discuss`/`request`, `--json`, `PCORE_PLATFORM=opencode` mirror select); `check` enforces WIP scope (exit 1 on violation); `dispatch --team T [--member M,J] [--session S] [--worktree-base D] [--dry-run] [--free-only]` fans out one member session from backlog (dry-run zero side effects; live claim→worktree→payload loop continues past `SCOPE_CONFLICT`; exits 0/2/1; `--free-only` leader-push skips live-claimed slots); `discuss post|list|react|resolve` (claim-key author, `--kind m2m|l2m|m2l|l2l|group`, `--topology` filter, post renews the author slot with `SCOPE_CONFLICT` → SKIP exit 2); `claim --new-slot` hatches a parallel slot instead of renewing the live one (dispatch/supervise/discuss-post default to reuse); `request --member M` member-pull (grants next backlog item + `claimKey`/`branch` when free, SKIP exit 2 when busy/empty); `supervise --team T [--dry-run]` HOD autonomous sweep (FIFO requests first via `team-supervisor.js`, claims + per-member `.pcore/state` worktrees + payloads, `SCOPE_CONFLICT` skips); `queue enqueue|list|grant` (FIFO `team-requests.json` intake); `done report|list` (SHA completion reports, `DONE_BAD_SHA` refusal without hex SHA) |
+| `bundle/hooks/lib/loop-detector.js` | Loop-detection governance: `trackDelegation`, `detectCircularDelegation`, `trackToolCall`, `detectRepeatedToolCalls`, `isLoopBlocked`, `resetLoopState`; defaults 3 repeated tool calls in 5-min rolling window block; 5-deep delegation chain blocks circular delegation; byte-identical OpenCode mirror (invariant 18) |
 | `bundle/hooks/lib/prompt-classifier.js` | Prompt extraction and classification |
 | `bundle/hooks/lib/phase-engine.js` | Phase chain definition and transitions |
 | `bundle/hooks/lib/lifecycle-recorder.js` | Lifecycle events and phase timers |
@@ -314,6 +315,7 @@ powershell -File scripts/init-project.ps1 -Target . -Type web -Name "My App"
 | 25 | implementer | Core | No | Execute plan, write code |
 | 26 | verifier | Core | Yes | Run checks, validate quality |
 | 27 | reviewer | Core | Yes | Final approval/rejection |
+| 28 | uat-agent | UAT | Yes | User acceptance testing between review and deploy; product owner + product manager sign-off |
 
 ## Invariants
 

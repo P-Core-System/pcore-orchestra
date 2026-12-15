@@ -53,14 +53,14 @@ const {
 } = require("./constants.js");
 
 const OUTPUT_FIELDS = ["summary", "result", "output", "final_text", "text"];
-// Mode-aware fix phases: core = verify/review; sdlc-7stage = test/review/deploy.
+// Mode-aware fix phases: core = verify/review; sdlc-7stage = test/review/deploy/uat.
 function isFixPhase(phase, loopMode) {
-  if (loopMode === LOOP_MODE_SDLC_7STAGE) return ["test", "review", "deploy"].includes(phase);
+  if (loopMode === LOOP_MODE_SDLC_7STAGE) return ["test", "review", "deploy", "uat"].includes(phase);
   return ["verify", "review"].includes(phase);
 }
-// Mode-aware gate-enforced phases: core = verify/review; sdlc-7stage = test/review/deploy.
+// Mode-aware gate-enforced phases: core = verify/review; sdlc-7stage = test/review/deploy/uat.
 function isGateEnforcedPhase(phase, loopMode) {
-  if (loopMode === LOOP_MODE_SDLC_7STAGE) return ["test", "review", "deploy"].includes(phase);
+  if (loopMode === LOOP_MODE_SDLC_7STAGE) return ["test", "review", "deploy", "uat"].includes(phase);
   return ["verify", "review"].includes(phase);
 }
 // Every phase token is either a pass verdict or a fix verdict.

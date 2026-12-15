@@ -41,6 +41,7 @@ const {
 const { canRunInParallel } = require("./lib/orchestra-spawn-matrix.js");
 const { charge: chargeBudget, observe: observeBudget, formatBudgetLine: formatBudgetLine } = require("./lib/request-budget.js");
 const { spawn: spawnAdapter, SUPPORTED_HOSTS } = require("./lib/spawn-adapter.js");
+const loopDetector = require("./lib/loop-detector.js");
 
 // Load agent registry for independence checks
 let agentRegistry = null;
@@ -363,6 +364,30 @@ async function handleFixRequired(state) {
   startPhaseTimer(state, fixPhase, agentId);
   saveState(state);
 
+  // Loop-detection pre-spawn guard for the fix replay path.
+  loopDetector.loadLoopState(state);
+  const fixBlocked = loopDetector.isLoopBlocked(state);
+  if (fixBlocked.blocked) {
+    loopDetector.saveLoopState(state);
+    saveState(state);
+    emitLifecycleEvent(state, "loop_blocked", fixPhase, {
+      reason: fixBlocked.reason,
+      from: state.last_subagent,
+      to: agentId,
+      depth: fixBlocked.depth,
+    });
+    emit({
+      followup_message:
+        `Loop blocked at fix phase **${fixPhase}**: ${fixBlocked.reason}. Delegation chain or repeated tool calls detected — escalate to user.`,
+    });
+    return true;
+  }
+  if (state.last_subagent) {
+    loopDetector.trackDelegation(state.last_subagent, agentId);
+  }
+  loopDetector.saveLoopState(state);
+  saveState(state);
+
   // Kiro's conductor invokes the fix agent natively; only synthetic spawn
   // emission is skipped. All state/phase bookkeeping above stays identical.
   const host = detectHost(state);
@@ -551,6 +576,9 @@ async function handlePhaseComplete(state, chain) {
   }
 
   const nextAgentId = getAgentForPhase(nextPhase, state);
+  // Capture the completing agent before last_subagent is nulled, for
+  // loop-detection delegation tracking (current → next agent).
+  const completingAgent = state.last_subagent;
   state.last_subagent = null;
   saveState(state);
   startPhaseTimer(state, nextPhase, nextAgentId);
@@ -613,6 +641,32 @@ async function handlePhaseComplete(state, chain) {
 
   // Enrich handoff with evidence digest, work-item context, and phase outcome
   const enrichedHandoff = buildHandoffEnforcement(state, evidenceRecords, workItemContext);
+
+  // Loop-detection pre-spawn guard: load persisted loop state, check for
+  // blocked loops (circular delegation / repeated tool calls / depth cap),
+  // track the delegation edge into the next agent, then persist back.
+  loopDetector.loadLoopState(state);
+  const blocked = loopDetector.isLoopBlocked(state);
+  if (blocked.blocked) {
+    loopDetector.saveLoopState(state);
+    saveState(state);
+    emitLifecycleEvent(state, "loop_blocked", nextPhase, {
+      reason: blocked.reason,
+      from: completingAgent,
+      to: nextAgentId,
+      depth: blocked.depth,
+    });
+    emit({
+      followup_message:
+        `Loop blocked at phase **${nextPhase}**: ${blocked.reason}. Delegation chain or repeated tool calls detected — escalate to user.`,
+    });
+    return true;
+  }
+  if (completingAgent) {
+    loopDetector.trackDelegation(completingAgent, nextAgentId);
+  }
+  loopDetector.saveLoopState(state);
+  saveState(state);
 
   // Check for parallel phase execution
   const parallelPhase = checkParallelPhases(state, nextPhase, nextAgentId);

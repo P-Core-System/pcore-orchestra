@@ -43,7 +43,7 @@ const BASELINE = [
   "pcore-marketing", "pcore-social", "pcore-trader", "performance-engineer",
   "platform-engineer", "product-manager", "product-owner", "project-manager",
   "qa-agent", "qa-engineer", "release-agent", "release-manager", "review-agent",
-  "security-engineer", "sre", "sre-agent", "sre-agent-2", "tech-lead",
+  "security-engineer", "sre", "sre-agent", "sre-agent-2", "tech-lead", "uat-agent",
 ];
 
 const CORE4 = "orchestra-planner|orchestra-implementer|orchestra-verifier|orchestra-reviewer";
@@ -77,7 +77,7 @@ const gen = require("./gen-agent-registry.js");
 
 check("generator exports derive()", typeof gen.derive === "function", typeof gen.derive);
 const roster = gen.derive();
-check("derive().hookAgents is the baseline 44 (set equality)", setEq(roster.hookAgents, BASELINE), JSON.stringify(roster.hookAgents));
+check("derive().hookAgents is the baseline 45 (set equality)", setEq(roster.hookAgents, BASELINE), JSON.stringify(roster.hookAgents));
 check(
   "hookAgents sorted + unique",
   eqSortedUnique(roster.hookAgents),
@@ -144,8 +144,8 @@ for (const rel of HOOKS_COPIES) {
 check("bundle/agent-registry.json exists", fs.existsSync(REGISTRY));
 const reg = JSON.parse(fs.readFileSync(REGISTRY, "utf8"));
 check("registry hookMatcher == derived matcher", reg.hookMatcher === roster.matcher, String(reg.hookMatcher));
-check("registry hookAgents == baseline 44", setEq(reg.hookAgents, BASELINE), JSON.stringify(reg.hookAgents));
-check("registry counts.hookAgents == 44", reg.counts && reg.counts.hookAgents === 44, JSON.stringify(reg.counts));
+check("registry hookAgents == baseline 45", setEq(reg.hookAgents, BASELINE), JSON.stringify(reg.hookAgents));
+check("registry counts.hookAgents == 45", reg.counts && reg.counts.hookAgents === 45, JSON.stringify(reg.counts));
 check(
   "every hook agent appears in registry.agents",
   roster.hookAgents.every((a) => reg.agents.includes(a)),

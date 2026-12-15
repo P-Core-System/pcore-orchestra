@@ -16,6 +16,12 @@ try {
   harnessObs = require("./harness-observability.js");
 } catch {}
 
+// Loop-detection governance — lazy + guarded for fail-open.
+let loopDetector = null;
+try {
+  loopDetector = require("./loop-detector.js");
+} catch {}
+
 const SUPPORTED_HOSTS = ["cursor", "opencode", "claude-code", "codex", "qoder", "kiro", "deepai"];
 const PHASE_AGENTS = [
   "orchestra-planner",
@@ -176,6 +182,23 @@ function observeResult(provenance, ok, error, artifacts) {
 async function spawn(agentId, payload, worktreePath, host) {
   const provenance = buildSpawnProvenance(agentId, payload, worktreePath, host);
   observeEmission(harnessObs && harnessObs.recordSpawnAttempted, provenance);
+
+  // Pre-spawn loop guard: track the delegation edge, then check whether the
+  // loop is blocked (circular delegation / repeated tool calls / depth cap).
+  // Fail-open: if the loop-detector module failed to load, skip the guard.
+  if (loopDetector) {
+    if (provenance.fromAgent) {
+      loopDetector.trackDelegation(provenance.fromAgent, agentId);
+    }
+    const blocked = loopDetector.isLoopBlocked({ loopState: payload && payload.loopState });
+    if (blocked.blocked) {
+      const err = new Error(`loop_blocked: ${blocked.reason}`);
+      observeDenial(provenance, host, agentId, err);
+      observeResult(provenance, false, err.message, []);
+      throw err;
+    }
+  }
+
   try {
     validateHost(host);
     validateAgent(agentId);
