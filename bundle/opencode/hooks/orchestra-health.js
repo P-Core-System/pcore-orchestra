@@ -11,8 +11,29 @@ const { loadProjectIdentity, validateProjectIdentity, findProjectIdentity } = re
 const HOOKS_DIR = __dirname;
 const ROOT = path.join(HOOKS_DIR, "..");
 
+// Walk-up limit when searching for the repo sentinel from the installed location
+const REPO_WALK_MAX_LEVELS = 4;
+const REPO_SENTINEL = path.join('scripts', 'session-claims.sh');
+
+function findRepoRoot() {
+  if (process.env.PCORE_ORCHESTRA_REPO) {
+    const envRoot = process.env.PCORE_ORCHESTRA_REPO;
+    if (fs.existsSync(path.join(envRoot, REPO_SENTINEL))) return envRoot;
+  }
+  let dir = __dirname;
+  for (let i = 0; i < REPO_WALK_MAX_LEVELS; i++) {
+    if (fs.existsSync(path.join(dir, REPO_SENTINEL))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  if (fs.existsSync(path.join(process.cwd(), REPO_SENTINEL))) return process.cwd();
+  return null;
+}
+
+const REPO_ROOT = findRepoRoot();
+
 const SCRIPTS = [
-  "orchestra-lib.js",
   "orchestra-prompt.js",
   "orchestra-session-start.js",
   "orchestra-subagent-stop.js",
@@ -30,7 +51,7 @@ const LIBS = [
   "memory-manager.js", "history-recorder.js", "checkpoint-manager.js",
   "context-detector.js", "version-manager.js", "project-manager.js",
   "daily-planner.js", "quality-gate.js", "observability.js",
-  "self-improvement.js", "devops.js", "security-scanner.js",
+  "security-scanner.js",
   "project-identity.js", "evidence-runner.js", "token-tracker.js",
   "orchestra-config.js", "handoff-enforcer.js", "metrics-report.js", "workspace-identity.js",
   "semantic-memory.js", "plan-artifact.js", "cycle-report.js", "memory-index.js",
@@ -102,7 +123,7 @@ function checkLibs() {
 }
 
 function checkHooksJson() {
-  const hooksJson = path.join(ROOT, "hooks.json");
+  const hooksJson = path.join(path.dirname(ROOT), "hooks.json");
   if (fs.existsSync(hooksJson)) {
     console.log("OK  hooks.json");
     try {
@@ -273,11 +294,11 @@ function checkProjectFiles() {
 
 function checkProjectIdentityTemplate() {
   console.log("\n=== Project Identity System ===");
-  const templateDir = path.join(ROOT, "..", "templates");
-  const templateYaml = path.join(templateDir, "project.yaml");
-  const templateExists = fs.existsSync(templateYaml);
-  console.log(templateExists ? "OK  " : "MISS ", "templates/project.yaml");
-  if (!templateExists) { ok = false; return; }
+  const templateDir = REPO_ROOT ? path.join(REPO_ROOT, "templates") : null;
+  const templateYaml = templateDir ? path.join(templateDir, "project.yaml") : null;
+  const templateExists = templateYaml ? fs.existsSync(templateYaml) : false;
+  console.log(templateExists ? "OK  " : templateDir ? "MISS " : "INFO ", "templates/project.yaml" + (templateDir ? "" : " (source repo not located — skipping)"));
+  if (!templateExists) { if (templateDir) ok = false; return; }
 
   try {
     const identity = loadProjectIdentity(templateDir);

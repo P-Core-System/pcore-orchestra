@@ -80,7 +80,6 @@ const coreAgents = [
 ];
 
 const hookScripts = [
-  "orchestra-lib.js",
   "orchestra-prompt.js",
   "orchestra-session-start.js",
   "orchestra-subagent-stop.js",
@@ -110,8 +109,6 @@ const libModules = [
   "daily-planner.js",
   "quality-gate.js",
   "observability.js",
-  "self-improvement.js",
-  "devops.js",
   "security-scanner.js",
   "project-identity.js",
   "evidence-runner.js",

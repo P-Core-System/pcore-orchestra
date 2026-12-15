@@ -42,7 +42,6 @@ const SESSION_CLAIMS_SCRIPT = REPO_ROOT
   : null;
 
 const SCRIPTS = [
-  "orchestra-lib.js",
   "orchestra-prompt.js",
   "orchestra-session-start.js",
   "orchestra-subagent-stop.js",
@@ -60,7 +59,7 @@ const LIBS = [
   "memory-manager.js", "history-recorder.js", "checkpoint-manager.js",
   "context-detector.js", "version-manager.js", "project-manager.js",
   "daily-planner.js", "quality-gate.js", "observability.js",
-  "self-improvement.js", "devops.js", "security-scanner.js",
+  "security-scanner.js",
   "project-identity.js", "evidence-runner.js", "token-tracker.js",
   "orchestra-config.js", "handoff-enforcer.js", "metrics-report.js", "workspace-identity.js",
   "semantic-memory.js", "plan-artifact.js", "cycle-report.js", "memory-index.js",
