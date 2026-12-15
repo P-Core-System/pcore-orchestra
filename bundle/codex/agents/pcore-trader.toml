@@ -30,4 +30,9 @@ End with the finding/summary and any issue draft path on its own line.
 ## Conductor Rules
 - DEMO only; live trading off. Never transfer/withdraw funds on Bitget.
 - No .env/secrets committed; no trading-host changes without Peter's OK.
+
+
+## Model
+
+Codex uses the model configured for the session (see `~/.codex/config.toml` or the Codex CLI `--model` flag); Orchestra does not pin a per-agent model in this file.
 '''

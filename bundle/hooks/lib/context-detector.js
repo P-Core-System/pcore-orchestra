@@ -216,6 +216,82 @@ const PARENT_HANDOFF_CONTEXT = [
   "Handoff guard: no code edits in plan phase; planner outputs PLAN_READY before implement",
 ].join("\n");
 
+
+const SIX_FILES = [
+  "project-overview.md",
+  "architecture.md",
+  "code-standards.md",
+  "ui-context.md",
+  "ai-workflow-rules.md",
+  "progress-tracker.md",
+];
+
+/**
+ * Validate that a workspace has the six-file context directory populated.
+ *
+ * @param {string} dir - workspace root directory
+ * @param {number} [claimedAt] - timestamp when progress-tracker was claimed;
+ *   if the tracker's mtime is newer, it's considered "touched"
+ * @returns {object|null} null when context dir missing, else
+ *   { files: string[], missing: string[], progressTrackerTouched: boolean,
+ *     foundCount: number, totalCount: number }
+ */
+function validateSixFileContext(dir, claimedAt) {
+  const ctxDir = path.join(dir, "context");
+  if (!fs.existsSync(ctxDir)) return null;
+
+  const missing = [];
+  const files = [];
+  for (const name of SIX_FILES) {
+    const fp = path.join(ctxDir, name);
+    if (fs.existsSync(fp)) files.push(name);
+    else missing.push(name);
+  }
+
+  let progressTrackerTouched = false;
+  if (claimedAt && files.includes("progress-tracker.md")) {
+    try {
+      const mtime = fs.statSync(path.join(ctxDir, "progress-tracker.md")).mtimeMs;
+      progressTrackerTouched = mtime > claimedAt;
+    } catch {}
+  }
+
+  return {
+    files,
+    missing,
+    progressTrackerTouched,
+    foundCount: files.length,
+    totalCount: SIX_FILES.length,
+  };
+}
+
+
+/**
+ * Detect context files across workspace roots. Looks for context/*.md files
+ * in each root and returns the first workspace that has them.
+ *
+ * @param {object} input - may carry cwd, workspace_root, workspaceRoot, or workspace_roots
+ * @returns {string|null} workspace root with context dir, or null
+ */
+function detectContextInWorkspaces(input) {
+  const roots = [];
+  if (input && Array.isArray(input.workspace_roots)) roots.push(...input.workspace_roots);
+  if (input && input.workspace_root) roots.push(input.workspace_root);
+  if (input && input.workspaceRoot) roots.push(input.workspaceRoot);
+  if (input && input.cwd) roots.push(input.cwd);
+  roots.push(process.cwd());
+  // Dedupe preserving order
+  const seen = new Set();
+  const uniq = roots.filter(r => { if (seen.has(r)) return false; seen.add(r); return true; });
+  for (const root of uniq) {
+    const ctxDir = path.join(root, "context");
+    if (fs.existsSync(ctxDir) && fs.statSync(ctxDir).isDirectory()) {
+      return root;
+    }
+  }
+  return null;
+}
+
 module.exports = {
   buildContextInjection: buildContextInjection,
   computeContextFingerprint: computeContextFingerprint,
@@ -227,7 +303,9 @@ module.exports = {
   buildLegacyContextInjection: buildLegacyContextInjection,
   loadSelectiveInjection: loadSelectiveInjection,
   wireSelectiveInjection: wireSelectiveInjection,
+  validateSixFileContext: validateSixFileContext,
   detectProjectYamlInWorkspaces: detectProjectYamlInWorkspaces,
+  detectContextInWorkspaces: detectContextInWorkspaces,
   AMBIENT_CONTEXT: AMBIENT_CONTEXT,
   PARENT_HANDOFF_CONTEXT: PARENT_HANDOFF_CONTEXT,
   detectProjectYamlInWorkspaces: detectProjectYamlInWorkspaces,

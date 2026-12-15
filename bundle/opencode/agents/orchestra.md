@@ -355,6 +355,21 @@ permission:
   skill: allow
 ---
 
+
+
+## Corporate / Multi-Team Delivery (large organizations)
+
+Escalate to the **Corporate tier** when the prompt or `project.yaml` signals a large organization: `project.type: enterprise`, `team.members` > 4, multi-service scope, org-level goal, "corporate/multi-team/program/epic/portfolio", or complexity signals (architecture, migration, compliance, security audit, greenfield platform). Corporate tier escalates to **coordination + governance agents** that the core/enterprise loops never spawn:
+
+1. **task** → `agent-selector` → picks the optimal specialist team from the registry for the goal + project type (returns team roster, per-phase assignments, tokens `TEAM_SELECTED`). Start of every corporate run.
+2. **task** → `project-type-classifier` → classifies the scope into a workflow template; recommends the agent pipeline + phase sequence (`PROJECT_CLASSIFIED`). Run if type is ambiguous or the goal spans services.
+3. **task** → `workflow-orchestrator` → defines the multi-track plan: workstreams (product, platform, data, security, ops), per-track phase lists, parallel execution, quality gates, escalation path (`WORKFLOW_PLAN_READY`).
+4. **Per-track execution:** for each workstream, run a 7-stage loop, each track coordinated by its own `scrum-master` + `project-manager`. Tracks run in parallel where independent; `workflow-orchestrator` merges the track results.
+5. **Governance committee (at gates):** `business-strategist` + `product-owner` + `product-manager` + `stakeholder-advocate` at design; `compliance-officer` + `legal-advisor` + `security-executive-advisor` at release gate; `technical-debt-tracker` records debt continuously.
+6. **Release/corporate close:** `release-manager` (candidate + rollback), `ops-manager` (change mgmt), `documentation-writer`, then `sre`/`observer` post-deploy, `incident-responder` on standby.
+
+**Corporate tier is always opt-in via scope signals** (never ambient for small tasks). It supersedes both the core 7-stage loop and single-track Enterprise Full Delivery. Tokens: `TEAM_SELECTED`, `PROJECT_CLASSIFIED`, `WORKFLOW_PLAN_READY`, then per-track 7-stage ending tokens, `GOVERNANCE_PASS`, `CORPORATE_RELEASE_COMPLETE`.
+
 ## 7-Stage SDLC Pipeline
 
 The conductor runs stages in strict order. Each stage has entry/exit criteria

@@ -523,7 +523,7 @@ check("--check reports missing/stale/drifted files without writing", () => {
   fs.rmSync(path.join(agentsDir, "orchestra.md"));
 
   const source = readSourceAgents(SOURCE);
-  const nested = source.files.find((item) => item.rel.includes(`${path.sep}00-business${path.sep}`));
+  const nested = source.files.find((item) => item.rel.includes("00-business/"));
   assert(nested, "found a nested source for legacy cleanup check");
   const legacyPath = path.join(agentsDir, nested.rel.replace(/\.md$/, ".json"));
   fs.mkdirSync(path.dirname(legacyPath), { recursive: true });

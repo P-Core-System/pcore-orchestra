@@ -33,4 +33,9 @@ back to the implementer.
 - Full pipeline execution log
 - All commits and PRs
 - Final ORCHESTRA_COMPLETE status
+
+
+## Model
+
+Codex uses the model configured for the session (see `~/.codex/config.toml` or the Codex CLI `--model` flag); Orchestra does not pin a per-agent model in this file.
 '''

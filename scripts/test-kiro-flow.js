@@ -118,7 +118,11 @@ function hookNamesForCommand(hooks, commandPart) {
 
 check("Kiro SubagentStop payload normalizes to shared hook fields", () => {
   const savedPrompt = process.env.USER_PROMPT;
+  const savedSession = process.env.PCORE_SESSION_ID;
+  const savedOpenCode = process.env.OPENCODE_SESSION_ID;
   delete process.env.USER_PROMPT;
+  delete process.env.PCORE_SESSION_ID;
+  delete process.env.OPENCODE_SESSION_ID;
   try {
     const input = normalizeHookInput({
       hook_event_name: "SubagentStop",
@@ -151,7 +155,10 @@ check("Kiro SubagentStop payload normalizes to shared hook fields", () => {
   } finally {
     if (savedPrompt === undefined) delete process.env.USER_PROMPT;
     else process.env.USER_PROMPT = savedPrompt;
-    delete process.env.PCORE_SESSION_ID;
+    if (savedSession === undefined) delete process.env.PCORE_SESSION_ID;
+    else process.env.PCORE_SESSION_ID = savedSession;
+    if (savedOpenCode === undefined) delete process.env.OPENCODE_SESSION_ID;
+    else process.env.OPENCODE_SESSION_ID = savedOpenCode;
   }
 });
 

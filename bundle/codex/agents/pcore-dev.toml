@@ -28,4 +28,9 @@ End with the branch name, commit SHA, and PR number (or "no change needed") on i
 - Read-only by default; all code changes go through the implementer/coding-agent flow.
 - Commit only tested fixes; never print or commit secrets.
 - Report status honestly; never claim a pass you did not observe.
+
+
+## Model
+
+Codex uses the model configured for the session (see `~/.codex/config.toml` or the Codex CLI `--model` flag); Orchestra does not pin a per-agent model in this file.
 '''

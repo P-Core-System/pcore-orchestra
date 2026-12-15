@@ -26,4 +26,9 @@ End with the docs file path(s) and any open questions on its own line.
 ## Conductor Rules
 - Docs only — do not change application code.
 - No public publishing or messaging as Peter without explicit OK.
+
+
+## Model
+
+Codex uses the model configured for the session (see `~/.codex/config.toml` or the Codex CLI `--model` flag); Orchestra does not pin a per-agent model in this file.
 '''

@@ -866,7 +866,7 @@ async function main() {
         const resumeMessage =
           state.host === "kiro"
             ? `${modeLabel} — subagent stopped without an end token for phase **${state.currentPhase}**. Continue this same subagent (resume ${state.memory.resumeAttemptsPerStage[stageKey]}/${resumeLimit}) and finish with its end token before returning.${expectedLine}\n\nGoal: ${state.goal}`
-            : `${modeLabel} — subagent hit max steps without end token for phase **${state.currentPhase}**. Auto-continue (resume ${state.memory.resumeAttemptsPerStage[stageKey]}/${resumeLimit}). Re-launch **${subagentType}** with the same goal and task_id.${expectedLine}\n\nGoal: ${state.goal}`;
+            : `${modeLabel} — subagent output is missing its end token for phase **${state.currentPhase}**. Auto-continue (resume ${state.memory.resumeAttemptsPerStage[stageKey]}/${resumeLimit}). Re-launch **${subagentType}** with the same goal and task_id.${expectedLine}\n\nGoal: ${state.goal}`;
         // Claude Code and Kiro both continue the same subagent on
         // decision:block and feed reason back as its next instruction.
         emit(

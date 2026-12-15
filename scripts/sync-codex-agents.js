@@ -92,6 +92,13 @@ function rewriteModelSection(body) {
     out.push(lines[i]);
     i++;
   }
+  // If no ## Model heading was found, append the Codex-neutral model note
+  // so every generated TOML carries it (agents without a model section still
+  // need the note that Codex inherits the session model).
+  if (!replaced) {
+    out.push("", CODEX_MODEL_SECTION.replace(/\n$/, ""));
+  }
+
   return out.join("\n");
 }
 

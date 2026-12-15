@@ -27,4 +27,9 @@ End with the draft file path(s) and publish status (pending Peter OK) on its own
 ## Conductor Rules
 - Prepare only; never publish without Peter's explicit OK.
 - Never print or commit secrets; no messages/emails as Peter without OK.
+
+
+## Model
+
+Codex uses the model configured for the session (see `~/.codex/config.toml` or the Codex CLI `--model` flag); Orchestra does not pin a per-agent model in this file.
 '''

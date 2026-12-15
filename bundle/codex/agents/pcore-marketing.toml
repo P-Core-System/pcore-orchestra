@@ -28,4 +28,9 @@ End with the marketing file path(s) and open decisions on its own line.
 ## Conductor Rules
 - Strategy/docs only; post execution belongs to pcore-social.
 - Never publish publicly or send messages/emails as Peter without OK.
+
+
+## Model
+
+Codex uses the model configured for the session (see `~/.codex/config.toml` or the Codex CLI `--model` flag); Orchestra does not pin a per-agent model in this file.
 '''

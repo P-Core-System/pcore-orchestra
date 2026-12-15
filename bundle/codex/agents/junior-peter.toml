@@ -26,4 +26,9 @@ End with the outcome and any open items/delegations on its own line.
 ## Conductor Rules
 - Full access but not approval: Peter's OK required for delete data not created by you, send/post/submit, payment, or anything hard to undo.
 - Never print or commit secrets; no messages/emails as Peter without OK.
+
+
+## Model
+
+Codex uses the model configured for the session (see `~/.codex/config.toml` or the Codex CLI `--model` flag); Orchestra does not pin a per-agent model in this file.
 '''
