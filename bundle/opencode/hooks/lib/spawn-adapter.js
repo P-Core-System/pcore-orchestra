@@ -22,6 +22,12 @@ try {
   loopDetector = require("./loop-detector.js");
 } catch {}
 
+// Execution budget governance — lazy + guarded for fail-open.
+let executionBudget = null;
+try {
+  executionBudget = require("./execution-budget.js");
+} catch {}
+
 const SUPPORTED_HOSTS = ["cursor", "opencode", "claude-code", "codex", "qoder", "kiro", "deepai"];
 const PHASE_AGENTS = [
   "orchestra-planner",
@@ -179,24 +185,51 @@ function observeResult(provenance, ok, error, artifacts) {
  * @param {string} host - Target host: "cursor", "opencode", "claude-code", "codex", "qoder", "kiro", "deepai"
  * @returns {Promise<{success: boolean, result: any, error: string|null, artifacts: string[]}>}
  */
-async function spawn(agentId, payload, worktreePath, host) {
+async function spawn(agentId, payload, worktreePath, host, state) {
   const provenance = buildSpawnProvenance(agentId, payload, worktreePath, host);
   observeEmission(harnessObs && harnessObs.recordSpawnAttempted, provenance);
 
+  // Pre-spawn cancellation guard: if the loop has been cancelled (human
+  // intervention, budget exhaustion, fatal error), block all new delegations.
+  if (loopDetector && loopDetector.isCancelled()) {
+    const err = new Error("loop_cancelled: orchestration cancelled — no new delegations allowed");
+    observeDenial(provenance, host, agentId, err);
+    observeResult(provenance, false, err.message, []);
+    throw err;
+  }
+
   // Pre-spawn loop guard: track the delegation edge, then check whether the
-  // loop is blocked (circular delegation / repeated tool calls / depth cap).
+  // loop is blocked (circular delegation / repeated tool calls / depth cap /
+  // ping-pong / no-progress / cancellation).
   // Fail-open: if the loop-detector module failed to load, skip the guard.
   if (loopDetector) {
     if (provenance.fromAgent) {
       loopDetector.trackDelegation(provenance.fromAgent, agentId);
     }
-    const blocked = loopDetector.isLoopBlocked({ loopState: payload && payload.loopState });
+    const progress = state && { currentIteration: state.iteration, iterationAtLastProgress: state.memory && state.memory.lastProgressIteration };
+    const blocked = loopDetector.isLoopBlocked({ loopState: payload && payload.loopState }, progress);
     if (blocked.blocked) {
       const err = new Error(`loop_blocked: ${blocked.reason}`);
       observeDenial(provenance, host, agentId, err);
       observeResult(provenance, false, err.message, []);
       throw err;
     }
+  }
+
+  // Pre-spawn execution budget guard: each spawn consumes one model call.
+  // If the task/project/model budget is exceeded, block the spawn.
+  // Fail-open: if the budget module failed to load, skip the guard.
+  if (executionBudget && state) {
+    const budgetCheck = executionBudget.consume(state, { modelCalls: 1 });
+    if (!budgetCheck.allowed) {
+      const err = new Error(`budget_exceeded: ${budgetCheck.reason}`);
+      observeDenial(provenance, host, agentId, err);
+      observeResult(provenance, false, err.message, []);
+      throw err;
+    }
+    // Record the consumed model call in provenance for observability.
+    provenance.budgetAction = budgetCheck.action;
+    provenance.budgetReason = budgetCheck.reason || null;
   }
 
   try {
