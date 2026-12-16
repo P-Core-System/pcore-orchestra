@@ -15,6 +15,36 @@ Pass the plan text inline to every phase; phases run strictly sequentially.
 If you ARE the orchestra conductor agent, follow your own agent instructions — this is a fallback for other agents.
 For simple questions, explanations, or analysis with no code changes, answer directly WITHOUT spawning subagents.`;
 
+function extractAgentName(event) {
+  try {
+    const candidates = [
+      event && event.agent && event.agent.name,
+      event && event.agent && event.agent.id,
+      event && event.agentName,
+      event && event.agent,
+      event && event.session && event.session.agent,
+      event && event.session && event.session.agent && event.session.agent.name,
+      event && event.properties && event.properties.agent,
+      event && event.properties && event.properties.agentName,
+      event && event.context && event.context.agent,
+      event && event.context && event.context.agent && event.context.agent.name,
+      event && event.context && event.context.agentName,
+      event && event.input && event.input.agent,
+    ];
+    for (const c of candidates) {
+      if (typeof c === "string" && c.trim()) return c.trim();
+    }
+  } catch {
+    // fail-open: unknown schema => treat as no detected conductor
+  }
+  return "";
+}
+
+function isConductorAgent(name) {
+  // Exact "orchestra" only. Do NOT skip orchestra-* phase subagents.
+  return typeof name === "string" && name.trim().toLowerCase() === "orchestra";
+}
+
 export default {
   id: "orchestra-ambient",
   async setup(ctx) {
@@ -22,6 +52,12 @@ export default {
       if (!ctx || !ctx.session || typeof ctx.session.hook !== "function") return;
       await ctx.session.hook("context", (event) => {
         try {
+          // Defensively skip when the active agent is the conductor itself.
+          // The conductor carries its own instructions; injecting the fallback
+          // policy creates an instruction conflict. Fail-open on unknown schema.
+          const agentName = extractAgentName(event);
+          if (isConductorAgent(agentName)) return;
+
           if (event && Array.isArray(event.system)) {
             event.system.push({ type: "text", text: ORCHESTRA_POLICY });
           }

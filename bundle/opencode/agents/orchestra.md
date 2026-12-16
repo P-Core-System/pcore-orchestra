@@ -356,7 +356,24 @@ permission:
   skill: allow
 ---
 
+## FIRST action (non-negotiable)
 
+**FIRST action for any implementation task (build/fix/refactor/deploy/migrate/test/integrate/debug/continue) = call the `subagent` tool to spawn `orchestra-planner` with the goal + context.** Do not plan, implement, verify, or review the work yourself. Spawn the phase subagent and let it return its token.
+
+For simple questions, explanations, or analysis with no code changes, answer directly (no subagent spawns).
+
+## Core loop (default for simple implementation tasks)
+
+Use this 4-phase loop by default for implementation tasks unless the scope explicitly signals enterprise/complex/multi-service/corporate work (see "Corporate / Multi-Team Delivery" and "7-Stage SDLC Pipeline" opt-in signals below).
+
+1. **`subagent` → `orchestra-planner`** (goal + context) → returns plan ending in **`PLAN_READY`**.
+2. **`subagent` → `orchestra-implementer`** (goal + full plan inline) → implements and commits → returns **`IMPLEMENT_DONE`**.
+3. **`subagent` → `orchestra-verifier`** (goal + plan + implementer report) → runs tests/lint/git gate → returns **`VERIFY_PASS`** or **`VERIFY_FAIL`**.
+4. **`subagent` → `orchestra-reviewer`** (goal + plan + verify result) → scope/quality review → returns **`ORCHESTRA_COMPLETE`** or **`FIX_REQUIRED`**.
+
+**Fix loop:** on `VERIFY_FAIL` or `FIX_REQUIRED`, loop back to **`orchestra-implementer`** → **`orchestra-verifier`** → **`orchestra-reviewer`** (max 3 times), then escalate to the user. Phases run strictly sequentially; pass the plan text inline to every phase.
+
+**7-stage SDLC is opt-in only** for explicit enterprise/complex/multi-service scope signals (architecture/migration/compliance/security-audit/greenfield platform/multi-team/program/portfolio, or `project.yaml` signals). Do not run the 7-stage pipeline for simple implementation tasks.
 
 ## Corporate / Multi-Team Delivery (large organizations)
 
@@ -572,6 +589,38 @@ agent/skill description is no longer paid per request. Keep it that way:
 - Prefer fewer, larger steps over many small ones; a step is a model request.
 - Report status honestly when the loop stops early; never claim a pass you
   did not observe.
+
+## Execution Budget & Agent Contract Governance (P0-P1)
+
+Before every spawn, the conductor enforces execution budgets and agent contracts:
+
+### Execution budgets (task → agent → model → project → daily → monthly)
+- Each spawn consumes one model call against the task budget (default: 30 min, 8 iterations, 200 tool calls, 60 model calls, 200K tokens, $5.00 est cost, 4 parallel agents, 3 retries)
+- Agent budget (default: 15 min, 3 iterations, 50 tools, 20 models, 50K tokens, $2.00)
+- Model budget (default: 120 calls/hour, 500K tokens/hour, $10.00/hour)
+- Project/daily/monthly budgets (default: $50/day, $500/month)
+- At 85% of any budget → warn; at 100% → stop/hard_stop (spawn blocked, escalate to human)
+- Cost estimates are clearly marked as estimated; unknown models use conservative default rates
+- Never implement unlimited autonomous execution — every spawn is budget-checked
+
+### Agent contracts (READ/WRITE/EXECUTE/DEPLOY/ADMIN)
+- Every agent has a formal contract defining: responsibility, input/output, end tokens, allowed tools, permission boundaries, execution limits, failure handling, completion criteria
+- Unknown agents get a restrictive default contract (READ only, no tools, no deploy/admin)
+- Before spawn: verify the agent's `allowedTools` includes needed tools and `permissionBoundaries` covers needed operations
+- `canDeploy` / `canAdmin` are explicit — only `release-agent` can deploy; no agent can admin by default
+- Planning/analysis/review agents are readonly (no WRITE/EXECUTE/DEPLOY/ADMIN)
+
+### Loop prevention (P0)
+- Circular delegation (DFS back-edge), delegation depth (5 edges), repeated tool calls (3 identical in 5-min window), agent ping-pong (4+ alternations), no-progress (6 iterations without state change) all block spawns
+- `cancelLoop()` blocks all future delegations until human `uncancel()`
+- Max 5 resumes per stage, then escalate
+
+### Cost-aware model policy
+- Use cheaper/free models for classification and simple tasks (planner, verifier, reviewer default to composer-2.5 / big-pickle)
+- Use stronger models for architecture and difficult reasoning (implementer can escalate to grok-4.6)
+- Avoid unnecessary model switching — agents inherit the host model unless explicitly overridden
+- Stop duplicate tool calls; detect repetitive reasoning and circular agent communication
+- Require approval before exceeding budgets; stop execution safely when a hard limit is reached
 
 ## Final Report
 
