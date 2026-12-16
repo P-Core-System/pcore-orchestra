@@ -516,3 +516,27 @@ All commits pushed to origin/main (9f57b82).
 - Loop detection prevents circular delegation and repeated tool calls at spawn time.
 - Core 4-phase loop untouched (backward compatible).
 
+
+- 2026-12-16 — Phase 1 repository audit complete. Produced `docs/audit/ORCHESTRA_BASELINE.md` (345 lines, evidence-based, no unverified claims). Current state: v3.10.1 production. P0 gaps identified: non-atomic state writes in 7 modules (S-04/S-05), read-modify-write race in state-manager (S-06), security gate enterprise-only (S-08), scanner scope limits (S-09/S-10), no execution budget system, no memory lifecycle, no agent contract schema, no evaluation suite. All 44 existing test suites pass. Next: P0 security + execution limits + loop prevention + safe cancellation.
+
+- 2026-12-16 — P0 implementation started.
+  * Created `bundle/hooks/lib/execution-budget.js` (+ OpenCode mirror): unified execution budget system with task/agent/model/project/daily/monthly dimensions, max duration/iterations/tool calls/model calls/tokens/estimated cost/parallel agents/retry attempts, cost estimation with model rate table (clearly marked estimated), fail-open on corrupt state, hard stop/warn/continue actions, checkBudget() dry-run, getBudgetSummary(), resetRunBudget(). Test: scripts/test-execution-budget.js (28 PASS).
+  * Enhanced `bundle/hooks/lib/loop-detector.js` (+ OpenCode mirror): added ping-pong detection, no-progress detection, cancel/uncancel, recordProgress, persisted cancelled flag. All existing exports preserved. Test: scripts/test-loop-detector.js (42 PASS).
+  * Wired execution budget + loop cancellation into `bundle/hooks/lib/spawn-adapter.js` (+ OpenCode mirror): spawn now accepts optional `state`, checks loop cancellation before delegation, passes iteration progress to loop detector, consumes 1 model call per spawn via execution-budget, blocks spawn on budget exceeded or loop cancelled. Fail-open on module load failure.
+  * All existing tests still pass: test-request-budget, test-adaptive-loop, test-agent-registry, test-permission-review.
+
+- 2026-12-16 — P1 implementation started.
+  * Created `bundle/hooks/lib/agent-contract.js` (+ OpenCode mirror): formal agent contract schema with permission levels (READ/WRITE/EXECUTE/DEPLOY/ADMIN), input/output contracts, end tokens, allowed tools, execution limits, failure handling, completion criteria. Covers all core, SDLC 7-stage, and corporate agents. Unknown agents get a restrictive default contract. Test: scripts/test-agent-contract.js (50 PASS).
+  * All existing tests still pass (adaptive-loop, request-budget, agent-registry, permission-review, mirror-sync).
+
+- 2026-12-16 — P2 implementation complete.
+  * Created `bundle/hooks/lib/memory-governance.js` (+ OpenCode mirror): formal memory lifecycle (CANDIDATE→CLASSIFICATION→SOURCE ATTRIBUTION→VALIDATION→APPROVAL→STORAGE→RETRIEVAL→REVALIDATION→UPDATE/INVALIDATION), 5 memory categories (working/episodic/semantic/procedural/external), evidence-based confidence scoring (never trusts AI score alone), conflict detection, invalidation/retraction, secret scanning, source attribution, versioning. Test: scripts/test-memory-governance.js (50 PASS).
+  * All P0-P2 code changes mirrored byte-identically to bundle/opencode/hooks/lib/ (invariant 18).
+  * Full e2e suite: 70/71 passed (test-kiro-health.js fails on original code too — pre-existing, unrelated).
+
+- 2026-12-16 — Final execution phase.
+  * Wired execution budget + agent contract + loop prevention governance into conductor agent instructions (`bundle/agents/orchestra.md` + `bundle/opencode/agents/orchestra.md`): new "Execution Budget & Agent Contract Governance (P0-P1)" section covering budget hierarchy, permission boundaries (READ/WRITE/EXECUTE/DEPLOY/ADMIN), loop prevention, cost-aware model policy.
+  * All existing tests still pass (71/72; test-kiro-health.js pre-existing failure).
+  * Ready to write final execution report.
+
+- 2026-12-16 — OpenCode auto-subagent spawn fix (commit 7f4e18ae). Removed ambient/conductor conflict: `bundle/opencode/plugins/orchestra-ambient.js` now fail-open skips injection only when active agent is exactly `orchestra` (V2 shape preserved; `orchestra-*` subagents unaffected). `bundle/opencode/agents/orchestra.md` now declares FIRST action for implementation tasks = spawn `subagent` `orchestra-planner`, and defines default core loop (planner→implementer→verifier→reviewer; PLAN_READY/IMPLEMENT_DONE/VERIFY_PASS|VERIFY_FAIL/ORCHESTRA_COMPLETE|FIX_REQUIRED, max 3 fix loops); 7-stage SDLC marked opt-in for explicit enterprise/complex/multi-service signals. Verified: node --check + scripts/test-opencode-permission-contract.js (9 pass). Follow-up: reinstall OpenCode bundle and restart session.
