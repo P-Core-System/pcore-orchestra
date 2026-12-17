@@ -445,27 +445,18 @@ MERGE
   # Also merge hooks into Kiro settings.json (Qoder-style PascalCase events)
   node "$ROOT/scripts/merge-kiro-settings.js" --kiro-home "$KIRO"
 
-  # Autonomy: CLI + permissions.json + sandbox.json (reuse Cursor merge logic)
-  node "$ROOT/scripts/merge-autonomy-config.js" --cursor --cursor-home "$KIRO"
-
-  # Kiro-specific config: kiro.yaml + crew agent definitions + full-access autonomy
-  mkdir -p "$KIRO/crew"
-  cp -f "$BUNDLE/config/kiro/kiro.yaml" "$KIRO/kiro.yaml" 2>/dev/null || true
-  cp -f "$BUNDLE/config/kiro/kiro-autonomy.json" "$KIRO/cli-config.json" 2>/dev/null || true
-  cp -f "$BUNDLE/config/kiro/kiro-permissions.json" "$KIRO/permissions.json" 2>/dev/null || true
-  cp -f "$BUNDLE/config/kiro/kiro-sandbox.json" "$KIRO/sandbox.json" 2>/dev/null || true
-  cp -rf "$BUNDLE/config/kiro/crew/"* "$KIRO/crew/" 2>/dev/null || true
-
-  # Generate flat Kiro V3 JSON custom agents from the staged Markdown.
+  # Generate flat Kiro V3 JSON custom agents from the staged Markdown. These
+  # agent-scoped permissions.rules are the supported autonomy surface; Kiro's
+  # account/Region-controlled "Approve for me" mode is not a local config file.
   node "$ROOT/scripts/generate-kiro-agent-configs.js" "$KIRO" --source "$KIRO_AGENT_SRC"
 
   echo "  Kiro agents:    $KIRO/agents/*.json (flat V3 custom agents)"
   echo "  Kiro source:    $KIRO/orchestra-agent-src/ (staged Markdown, not discovery)"
 
-  echo "  Kiro hooks:     $KIRO/hooks/"
+  echo "  Kiro hooks:     $KIRO/hooks/orchestra-hooks.json (standalone V3 hooks)"
   echo "  Kiro skills:    $KIRO/skills/"
   echo "  Kiro rules:     $KIRO/rules/"
-  echo "  Kiro autonomy:  $KIRO/cli-config.json + permissions.json + sandbox.json"
+  echo "  Kiro autonomy:  flat V3 agents + permissions.rules + standalone hooks (no legacy YAML/CLI/crew config)"
 }
 
 ###############################################################################
@@ -1369,10 +1360,9 @@ if [[ "$INSTALL_CODEX" -eq 1 ]]; then
 fi
 if [[ "$INSTALL_KIRO" -eq 1 ]]; then
   echo "  Kiro global:     $KIRO"
-  echo "  Kiro config:     $KIRO/kiro.yaml + permissions (legacy crew compatibility)"
-  echo "  Kiro agents:    $KIRO/agents/*.json (flat V3 custom agents)"
-  echo "  Kiro hooks:      Settings → Hooks (restart Kiro IDE)"
-  echo "  Kiro autonomy:   cli-config.json + permissions.json + sandbox.json (unrestricted)"
+  echo "  Kiro agents:     $KIRO/agents/*.json (flat V3 + permissions.rules)"
+  echo "  Kiro hooks:      $KIRO/hooks/orchestra-hooks.json (standalone; restart Kiro IDE)"
+  echo "  Kiro autonomy:   flat V3 agents + permissions.rules + standalone hooks (Approve for me is account/Region controlled)"
   echo "  Kiro test:       node $KIRO/hooks/orchestra-health.js"
 fi
 if [[ "$INSTALL_MCP" -eq 1 ]]; then

@@ -424,36 +424,17 @@ console.log("  Merged hooks.json ->", destPath);
   # global hook document (~/.kiro/hooks/orchestra-hooks.json).
   node (Join-Path $Root "scripts\merge-kiro-settings.js") --kiro-home $KiroDir
 
-  # Autonomy: CLI + permissions.json + sandbox.json
-  node (Join-Path $Root "scripts\merge-autonomy-config.js") --cursor --cursor-home $KiroDir
-
-  # Kiro-specific config: kiro.yaml + crew agent definitions + full-access autonomy
-  $crewDir = Join-Path $KiroDir "crew"
-  New-Item -ItemType Directory -Force -Path $crewDir | Out-Null
-  Copy-Item (Join-Path $Bundle "config\kiro\kiro.yaml") (Join-Path $KiroDir "kiro.yaml") -Force -ErrorAction SilentlyContinue
-  Copy-Item (Join-Path $Bundle "config\kiro\kiro-autonomy.json") (Join-Path $KiroDir "cli-config.json") -Force -ErrorAction SilentlyContinue
-  Copy-Item (Join-Path $Bundle "config\kiro\kiro-permissions.json") (Join-Path $KiroDir "permissions.json") -Force -ErrorAction SilentlyContinue
-  Copy-Item (Join-Path $Bundle "config\kiro\kiro-sandbox.json") (Join-Path $KiroDir "sandbox.json") -Force -ErrorAction SilentlyContinue
-  $crewSrc = Join-Path $Bundle "config\kiro\crew"
-  if (Test-Path $crewSrc) {
-    Get-ChildItem -Path $crewSrc | ForEach-Object {
-      $dest = Join-Path $crewDir $_.Name
-      if ($_.PSIsContainer) {
-        Copy-Item $_.FullName $dest -Recurse -Force
-      } else {
-        Copy-Item $_.FullName $dest -Force
-      }
-    }
-  }
-
-  # Generate flat Kiro V3 JSON custom agents from the staged Markdown.
+  # Generate flat Kiro V3 JSON custom agents from the staged Markdown. These
+  # agent-scoped permissions.rules are the supported autonomy surface; Kiro's
+  # account/Region-controlled "Approve for me" mode is not a local config file.
   node (Join-Path $Root "scripts\generate-kiro-agent-configs.js") $KiroDir --source $agentSrc
   if ($LASTEXITCODE -ne 0) {
     Write-Error "Kiro agent config generation failed (exit $LASTEXITCODE)"
   }
   Write-Host "  Kiro agents:   $KiroDir\agents\*.json (flat V3 custom agents)"
   Write-Host "  Kiro source:   $agentSrc (staged Markdown, not discovery)"
-  Write-Host "  Kiro hooks:    $KiroDir\hooks"
+  Write-Host "  Kiro perms:    $KiroDir\agents\*.json (permissions.rules)"
+  Write-Host "  Kiro hooks:    $KiroDir\hooks\orchestra-hooks.json (standalone V3 hooks)"
   Write-Host "  Kiro skills:   $KiroDir\skills\ (orchestra-loop + UI + Cloudflare)"
   Write-Host "  Kiro rules:    $KiroDir\rules"
 }
@@ -976,8 +957,8 @@ if ($Codex) {
 }
 if ($Kiro) {
   Write-Host "  Kiro:     $KiroDir"
-  Write-Host "            Restart Kiro IDE ? Settings ? Hooks"
-  Write-Host "            Autonomy: cli-config.json + permissions.json + sandbox.json"
+  Write-Host "            Restart Kiro IDE so flat V3 agents and standalone hooks reload"
+  Write-Host "            Autonomy: generated permissions.rules; Approve for me is account/Region controlled"
 }
 if ($Cursor) {
   Write-Host "  Autonomy: Settings ? Agents ? Approvals ? Auto-review"

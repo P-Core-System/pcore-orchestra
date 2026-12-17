@@ -110,6 +110,16 @@ function isInvalidTool(tool) {
   ].includes(tool);
 }
 
+function hasRule(rules, capability, effect, pattern) {
+  return rules.some(
+    (rule) =>
+      rule.capability === capability &&
+      rule.effect === effect &&
+      (pattern === undefined ||
+        (Array.isArray(rule.match) && rule.match.includes(pattern)))
+  );
+}
+
 check("inline YAML tool arrays parse without eval", () => {
   assert.deepStrictEqual(
     parseInlineToolList("['read', 'write', 'edit', 'delete', 'shell', 'task', 'mcp', 'webFetch', 'webSearch', 'glob', 'grep', 'generateImage', 'browser_navigate']"),
@@ -221,6 +231,89 @@ check("permission.task allowlists expand to explicit subagent selectors", () => 
   assert(subagentRule.match.every((name) => !name.startsWith("subagent/")), "permission match uses bare agent names, not tool selectors");
 });
 
+check("permission profiles allow scoped work and gate protected actions", () => {
+  const policy = parseTaskPolicy(
+    ["permission:", "  task:", '    "*": allow'].join("\n")
+  );
+  const names = ["orchestra-implementer", "orchestra-verifier"];
+  const unrestricted = {
+    denyWrite: false,
+    denyShell: false,
+    denyMcp: false,
+    denyWeb: false,
+  };
+  const readOnly = {
+    denyWrite: true,
+    denyShell: false,
+    denyMcp: false,
+    denyWeb: false,
+  };
+
+  const writer = buildPermissions(policy, names, unrestricted, {
+    agentName: "orchestra-implementer",
+    tools: ["read", "write", "shell", "web", "@mcp"],
+  }).rules;
+  assert(!writer.some((rule) => rule.capability === "all"));
+  assert(!writer.some((rule) => rule.effect === "evaluate"));
+  assert(hasRule(writer, "fs_read", "allow", "./**"));
+  assert(hasRule(writer, "fs_write", "allow", "./**"));
+  assert(hasRule(writer, "shell", "allow", "npm test*"));
+  assert(hasRule(writer, "shell", "allow", "git commit*"));
+  assert(hasRule(writer, "shell", "ask", "npm install*"));
+  assert(hasRule(writer, "shell", "ask", "git push*"));
+  assert(hasRule(writer, "shell", "ask", "git add ."));
+  assert(hasRule(writer, "shell", "deny", "git push --force*"));
+  assert(hasRule(writer, "shell", "deny", "git reset --hard*"));
+  assert(hasRule(writer, "shell", "deny", "cat *.env*"));
+  assert(hasRule(writer, "shell", "deny", "git add *.env*"));
+  const writerShellAllow = writer.find(
+    (rule) => rule.capability === "shell" && rule.effect === "allow"
+  );
+  assert(Array.isArray(writerShellAllow.exclude));
+  assert(writerShellAllow.exclude.includes("find * -delete*"));
+  assert(writerShellAllow.exclude.includes("*>*"));
+  assert(hasRule(writer, "shell", "ask", "rm *"));
+  assert(hasRule(writer, "shell", "deny", "rm -rf /*"));
+  assert(hasRule(writer, "shell", "deny", "rm *r* /"));
+  assert(hasRule(writer, "fs_read", "deny", "**/.env"));
+  assert(hasRule(writer, "fs_write", "deny", "**/.env"));
+  assert(hasRule(writer, "web_fetch", "allow"));
+  assert(hasRule(writer, "web_search", "allow"));
+  assert(hasRule(writer, "mcp", "ask"));
+
+  const verifier = buildPermissions(policy, names, readOnly, {
+    agentName: "orchestra-verifier",
+    tools: ["read", "shell", "web"],
+  }).rules;
+  assert(hasRule(verifier, "fs_write", "deny"));
+  assert(!hasRule(verifier, "fs_write", "allow", "./**"));
+  assert(hasRule(verifier, "shell", "allow", "npm test*"));
+  assert(!hasRule(verifier, "shell", "allow", "git commit*"));
+  assert(hasRule(verifier, "web_fetch", "allow"));
+
+  const conductor = buildPermissions(policy, names, readOnly, {
+    agentName: "orchestra",
+    tools: ["read", "shell", "web", "subagent/orchestra-implementer"],
+  }).rules;
+  assert(
+    !conductor.some(
+      (rule) => rule.capability === "fs_write" && rule.effect === "deny" && !rule.match
+    )
+  );
+  assert(hasRule(conductor, "fs_write", "allow", "./**"));
+  assert(hasRule(conductor, "shell", "allow", "git commit*"));
+  assert(hasRule(conductor, "subagent", "allow"));
+
+  const shellDenied = buildPermissions(
+    policy,
+    names,
+    { ...readOnly, denyShell: true },
+    { agentName: "restricted", tools: ["read", "shell"] }
+  ).rules;
+  assert(hasRule(shellDenied, "shell", "deny"));
+  assert(!hasRule(shellDenied, "shell", "allow", "npm test*"));
+});
+
 check("full generation emits flat, valid Kiro V3 configs for every agent", () => {
   const kiroHome = tempDir("kiro-full-");
   runGenerator(kiroHome, null);
@@ -253,10 +346,22 @@ check("full generation emits flat, valid Kiro V3 configs for every agent", () =>
     assert(Array.isArray(config.resources), `${file.name}: resources`);
     assert(config.permissions && Array.isArray(config.permissions.rules), `${file.name}: permissions`);
     assert(
+      !config.permissions.rules.some((rule) => rule.capability === "all"),
+      `${file.name}: no all-capability rule`
+    );
+    assert(
+      !config.permissions.rules.some((rule) => rule.effect === "evaluate"),
+      `${file.name}: does not inject an approve-for-me evaluate rule`
+    );
+    assert(
       config.permissions.rules.some(
-        (rule) => rule.capability === "all" && rule.effect === "allow"
+        (rule) =>
+          rule.capability === "fs_read" &&
+          rule.effect === "allow" &&
+          Array.isArray(rule.match) &&
+          rule.match.includes("./**")
       ),
-      `${file.name}: full-access allow rule`
+      `${file.name}: workspace read allow rule`
     );
     for (const legacy of ["allowedTools", "toolAliases", "toolsSettings"]) {
       assert(!(legacy in config), `${file.name}: omits ${legacy}`);
@@ -297,10 +402,20 @@ check("full generation emits flat, valid Kiro V3 configs for every agent", () =>
   assert(subagentRule.match.every((name) => !name.startsWith("subagent/")), "permission match uses bare target names");
   assert(!orchestra.tools.includes("write"), "readonly/edit-deny conductor has no write selector");
   assert(
-    orchestra.permissions.rules.some(
-      (rule) => rule.capability === "fs_write" && rule.effect === "deny"
+    !orchestra.permissions.rules.some(
+      (rule) => rule.capability === "fs_write" && rule.effect === "deny" && !rule.match
     ),
-    "conductor keeps an fs_write deny rule"
+    "conductor does not deny child writes"
+  );
+  assert(
+    orchestra.permissions.rules.some(
+      (rule) =>
+        rule.capability === "fs_write" &&
+        rule.effect === "allow" &&
+        Array.isArray(rule.match) &&
+        rule.match.includes("./**")
+    ),
+    "conductor keeps a workspace-only write bridge for children"
   );
 
   const planner = JSON.parse(fs.readFileSync(path.join(agentsDir, "orchestra-planner.json"), "utf8"));
@@ -310,6 +425,54 @@ check("full generation emits flat, valid Kiro V3 configs for every agent", () =>
       (rule) => rule.capability === "fs_write" && rule.effect === "deny"
     ),
     "readonly planner keeps an fs_write deny rule"
+  );
+  assert(
+    !planner.permissions.rules.some(
+      (rule) => rule.capability === "fs_write" && rule.effect === "allow"
+    ),
+    "readonly planner has no fs_write allow"
+  );
+  assert(
+    planner.permissions.rules.some(
+      (rule) =>
+        rule.capability === "shell" &&
+        rule.effect === "allow" &&
+        rule.match.includes("npm test*")
+    ),
+    "readonly planner can run local test commands"
+  );
+  assert(
+    !planner.permissions.rules.some(
+      (rule) =>
+        rule.capability === "shell" &&
+        rule.effect === "allow" &&
+        rule.match.includes("git commit*")
+    ),
+    "readonly planner cannot use writer commit commands"
+  );
+
+  const implementer = JSON.parse(
+    fs.readFileSync(path.join(agentsDir, "orchestra-implementer.json"), "utf8")
+  );
+  assert(implementer.tools.includes("write"), "writer keeps the write selector");
+  assert(
+    implementer.permissions.rules.some(
+      (rule) =>
+        rule.capability === "fs_write" &&
+        rule.effect === "allow" &&
+        Array.isArray(rule.match) &&
+        rule.match.includes("./**")
+    ),
+    "writer gets workspace-only fs_write allow"
+  );
+  assert(
+    implementer.permissions.rules.some(
+      (rule) =>
+        rule.capability === "shell" &&
+        rule.effect === "allow" &&
+        rule.match.includes("git commit*")
+    ),
+    "writer gets local commit commands"
   );
 
   const autopilot = JSON.parse(fs.readFileSync(path.join(agentsDir, "autopilot.json"), "utf8"));

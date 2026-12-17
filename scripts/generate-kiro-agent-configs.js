@@ -192,7 +192,7 @@ function readToolDeclaration(fm, fields) {
     return parseInlineToolList(rest);
   }
 
-  // No tools declaration in frontmatter: the caller applies full-access defaults.
+  // No tools declaration in frontmatter: the caller supplies the defaults.
   if (fields && Object.prototype.hasOwnProperty.call(fields, "tools")) {
     return parseInlineToolList(fields.tools);
   }
@@ -446,6 +446,413 @@ const WEB_SELECTORS = new Set([
   "web_fetch",
   "web_search",
 ]);
+const MCP_SELECTORS = new Set(["@mcp"]);
+
+// The Kiro profile is deliberately additive. There is no `all`/`allow`
+// baseline: unlisted capabilities keep Kiro's default approval behavior.
+const SECRET_PATH_PATTERNS = [
+  ".env",
+  ".env.*",
+  "*.pem",
+  "*.key",
+  ".aws/credentials",
+  ".ssh/**",
+  ".git-credentials",
+  ".netrc",
+  ".npmrc",
+  ".pypirc",
+  "secrets/**",
+  "credentials.json",
+  "**/.env",
+  "**/.env.*",
+  "**/*.pem",
+  "**/*.key",
+  "**/.aws/credentials",
+  "**/.ssh/**",
+  "**/.git-credentials",
+  "**/.netrc",
+  "**/.npmrc",
+  "**/.pypirc",
+  "**/secrets/**",
+  "**/credentials.json",
+];
+
+const SHELL_SECRET_READERS = [
+  "cat",
+  "grep",
+  "rg",
+  "head",
+  "tail",
+  "less",
+  "more",
+  "type",
+  "Get-Content",
+  "cp",
+  "mv",
+  "git add",
+  "git grep",
+  "git show",
+  "git diff",
+  "git log",
+];
+const SHELL_SECRET_TARGETS = [
+  "*.env*",
+  "*credentials*",
+  "*.pem*",
+  "*.key*",
+  ".aws/credentials*",
+  ".ssh/*",
+  "*/.aws/credentials*",
+  "*/.ssh/*",
+  "secrets/*",
+  "*/secrets/*",
+];
+const SHELL_SECRET_DENY_COMMANDS = SHELL_SECRET_READERS.flatMap((reader) =>
+  SHELL_SECRET_TARGETS.flatMap((target) => [
+    `${reader} ${target}`,
+    `${reader} * ${target}`,
+  ])
+);
+
+const SHELL_ALLOW_COMMANDS = [
+  "pwd",
+  "whoami",
+  "uname*",
+  "hostname",
+  "date",
+  "ls*",
+  "dir *",
+  "cat *",
+  "type *",
+  "head *",
+  "tail *",
+  "grep *",
+  "rg *",
+  "find *",
+  "where *",
+  "which *",
+  "Get-ChildItem*",
+  "Get-Content*",
+  "Select-String*",
+  "Test-Path*",
+  "git status*",
+  "git diff*",
+  "git log*",
+  "git show*",
+  "git rev-parse*",
+  "git ls-files*",
+  "git grep*",
+  "git blame*",
+  "git describe*",
+  "git remote -v*",
+  "git config --get*",
+  "git branch --show-current*",
+  "git branch --list*",
+  "git branch -a*",
+  "git branch -r*",
+  "git branch -v*",
+  "git tag --list*",
+  "git tag -l*",
+  "git stash list*",
+  "git stash show*",
+  "node --check *",
+  "node --test*",
+  "node scripts/test-*",
+  "node scripts/gen-agent-registry.js --check",
+  "node scripts/scan-secrets.js *",
+  "npm test*",
+  "npm run build*",
+  "npm run test*",
+  "npm run lint*",
+  "npm run typecheck*",
+  "npm run check*",
+  "npm run verify*",
+  "yarn build*",
+  "yarn test*",
+  "yarn lint*",
+  "yarn typecheck*",
+  "pnpm build*",
+  "pnpm test*",
+  "pnpm lint*",
+  "pnpm typecheck*",
+  "tsc*",
+  "eslint*",
+  "prettier*",
+  "jest*",
+  "vitest*",
+  "pytest*",
+  "python -m pytest*",
+  "python -m unittest*",
+  "python -m compileall*",
+  "python -m build*",
+  "py -m pytest*",
+  "py -m unittest*",
+  "go test*",
+  "go build*",
+  "go vet*",
+  "cargo test*",
+  "cargo build*",
+  "cargo check*",
+  "cargo clippy*",
+  "mvn test*",
+  "mvn verify*",
+  "gradle test*",
+  "gradle build*",
+  "./gradlew test*",
+  "./gradlew build*",
+  "dotnet build*",
+  "dotnet test*",
+  "make*",
+  "cmake --build*",
+  "ctest*",
+  "bash -n*",
+  "sh -n*",
+  "shellcheck*",
+  "bash scripts/test-*",
+  "bash scripts/lint-*",
+  "bash install.sh *--dry-run*",
+  "Invoke-Pester*",
+];
+
+const SHELL_ALLOW_EXCLUDES = [
+  "find * -delete*",
+  "find * -exec*",
+  "find * -execdir*",
+  "find * -ok*",
+  "find * -okdir*",
+  "git * --output*",
+  "* > *",
+  "* >> *",
+  "* >| *",
+  "*>>*",
+  "*>|*",
+  "*>*",
+];
+
+const SHELL_WRITE_COMMANDS = [
+  "mkdir *",
+  "touch *",
+  "cp *",
+  "mv *",
+  "git add*",
+  "git commit*",
+  "git stash push*",
+  "git stash save*",
+];
+
+const SHELL_ASK_COMMANDS = [
+  "rm *",
+  "rmdir *",
+  "del *",
+  "erase *",
+  "Remove-Item *",
+  "git rm*",
+  "git add .",
+  "git add ./",
+  "git add ./*",
+  "git add -A*",
+  "git add --all*",
+  "git add -u*",
+  "git clean*",
+  "git reset*",
+  "git branch -d*",
+  "git branch -D*",
+  "git tag -d*",
+  "find * -delete*",
+  "find * -exec*",
+  "find * -execdir*",
+  "find * -ok*",
+  "find * -okdir*",
+  "git * --output*",
+  "npm install*",
+  "npm i*",
+  "npm ci*",
+  "npm update*",
+  "npm add*",
+  "pnpm install*",
+  "pnpm add*",
+  "pnpm update*",
+  "yarn install*",
+  "yarn add*",
+  "yarn upgrade*",
+  "pip install*",
+  "pip3 install*",
+  "python -m pip install*",
+  "pipx install*",
+  "uv pip install*",
+  "uv add*",
+  "poetry install*",
+  "poetry add*",
+  "cargo install*",
+  "cargo add*",
+  "go install*",
+  "go get*",
+  "gem install*",
+  "bundle install*",
+  "composer install*",
+  "composer require*",
+  "apt *",
+  "apt-get *",
+  "brew install*",
+  "brew upgrade*",
+  "choco install*",
+  "winget install*",
+  "scoop install*",
+  "git clone*",
+  "git fetch*",
+  "git pull*",
+  "git push*",
+  "curl*",
+  "wget*",
+  "ssh*",
+  "scp*",
+  "sftp*",
+  "ftp*",
+  "rsync*",
+  "gh*",
+  "aws*",
+  "gcloud*",
+  "az*",
+  "npm publish*",
+  "yarn publish*",
+  "pnpm publish*",
+  "docker push*",
+  "podman push*",
+  "kubectl*",
+  "helm*",
+  "terraform apply*",
+  "terraform destroy*",
+  "serverless deploy*",
+  "sls deploy*",
+  "vercel*",
+  "netlify*",
+  "gh release*",
+  "sudo*",
+  "su *",
+  "systemctl*",
+  "service*",
+  "launchctl*",
+  "kill*",
+  "pkill*",
+  "killall*",
+  "taskkill*",
+  "Stop-Process*",
+  "reboot*",
+  "shutdown*",
+  "halt*",
+  "poweroff*",
+  "mount*",
+  "umount*",
+  "chmod*",
+  "chown*",
+  "chgrp*",
+  "sysctl*",
+  "Set-Service*",
+  "Restart-Service*",
+  "Stop-Service*",
+];
+
+const SHELL_DENY_COMMANDS = [
+  "git push --force*",
+  "git push -f*",
+  "git push * --force*",
+  "git push * -f*",
+  "git * push --force*",
+  "git * push -f*",
+  "git * push * --force*",
+  "git * push * -f*",
+  "git push * +*",
+  "git push +*",
+  "git * push * +*",
+  "git reset --hard*",
+  "git * reset --hard*",
+  "git clean -f*",
+  "git clean --force*",
+  "git clean * -f*",
+  "git clean * --force*",
+  "git * clean -f*",
+  "git * clean --force*",
+  "git * clean * -f*",
+  "git * clean * --force*",
+  "rm -rf /*",
+  "rm -rf ~*",
+  "rm -rf $HOME*",
+  "rm -rf ${HOME}*",
+  "rm -fr /*",
+  "rm -fr ~*",
+  "rm -fr $HOME*",
+  "rm -fr ${HOME}*",
+  "rm -r /*",
+  "rm -r ~*",
+  "rm -r $HOME*",
+  "rm -r ${HOME}*",
+  "rm *r* /",
+  "rm *r* //",
+  "rm *r* /home/*",
+  "rm *r* /Users/*",
+  "rm *r* ~",
+  "rm *r* ~/",
+  "rm *r* $HOME",
+  "rm *r* ${HOME}",
+  "rm *R* /",
+  "rm *R* //",
+  "rm *R* /home/*",
+  "rm *R* /Users/*",
+  "rm *R* ~",
+  "rm *R* ~/",
+  "rm *R* $HOME",
+  "rm *R* ${HOME}",
+  "rm * --no-preserve-root *",
+  "sudo rm -rf /*",
+  "sudo rm -rf ~*",
+  "sudo rm -rf $HOME*",
+  "sudo rm -rf ${HOME}*",
+  "sudo rm -fr /*",
+  "sudo rm -fr ~*",
+  "sudo rm -fr $HOME*",
+  "sudo rm -fr ${HOME}*",
+  "sudo rm -r /*",
+  "sudo rm -r ~*",
+  "sudo rm -r $HOME*",
+  "sudo rm -r ${HOME}*",
+  "sudo rm *r* /",
+  "sudo rm *r* //",
+  "sudo rm *r* /home/*",
+  "sudo rm *r* /Users/*",
+  "sudo rm *r* ~",
+  "sudo rm *r* ~/",
+  "sudo rm *r* $HOME",
+  "sudo rm *r* ${HOME}",
+  "sudo rm *R* /",
+  "sudo rm *R* //",
+  "sudo rm *R* /home/*",
+  "sudo rm *R* /Users/*",
+  "sudo rm *R* ~",
+  "sudo rm *R* ~/",
+  "sudo rm *R* $HOME",
+  "sudo rm *R* ${HOME}",
+  "sudo rm * --no-preserve-root *",
+  "mkfs*",
+  "sudo mkfs*",
+  "dd *of=/dev/*",
+  "sudo dd *",
+  "shred *",
+  "sudo shred *",
+  "Remove-Item C:\\",
+  "Remove-Item C:\\ -Recurse*",
+  "Remove-Item C:\\ -Force*",
+  "Remove-Item ~\\",
+  "Remove-Item ~\\ -Recurse*",
+  "Remove-Item $HOME\\",
+  "Remove-Item $HOME\\ -Recurse*",
+  "Remove-Item /",
+  "Remove-Item / -Recurse*",
+  "Format-Volume*",
+  "Clear-Disk*",
+  ":(){ :|:& };:*",
+  "bomb() { bomb | bomb & }; bomb",
+  ...SHELL_SECRET_DENY_COMMANDS,
+];
 
 function isDeniedSelector(selector, restrictions) {
   if (!restrictions) return false;
@@ -495,9 +902,13 @@ function buildTools(sourceTools, policy, agentNames, restrictions) {
   return { tools: dedupe(selectors), dropped };
 }
 
-function buildPermissions(policy, agentNames, restrictions) {
-  const rules = [{ capability: "all", effect: "allow" }];
-  if (restrictions?.denyWrite) {
+function permissionGuards(restrictions, conductorBridge, shell, mcp) {
+  // Deny rules come first for readability; Kiro enforces deny > ask > allow.
+  const rules = [
+    { capability: "fs_read", match: SECRET_PATH_PATTERNS, effect: "deny" },
+    { capability: "fs_write", match: SECRET_PATH_PATTERNS, effect: "deny" },
+  ];
+  if (restrictions?.denyWrite && !conductorBridge) {
     rules.push({ capability: "fs_write", effect: "deny" });
   }
   if (restrictions?.denyShell) {
@@ -507,17 +918,80 @@ function buildPermissions(policy, agentNames, restrictions) {
     rules.push({ capability: "mcp", effect: "deny" });
   }
   if (restrictions?.denyWeb) {
-    rules.push({ capability: "web_fetch", effect: "deny" });
-    rules.push({ capability: "web_search", effect: "deny" });
+    rules.push(
+      { capability: "web_fetch", effect: "deny" },
+      { capability: "web_search", effect: "deny" }
+    );
   }
-  if (hasTaskAllowlist(policy)) {
+  if (shell) {
+    rules.push(
+      { capability: "shell", match: SHELL_DENY_COMMANDS, effect: "deny" },
+      { capability: "shell", match: SHELL_ASK_COMMANDS, effect: "ask" }
+    );
+  }
+  if (mcp) rules.push({ capability: "mcp", effect: "ask" });
+  return rules;
+}
+
+function permissionAllows(policy, agentNames, profile) {
+  const { writer, conductorBridge, shell, web } = profile;
+  const rules = [{ capability: "fs_read", match: ["./**"], effect: "allow" }];
+  if (writer || conductorBridge) {
+    // The conductor has no direct write selector, but its children's writes
+    // are evaluated against this parent policy. Keep the bridge workspace-only.
+    rules.push({ capability: "fs_write", match: ["./**"], effect: "allow" });
+  }
+  if (shell) {
+    const commands = writer || conductorBridge
+      ? [...SHELL_ALLOW_COMMANDS, ...SHELL_WRITE_COMMANDS]
+      : SHELL_ALLOW_COMMANDS;
     rules.push({
-      capability: "subagent",
-      match: expandTaskTargets(policy, agentNames),
+      capability: "shell",
+      match: commands,
+      exclude: SHELL_ALLOW_EXCLUDES,
       effect: "allow",
     });
   }
-  return { rules };
+  if (web) {
+    rules.push(
+      { capability: "web_fetch", effect: "allow" },
+      { capability: "web_search", effect: "allow" }
+    );
+  }
+  if (hasTaskAllowlist(policy)) {
+    const targets = expandTaskTargets(policy, agentNames);
+    if (targets.length > 0) {
+      rules.push({
+        capability: "subagent",
+        match: targets,
+        effect: "allow",
+      });
+    }
+  }
+  return rules;
+}
+
+function buildPermissions(policy, agentNames, restrictions, options = {}) {
+  const tools = Array.isArray(options.tools) ? options.tools : [];
+  const hasAny = (selectors) => tools.some((tool) => selectors.has(tool));
+  const profile = {
+    conductorBridge: options.agentName === "orchestra",
+    writer: hasAny(WRITE_SELECTORS) && Boolean(restrictions && !restrictions.denyWrite),
+    shell: hasAny(SHELL_SELECTORS) && !restrictions?.denyShell,
+    web: hasAny(WEB_SELECTORS) && !restrictions?.denyWeb,
+    mcp: hasAny(MCP_SELECTORS) && !restrictions?.denyMcp,
+  };
+  return {
+    rules: [
+      ...permissionGuards(
+        restrictions,
+        profile.conductorBridge,
+        profile.shell,
+        profile.mcp
+      ),
+      ...permissionAllows(policy, agentNames, profile),
+    ],
+  };
 }
 
 function buildPrompt(agent) {
@@ -558,7 +1032,10 @@ function buildAgentConfig(agent, agentNames, existing) {
     tools,
     resources: Array.isArray(current.resources) ? current.resources : [],
     includeMcpJson: true,
-    permissions: buildPermissions(policy, agentNames, restrictions),
+    permissions: buildPermissions(policy, agentNames, restrictions, {
+      agentName: agent.name,
+      tools,
+    }),
   };
 
   const preserveKeys = Object.keys(current)

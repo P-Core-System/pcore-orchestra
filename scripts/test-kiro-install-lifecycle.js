@@ -83,7 +83,58 @@ check("Kiro install has no workspace symlink side effect and uninstall preserves
     "installer does not create a workspace .kiro/agents symlink"
   );
   assert(fs.existsSync(path.join(kiro, "agents", "orchestra.json")));
+  assert(fs.existsSync(path.join(kiro, "agents", "orchestra-planner.json")));
   assert(fs.existsSync(path.join(kiro, "hooks", "orchestra-hooks.json")));
+
+  // Kiro V3 uses generated agent-scoped permissions.rules, not the obsolete
+  // Cursor-style autonomy profiles, YAML selectors, or built-in crew config.
+  for (const legacyPath of [
+    "kiro.yaml",
+    "cli-config.json",
+    "permissions.json",
+    "sandbox.json",
+    path.join("crew", "orchestra-crew.yaml"),
+  ]) {
+    assert(
+      !fs.existsSync(path.join(kiro, legacyPath)),
+      `fresh Kiro V3 install does not create ${legacyPath}`
+    );
+  }
+  assert(
+    !fs.existsSync(path.join(kiro, "crew")),
+    "fresh Kiro V3 install does not create a crew directory"
+  );
+
+  const orchestra = JSON.parse(
+    fs.readFileSync(path.join(kiro, "agents", "orchestra.json"), "utf8")
+  );
+  assert(Array.isArray(orchestra.permissions.rules));
+  assert(
+    !orchestra.permissions.rules.some(
+      (rule) => rule.capability === "all" || rule.effect === "evaluate"
+    ),
+    "generated conductor has no blanket or approve-for-me rule"
+  );
+  assert(!orchestra.tools.includes("write"), "conductor has no direct write tool");
+  assert(
+    orchestra.permissions.rules.some(
+      (rule) =>
+        rule.capability === "fs_write" &&
+        rule.effect === "allow" &&
+        Array.isArray(rule.match) &&
+        rule.match.includes("./**")
+    ),
+    "conductor keeps the workspace-only child write bridge"
+  );
+  const planner = JSON.parse(
+    fs.readFileSync(path.join(kiro, "agents", "orchestra-planner.json"), "utf8")
+  );
+  assert(
+    planner.permissions.rules.some(
+      (rule) => rule.capability === "fs_write" && rule.effect === "deny"
+    ),
+    "read-only planner keeps fs_write deny"
+  );
 
   const hookDoc = JSON.parse(
     fs.readFileSync(path.join(kiro, "hooks", "orchestra-hooks.json"), "utf8")
@@ -119,9 +170,16 @@ check("Kiro install has no workspace symlink side effect and uninstall preserves
   fs.writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
   fs.copyFileSync(settingsPath, `${settingsPath}.bak-20260101`);
 
+  fs.mkdirSync(path.join(kiro, "crew"), { recursive: true });
   fs.writeFileSync(
     path.join(kiro, "crew", "user-crew.yaml"),
     "name: user-owned crew\n"
+  );
+  // Simulate the legacy Orchestra-owned crew file so uninstall cleanup of
+  // pre-V3 installs remains covered now that fresh installs no longer add it.
+  fs.writeFileSync(
+    path.join(kiro, "crew", "orchestra-crew.yaml"),
+    "name: legacy orchestra crew\n"
   );
   fs.mkdirSync(path.join(kiro, "hooks", "state"), { recursive: true });
   fs.writeFileSync(
