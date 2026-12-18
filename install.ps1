@@ -422,7 +422,7 @@ console.log("  Merged hooks.json ->", destPath);
 
   # Merge legacy settings.json hooks and write the current Kiro V3 standalone
   # global hook document (~/.kiro/hooks/orchestra-hooks.json).
-  node (Join-Path $Root "scripts\merge-kiro-settings.js") --kiro-home $KiroDir
+  node (Join-Path $Root "scripts/merge-kiro-settings.js") --kiro-home $KiroDir
 
   # Generate flat Kiro V3 JSON custom agents from the staged Markdown. These
   # agent-scoped permissions.rules are the supported autonomy surface; Kiro's
@@ -442,6 +442,27 @@ console.log("  Merged hooks.json ->", destPath);
 ###############################################################################
 # OpenCode installation
 ###############################################################################
+function Find-GitBash {
+    # Probe common Git for Windows install locations first, then PATH fallback.
+    # Git Bash candidates are checked before the PATH bash fallback.
+    $candidates = @(
+        "${env:ProgramFiles}\Git\bin\bash.exe",
+        "${env:ProgramFiles(x86)}\Git\bin\bash.exe",
+        "C:\Program Files\Git\bin\bash.exe"
+    )
+    foreach ($candidate in $candidates) {
+        if (Test-Path $candidate) {
+            return $candidate
+        }
+    }
+    # PATH bash is the last resort after the Git candidates.
+    $cmd = Get-Command bash -ErrorAction SilentlyContinue
+    if ($cmd) {
+        return $cmd.Source
+    }
+    return $null
+}
+
 function Install-OpenCode {
   Write-Host "==> Installing OpenCode Orchestra to $OpenCodeDir"
 
@@ -452,14 +473,14 @@ function Install-OpenCode {
   # Free-model refresh + dynamic apply (before agent copy + autonomy merge so
   # installed files carry the current light/heavy free-pool assignment).
   Write-Host "==> Free-model refresh + apply"
-  $bashCmd = Get-Command bash -ErrorAction SilentlyContinue
-  if ($bashCmd) {
+  $bashExe = Find-GitBash
+  if ($bashExe) {
     & bash (Join-Path $Root "scripts\update-free-models.sh") --refresh --apply
     if ($LASTEXITCODE -ne 0) {
       Write-Host "WARN free-model refresh/apply failed (offline first-run?) - keeping existing model IDs"
     }
   } else {
-    Write-Host "WARN bash not found - skipping free-model refresh (run update-free-models.sh from Git Bash)"
+    Write-Host "WARN likely WSL, which cannot open D:\ script paths — install Git for Windows / Git Bash, then run update-free-models.sh from Git Bash"
   }
 
   @(
