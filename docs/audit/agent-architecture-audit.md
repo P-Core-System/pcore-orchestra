@@ -1,4 +1,13 @@
 # P-Core Orchestra — Agent System / AI / Tools / MCP Evidence Report
+---
+> **NOTICE (2026-12-16):** This audit is dated and no longer maintained. It has been
+> superseded by `docs/audit/ORCHESTRA_BASELINE.md`, which reflects the current
+> repository state including P0-P4 implementation changes (execution budget,
+ * agent contracts, memory governance, structured execution records, and the
+ * evaluation suite). Use the baseline audit for current truth; keep this file
+> only for historical provenance.
+---
+
 
 **Scope:** local clone of this repo
 **Date:** 2026-10-02 · **Mode:** read-only audit (evidence only, no speculation)

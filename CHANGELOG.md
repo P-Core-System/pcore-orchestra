@@ -10,6 +10,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 > retroactive `v3.7.0` tag was fabricated. Pre-3.7.0 history is thematic and lives
 > in full in `git log` and `docs/index.md` (historical plans and audits).
 
+## [Unreleased]
+
+### Changed
+- **Kiro V3 autonomy now uses the supported permission surface** — both installers generate flat `~/.kiro/agents/<name>.json` files with scoped `permissions.rules` and standalone `hooks/orchestra-hooks.json`, and no longer install legacy Kiro YAML, `cli-config.json`, `permissions.json`, `sandbox.json`, or crew config. Generated rules no longer start with `all`/`allow` or inject `evaluate`: workspace reads/writes, local shell, web research, MCP, and subagent delegation are explicit; installs, network, push, deploy, and system changes are approval-gated; secret and destructive commands are denied. Existing uninstall paths still remove legacy Orchestra-owned files while preserving user config. Kiro's **Approve for me** mode remains account/Region/service controlled and cannot be unlocked by Orchestra; the docs now describe the supported **Accept file changes** (formerly Autopilot) and **Supervised** choices without weakening generated read-only agent restrictions.
+
 ## [3.10.1] - 2026-11-16
 
 ### Added

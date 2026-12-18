@@ -1,4 +1,13 @@
 # HOOKS RUNTIME + STATE/MEMORY AUDIT — `pcore-orchestra`
+---
+> **NOTICE (2026-12-16):** This audit is dated and no longer maintained. It has been
+> superseded by `docs/audit/ORCHESTRA_BASELINE.md`, which reflects the current
+> repository state including P0-P4 implementation changes (execution budget,
+ * agent contracts, memory governance, structured execution records, and the
+ * evaluation suite). Use the baseline audit for current truth; keep this file
+> only for historical provenance.
+---
+
 
 > **Scope**: READ-ONLY architecture audit of this repo (all reads scoped to repo root).
 > **Method note**: `rg` is not installed in the audit shell; equivalent `Select-String` scans

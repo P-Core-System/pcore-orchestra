@@ -62,11 +62,68 @@ read  write  shell  web  @mcp  subagent  subagent/orchestra-planner
 
 `permissions.rules` is the current capability/permission model. It replaces `toolsSettings`; `allowedTools` is a CLI 2.x migration input and `toolAliases` is legacy, so generated V3 configs do not emit those fields. Direct tool IDs such as `invoke_sub_agent`, plus `@builtin` and `*`, are also valid Kiro selectors.
 
-Generated agents do not get a blanket full-trust policy. Source `readonly: true` and `permission.edit: deny` remove the `write` selector and add an `fs_write` deny rule; `permission.bash/shell: deny` similarly removes `shell` and adds a `shell` deny rule. Source task allowlists become explicit `subagent/<name>` tools plus a `subagent` permission rule whose `match` contains bare agent names (for example `"orchestra-planner"`), as required by Kiro's subagent permission schema. Cursor-only capabilities such as `generateImage` and `browser_*` are dropped with a warning.
+Generated agents do not get a blanket `all`/`allow` or `evaluate` rule. Their
+`permissions.rules` explicitly allow workspace reads, workspace writes only for
+writers, local inspection/build/test/lint/typecheck commands, and web research.
+Writers also get local workspace/commit shell commands. Dependency installs,
+remote access, normal push, publish/deploy, process/system changes, and shell
+deletions require approval; secret paths, force-push, hard reset/clean,
+root/home recursive deletion, `mkfs`, device `dd`, `shred`, and fork bombs are
+denied. Kiro's own hardcoded security scope still applies on top.
+Source `readonly: true` and `permission.edit: deny` remove the `write` selector
+and add an `fs_write` deny rule; `permission.bash/shell: deny` similarly removes
+`shell` and adds a `shell` deny rule. Source task allowlists become explicit
+`subagent/<name>` tools plus a `subagent` permission rule whose `match` contains
+bare agent names (for example `"orchestra-planner"`), as required by Kiro's
+subagent permission schema. Cursor-only capabilities such as `generateImage`
+and `browser_*` are dropped with a warning.
 
-Kiro's subagent rules also mean the parent session's policy must allow the child tool calls; generated agents retain an `all` allow baseline plus the source restrictions rather than relying on prompts for enforcement.
+Kiro's subagent rules also mean the parent session's policy must allow the child
+tool calls. The conductor therefore carries a workspace-only `fs_write` allow,
+child-compatible shell allows, and its explicit subagent allow while retaining
+no direct `write` selector. Read-only phase agents keep their `fs_write` deny.
+The generated profile does not set `evaluate`; that effect belongs to Kiro's
+account/Region-controlled **Approve for me** preset, not to this repository.
 
 References: [configuration reference](https://kiro.dev/docs/custom-agents/configuration-reference/), [creating custom agents](https://kiro.dev/docs/custom-agents/creating/), [examples](https://kiro.dev/docs/custom-agents/examples/), [subagents](https://kiro.dev/docs/custom-agents/subagents/), [tools](https://kiro.dev/docs/tools/), [permissions](https://kiro.dev/docs/permissions/), and [troubleshooting](https://kiro.dev/docs/custom-agents/troubleshooting/).
+
+#### Kiro autonomy and Approve for me
+
+Kiro can report:
+
+```text
+Kiro couldn't approve. Approve for me isn't available for your account or region yet.
+```
+
+**Approve for me** is Kiro's model-approved permission mode. It is offered only
+in sessions where Kiro makes it available, and availability is controlled by
+the Kiro account, Region, and service. This repository contains no Kiro IDE or
+Kiro service source, and no Orchestra installer, custom agent, hook, or local
+YAML/JSON profile can unlock or bypass that entitlement. Do not install a global
+allow-all `~/.kiro/settings/permissions.yaml` profile as a workaround. See
+[Kiro permissions: Approve for me](https://kiro.dev/docs/permissions/#approve-for-me)
+and [Kiro IDE chat: Autopilot](https://kiro.dev/docs/ide/chat/autopilot/).
+
+The supported local path is:
+
+1. Start the generated `orchestra` custom agent (`kiro-cli chat --agent orchestra`
+   or select it in Kiro chat).
+2. If Kiro does not offer **Approve for me**, choose **Accept file changes**
+   (formerly **Autopilot**) when unattended file edits are desired. Choose
+   **Supervised** when each change should be reviewed instead.
+3. Keep the generated agent's `permissions.rules` in force. They provide the
+   scoped tool allow/deny policy, including subagent delegation; they do not
+   change the Kiro account/Region entitlement for a different approval mode.
+4. For Kiro CLI V3, use the generated custom agent's permission rules for normal
+   operation. Use `--trust-all-tools` only when the user explicitly accepts that
+   broader scope for the invocation.
+
+`Accept file changes` is not the same feature as **Approve for me** and does not
+enable it. Read-only generated agents retain their `write` selector removal and
+`fs_write` deny rule, plus `shell` removal/deny where required; changing the
+session approval mode must not be treated as permission to weaken those rules.
+Orchestra does not install the obsolete `kiro.yaml`, `cli-config.json`,
+`permissions.json`, `sandbox.json`, or crew configuration into Kiro home.
 
 #### Kiro hooks: standalone V3 plus legacy compatibility
 
@@ -141,7 +198,7 @@ and no smoke file is created; and live `SubagentStop` bookkeeping plus
 missing-token `decision:"block"` continuation works. Do not mark this gate
 passed from static test output.
 
-Uninstall is ownership-scoped: it removes generated orchestra agents, hook scripts, standalone `hooks/orchestra-hooks.json`, and `crew/orchestra-crew.yaml`, but preserves user `settings.json` entries, custom hooks/crew files, `hooks/state/orchestra.json` runtime history, and user files inside bundle-named agent category directories. Only root Markdown that the old installer actually placed and source-mapped legacy nested agent files are removed; category directories are left in place.
+Uninstall is ownership-scoped: it removes generated orchestra agents, hook scripts, standalone `hooks/orchestra-hooks.json`, and legacy `crew/orchestra-crew.yaml`, but preserves user `settings.json` entries, custom hooks/crew files, `hooks/state/orchestra.json` runtime history, and user files inside bundle-named agent category directories. Only root Markdown that the old installer actually placed and source-mapped legacy nested agent files are removed; category directories are left in place.
 
 Kiro prompt/session plain output is selected only by explicit `PCORE_HOOK_HOST=kiro`, an installed `.kiro` hook path, or `orchestra-hooks.json` beside the hook. Process-wide `KIRO_CONFIG_DIR` and `USER_PROMPT` are payload/installer inputs, not host evidence, so Cursor and Qoder hooks keep their normal JSON envelope when those variables are set.
 

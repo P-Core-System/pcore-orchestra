@@ -1,4 +1,13 @@
 # P-Core Orchestra — Deep Architecture & Workflow Audit (Master Report)
+---
+> **NOTICE (2026-12-16):** This audit is dated and no longer maintained. It has been
+> superseded by `docs/audit/ORCHESTRA_BASELINE.md`, which reflects the current
+> repository state including P0-P4 implementation changes (execution budget,
+ * agent contracts, memory governance, structured execution records, and the
+ * evaluation suite). Use the baseline audit for current truth; keep this file
+> only for historical provenance.
+---
+
 
 > **Date:** 2026-10-02 · **Repo:** `github.com/P-Core-System/pcore-orchestra` (local clone, branch `main` @ `2faf3fb`, clean tree before audit)
 > **Method:** Four parallel specialist inspections (runtime/state, agents/AI/MCP, docs-vs-code/tests/git, security/observability/async) plus direct verification reads by the conductor. Every claim below cites an evidence file, a source file, or a command output. No feature is credited because documentation mentions it.

@@ -34,6 +34,14 @@ Start with the [README](../README.md) for install and quick start, then:
 | [master-engineering-prompt.md](master-engineering-prompt.md) | Master engineering & verification implementation prompt |
 | [opencode.json.example](opencode.json.example) | Reference OpenCode V2 config for an orchestra install |
 
+## Current baseline audit
+
+`docs/audit/ORCHESTRA_BASELINE.md` — evidence-based repository baseline audit
+covering current architecture, capabilities, strengths, technical debt, security
+concerns (S-01→S-21), performance issues, cost-control weaknesses, missing
+capabilities vs. the 9-phase Master Prompt framework, and recommended priorities
+(P0-P5). This is the living replacement for the dated audit artifacts below.
+
 ## Historical artifacts (dated — not maintained)
 
 `audit/` and `plans/` freeze point-in-time reviews and implementation plans from specific

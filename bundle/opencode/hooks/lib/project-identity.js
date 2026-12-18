@@ -98,6 +98,51 @@ const DEFAULT_PROJECT_IDENTITY = {
     rto_minutes: 120,
     plan: "",
   },
+  orchestra: {
+    route: "core",
+    max_iterations: 8,
+    plan_only: false,
+    token_budgets: {
+      planner: 10000,
+      implementer: 30000,
+      verifier: 15000,
+      reviewer: 8000,
+      cycle: 63000,
+    },
+    budget: {
+      task: {
+        max_duration_ms: 1800000,
+        max_iterations: 8,
+        max_tool_calls: 200,
+        max_model_calls: 60,
+        max_tokens: 200000,
+        max_est_cost_usd: 5.00,
+        max_parallel_agents: 4,
+        max_retry_attempts: 3,
+      },
+      agent: {
+        max_duration_ms: 900000,
+        max_iterations: 3,
+        max_tool_calls: 50,
+        max_model_calls: 20,
+        max_tokens: 50000,
+        max_est_cost_usd: 2.00,
+        max_parallel_agents: 1,
+        max_retry_attempts: 2,
+      },
+      model: {
+        max_model_calls_per_hour: 120,
+        max_tokens_per_hour: 500000,
+        max_est_cost_usd_per_hour: 10.00,
+      },
+      project: {
+        max_est_cost_usd_per_day: 50.00,
+        max_est_cost_usd_per_month: 500.00,
+        max_tool_calls_per_day: 2000,
+        max_model_calls_per_day: 600,
+      },
+    },
+  },
   _pcore: {
     version: PCORE_MANAGED_VERSION,
     initialized: null,
@@ -377,6 +422,65 @@ function loadProjectIdentity(rootDir) {
   } catch (e) {
     return null;
   }
+}
+
+/**
+ * Load budget overrides from project.yaml's orchestra.budget section.
+ * Returns a partial budget config that overrides defaults, or null if none.
+ * @param {string} rootDir - project root directory
+ * @returns {object|null} { task?, agent?, model?, project? } budget overrides or null
+ */
+function loadProjectBudgetOverrides(rootDir) {
+  const identity = loadProjectIdentity(rootDir);
+  if (!identity || !identity.orchestra || !identity.orchestra.budget) return null;
+
+  const budget = identity.orchestra.budget;
+  const overrides = {};
+
+  if (budget.task && typeof budget.task === "object") {
+    overrides.task = {};
+    const t = budget.task;
+    if (t.max_duration_ms != null) overrides.task.maxDurationMs = Number(t.max_duration_ms);
+    if (t.max_iterations != null) overrides.task.maxIterations = Number(t.max_iterations);
+    if (t.max_tool_calls != null) overrides.task.maxToolCalls = Number(t.max_tool_calls);
+    if (t.max_model_calls != null) overrides.task.maxModelCalls = Number(t.max_model_calls);
+    if (t.max_tokens != null) overrides.task.maxTokens = Number(t.max_tokens);
+    if (t.max_est_cost_usd != null) overrides.task.maxEstCostUsd = Number(t.max_est_cost_usd);
+    if (t.max_parallel_agents != null) overrides.task.maxParallelAgents = Number(t.max_parallel_agents);
+    if (t.max_retry_attempts != null) overrides.task.maxRetryAttempts = Number(t.max_retry_attempts);
+  }
+
+  if (budget.agent && typeof budget.agent === "object") {
+    overrides.agent = {};
+    const a = budget.agent;
+    if (a.max_duration_ms != null) overrides.agent.maxDurationMs = Number(a.max_duration_ms);
+    if (a.max_iterations != null) overrides.agent.maxIterations = Number(a.max_iterations);
+    if (a.max_tool_calls != null) overrides.agent.maxToolCalls = Number(a.max_tool_calls);
+    if (a.max_model_calls != null) overrides.agent.maxModelCalls = Number(a.max_model_calls);
+    if (a.max_tokens != null) overrides.agent.maxTokens = Number(a.max_tokens);
+    if (a.max_est_cost_usd != null) overrides.agent.maxEstCostUsd = Number(a.max_est_cost_usd);
+    if (a.max_parallel_agents != null) overrides.agent.maxParallelAgents = Number(a.max_parallel_agents);
+    if (a.max_retry_attempts != null) overrides.agent.maxRetryAttempts = Number(a.max_retry_attempts);
+  }
+
+  if (budget.model && typeof budget.model === "object") {
+    overrides.model = {};
+    const m = budget.model;
+    if (m.max_model_calls_per_hour != null) overrides.model.maxModelCallsPerHour = Number(m.max_model_calls_per_hour);
+    if (m.max_tokens_per_hour != null) overrides.model.maxTokensPerHour = Number(m.max_tokens_per_hour);
+    if (m.max_est_cost_usd_per_hour != null) overrides.model.maxEstCostUsdPerHour = Number(m.max_est_cost_usd_per_hour);
+  }
+
+  if (budget.project && typeof budget.project === "object") {
+    overrides.project = {};
+    const p = budget.project;
+    if (p.max_est_cost_usd_per_day != null) overrides.project.maxEstCostUsdPerDay = Number(p.max_est_cost_usd_per_day);
+    if (p.max_est_cost_usd_per_month != null) overrides.project.maxEstCostUsdPerMonth = Number(p.max_est_cost_usd_per_month);
+    if (p.max_tool_calls_per_day != null) overrides.project.maxToolCallsPerDay = Number(p.max_tool_calls_per_day);
+    if (p.max_model_calls_per_day != null) overrides.project.maxModelCallsPerDay = Number(p.max_model_calls_per_day);
+  }
+
+  return Object.keys(overrides).length > 0 ? overrides : null;
 }
 
 function deepMerge(target, source) {
@@ -694,6 +798,7 @@ module.exports = {
   parseSimpleYaml,
   findProjectIdentity,
   loadProjectIdentity,
+  loadProjectBudgetOverrides,
   saveProjectIdentity,
   validateProjectIdentity,
   identityToState,

@@ -26,9 +26,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 PS1="$ROOT/install.ps1"
 SH="$ROOT/install.sh"
+GENERATOR="$ROOT/scripts/generate-kiro-agent-configs.js"
 
 [[ -f "$PS1" ]] || { echo "FAIL: install.ps1 not found at $PS1"; exit 1; }
 [[ -f "$SH"  ]] || { echo "FAIL: install.sh not found at $SH"; exit 1; }
+[[ -f "$GENERATOR" ]] || { echo "FAIL: Kiro generator not found at $GENERATOR"; exit 1; }
 
 # has <file> <fixed-string> — literal substring present
 has()  { grep -qF -- "$2" "$1"; }
@@ -233,6 +235,11 @@ has "$PS1" 'node (Join-Path $Root "scripts\generate-kiro-agent-configs.js") $Kir
   && ok "kiro ps1: invokes the shared Node generator"
   || bad "kiro ps1: shared Node generator call missing"
 
+lacks "$GENERATOR" 'capability: "all"' \
+  && lacks "$GENERATOR" 'effect: "evaluate"' \
+  && ok "kiro generator: no blanket allow or approve-for-me evaluate rule"
+  || bad "kiro generator: blanket allow or evaluate rule remains"
+
 has "$SH" 'orchestra-agent-src' \
   && has "$PS1" 'orchestra-agent-src' \
   && ok "kiro: both installers stage Markdown outside agents/"
@@ -243,12 +250,37 @@ lacks "$SH" 'generate-kiro-agent-configs.py' \
   && ok "kiro: old Python generator path is gone from both installers"
   || bad "kiro: an installer still references the old Python generator"
 
-kiro_sh_fn="$(awk '/^install_kiro\(\)/{f=1} f{print} f&&/^}/{exit}' "$SH")"
+kiro_sh_fn="$(awk '/^install_kiro\(\)/{f=1} f{print} /^# OpenCode installation$/{f=0}' "$SH")"
+kiro_ps1_fn="$(awk '/^function Install-Kiro/{f=1} f{print} /^# OpenCode installation$/{f=0}' "$PS1")"
 if printf '%s' "$kiro_sh_fn" | grep -qF 'python3'; then
   bad "kiro sh: python3 dependency remains in install_kiro"
 else
   ok "kiro sh: no python3 dependency"
 fi
+
+for tok in 'scripts/merge-kiro-settings.js' 'generate-kiro-agent-configs.js'; do
+  printf '%s' "$kiro_sh_fn" | grep -qF -- "$tok" \
+    && ok "kiro sh: install_kiro invokes $tok"
+    || bad "kiro sh: install_kiro does not invoke $tok"
+
+  printf '%s' "$kiro_ps1_fn" | grep -qF -- "$tok" \
+    && ok "kiro ps1: Install-Kiro invokes $tok"
+    || bad "kiro ps1: Install-Kiro does not invoke $tok"
+done
+
+for tok in 'merge-autonomy-config.js' 'kiro.yaml' 'cli-config.json' 'permissions.json' 'sandbox.json' 'orchestra-crew.yaml'; do
+  if printf '%s' "$kiro_sh_fn" | grep -qF -- "$tok"; then
+    bad "kiro sh: install_kiro still installs legacy $tok"
+  else
+    ok "kiro sh: install_kiro omits legacy $tok"
+  fi
+
+  if printf '%s' "$kiro_ps1_fn" | grep -qF -- "$tok"; then
+    bad "kiro ps1: Install-Kiro still installs legacy $tok"
+  else
+    ok "kiro ps1: Install-Kiro omits legacy $tok"
+  fi
+done
 
 lacks "$PS1" 'Generate agent JSON configs for Kiro selector' \
   && lacks "$PS1" 'ConvertTo-Json -Depth 10 | Set-Content $jsonPath' \

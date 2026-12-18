@@ -99,15 +99,15 @@ AI coding-agent orchestration platform.
 
 ---
 
-## P5 — Developer Experience and Advanced Capabilities (Planned)
+## P5 — Developer Experience and Advanced Capabilities (Partially Complete)
 
-| Item | Status |
-|------|--------|
-| Consolidate duplicate abstractions (team-claims/discussions, session-claims/conductor-state) | Not started |
-| Five host merge scripts consolidation | Not started |
-| Documentation sync (update dated audit artifacts) | Not started |
-| Advanced UI for Studio | Not started |
-| API for external orchestration control | Not started |
+| Item | Status | Notes |
+|------|--------|-------|
+| Documentation sync (update dated audit artifacts) | ✅ Complete | Deprecation notices added to all 5 dated audit artifacts; docs/index.md references ORCHESTRA_BASELINE.md |
+| Consolidate duplicate abstractions (team-claims/discussions, session-claims/conductor-state) | 📋 Analyzed | team-discussions.js/team-discussion.js and team-claims.js/session-claims.js are already layered (SQLite primary + JSON fallback) — intentional design, not accidental duplication. session-claims.js and conductor-state.js have different domains. Not consolidatable without breaking changes. |
+| Five host merge scripts consolidation | 📋 Analyzed | ~1600 lines across 6 scripts with host-specific adapters (Kiro flat V3 JSON, Codex TOML, Claude/Qoder settings.json merge, OpenCode autonomy.json). Consolidation would be a significant refactor — documented as future opportunity. |
+| Advanced UI for Studio | Not started | |
+| API for external orchestration control | Not started | |
 
 ---
 
