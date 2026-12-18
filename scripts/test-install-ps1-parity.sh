@@ -228,26 +228,26 @@ fi
 # Kiro V3 agent generation — shared Node generator, no Python/inline stubs
 # ---------------------------------------------------------------------------
 has "$SH" 'node "$ROOT/scripts/generate-kiro-agent-configs.js" "$KIRO" --source "$KIRO_AGENT_SRC"' \
-  && ok "kiro sh: invokes the shared Node generator"
+  && ok "kiro sh: invokes the shared Node generator" \
   || bad "kiro sh: shared Node generator call missing"
 
 has "$PS1" 'node (Join-Path $Root "scripts\generate-kiro-agent-configs.js") $KiroDir --source $agentSrc' \
-  && ok "kiro ps1: invokes the shared Node generator"
+  && ok "kiro ps1: invokes the shared Node generator" \
   || bad "kiro ps1: shared Node generator call missing"
 
 lacks "$GENERATOR" 'capability: "all"' \
   && lacks "$GENERATOR" 'effect: "evaluate"' \
-  && ok "kiro generator: no blanket allow or approve-for-me evaluate rule"
+  && ok "kiro generator: no blanket allow or approve-for-me evaluate rule" \
   || bad "kiro generator: blanket allow or evaluate rule remains"
 
 has "$SH" 'orchestra-agent-src' \
   && has "$PS1" 'orchestra-agent-src' \
-  && ok "kiro: both installers stage Markdown outside agents/"
+  && ok "kiro: both installers stage Markdown outside agents/" \
   || bad "kiro: staging path missing from one or both installers"
 
 lacks "$SH" 'generate-kiro-agent-configs.py' \
   && lacks "$PS1" 'generate-kiro-agent-configs.py' \
-  && ok "kiro: old Python generator path is gone from both installers"
+  && ok "kiro: old Python generator path is gone from both installers" \
   || bad "kiro: an installer still references the old Python generator"
 
 kiro_sh_fn="$(awk '/^install_kiro\(\)/{f=1} f{print} /^# OpenCode installation$/{f=0}' "$SH")"
@@ -260,11 +260,11 @@ fi
 
 for tok in 'scripts/merge-kiro-settings.js' 'generate-kiro-agent-configs.js'; do
   printf '%s' "$kiro_sh_fn" | grep -qF -- "$tok" \
-    && ok "kiro sh: install_kiro invokes $tok"
+    && ok "kiro sh: install_kiro invokes $tok" \
     || bad "kiro sh: install_kiro does not invoke $tok"
 
   printf '%s' "$kiro_ps1_fn" | grep -qF -- "$tok" \
-    && ok "kiro ps1: Install-Kiro invokes $tok"
+    && ok "kiro ps1: Install-Kiro invokes $tok" \
     || bad "kiro ps1: Install-Kiro does not invoke $tok"
 done
 
@@ -284,19 +284,19 @@ done
 
 lacks "$PS1" 'Generate agent JSON configs for Kiro selector' \
   && lacks "$PS1" 'ConvertTo-Json -Depth 10 | Set-Content $jsonPath' \
-  && ok "kiro ps1: legacy inline JSON generator is gone"
+  && ok "kiro ps1: legacy inline JSON generator is gone" \
   || bad "kiro ps1: legacy inline JSON generator remains"
 
 lacks "$SH" 'ln -s "$KIRO/agents"' \
   && lacks "$SH" 'Auto-create workspace symlink' \
-  && ok "kiro sh: no workspace .kiro/agents symlink side effect"
+  && ok "kiro sh: no workspace .kiro/agents symlink side effect" \
   || bad "kiro sh: workspace symlink creation still present"
 
 has "$SH" 'strip_kiro_settings_hooks' \
   && lacks "$SH" 'rm -f "$KIRO/settings.json"' \
   && lacks "$SH" 'rm -rf "$KIRO/crew"' \
   && has "$SH" 'rm -f "$KIRO/crew/orchestra-crew.yaml"' \
-  && ok "kiro sh: uninstall preserves user settings and crew files"
+  && ok "kiro sh: uninstall preserves user settings and crew files" \
   || bad "kiro sh: uninstall still deletes user settings or crew"
 
 echo ""
