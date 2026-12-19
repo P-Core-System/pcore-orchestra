@@ -323,6 +323,8 @@ function recordPhaseTokens(state, input, subagentType) {
     timestamp: new Date().toISOString(),
     duration_ms: durationMs,
     output_chars: outputText.length,
+    input_tokens: reported?.prompt_tokens ?? 0,
+    output_tokens: reported?.completion_tokens ?? outputEst,
     estimated_tokens: phaseTokens,
     reported: reported || null,
     cache_read_tokens: cacheRead,
