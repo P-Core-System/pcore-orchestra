@@ -152,6 +152,12 @@ if [[ "$UNINSTALL" -eq 0 ]]; then
       echo "ERROR: Node.js 18+ required, found $(node --version 2>/dev/null)."
       exit 1
     fi
+    # #20: node:sqlite hybrid recall needs Node >= 22.5. Older Node falls
+    # back to JSON-only recall silently, so warn instead of failing.
+    _NODE_MINOR="$(node -p 'process.versions.node.split(".")[1]' 2>/dev/null || echo 0)"
+    if [[ "$_NODE_MAJOR" -lt 22 ]] || [[ "$_NODE_MAJOR" -eq 22 && "$_NODE_MINOR" -lt 5 ]]; then
+      echo "WARN: Node $(node --version 2>/dev/null) < 22.5 — hybrid memory recall disabled (node:sqlite needs Node 22.5+); recall stays JSON-only."
+    fi
   fi
 
   if [[ "$DRY_RUN" -eq 0 ]]; then
