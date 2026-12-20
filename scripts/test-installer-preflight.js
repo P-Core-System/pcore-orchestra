@@ -6,6 +6,7 @@
  * Runs install.sh in a scratch HOME so it never touches the real global config.
  * Asserts:
  *   - Node version >= 18 is enforced (real install errors on old node)
+ *   - Node < 22.5 prints a "hybrid memory recall disabled" warning (both installers)
  *   - --dry-run prints what would be installed without touching files
  *   - --dry-run exits 0
  */
@@ -47,6 +48,19 @@ check("#20: real install errors when Node < 18", () => {
   assert(src.includes("if [[ \"$_NODE_MAJOR\" -lt 18 ]]"), "Node < 18 error branch missing");
   assert(src.includes("Node.js 18+ required"), "Node 18+ error message missing");
   fs.rmSync(scratch, { recursive: true, force: true });
+});
+
+check("#20: install.sh warns (not fails) when Node < 22.5", () => {
+  const src = fs.readFileSync(INSTALL_SH, "utf8");
+  assert(src.includes("_NODE_MINOR"), "Node minor-version probe missing in install.sh");
+  assert(src.includes("hybrid memory recall disabled"), "Node < 22.5 warning message missing in install.sh");
+});
+
+check("#20: install.ps1 checks the Node version and warns < 22.5", () => {
+  const src = fs.readFileSync(path.join(ROOT, "install.ps1"), "utf8");
+  assert(src.includes("process.versions.node"), "Node version probe missing in install.ps1");
+  assert(src.includes("-lt 18"), "Node < 18 error branch missing in install.ps1");
+  assert(src.includes("hybrid memory recall disabled"), "Node < 22.5 warning message missing in install.ps1");
 });
 
 check("#20: dry-run proceeds without Node (warns, does not error)", () => {

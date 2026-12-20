@@ -75,6 +75,31 @@ Write-Host "====================================================================
 Write-Host ""
 
 ###############################################################################
+# Node version preflight (#20): fail on < 18, warn on < 22.5 (node:sqlite
+# hybrid recall needs Node 22.5+; older Node falls back to JSON-only recall).
+# Mirrors the install.sh preflight.
+###############################################################################
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+  if ($DryRun) {
+    Write-Warning "node not found — dry run proceeds, but a real install needs Node.js 18+."
+  } else {
+    Write-Error "Node.js 18+ required. Install from https://nodejs.org"
+  }
+} else {
+  $nodeVersion = (& node -p "process.versions.node" 2>$null)
+  if ($nodeVersion) {
+    $nodeParts = $nodeVersion.Split('.')
+    $nodeMajor = [int]$nodeParts[0]
+    $nodeMinor = if ($nodeParts.Length -gt 1) { [int]$nodeParts[1] } else { 0 }
+    if ($nodeMajor -lt 18) {
+      Write-Error "Node.js 18+ required, found v$nodeVersion."
+    } elseif ($nodeMajor -lt 22 -or ($nodeMajor -eq 22 -and $nodeMinor -lt 5)) {
+      Write-Warning "Node v$nodeVersion < 22.5 — hybrid memory recall disabled (node:sqlite needs Node 22.5+); recall stays JSON-only."
+    }
+  }
+}
+
+###############################################################################
 # MCP launcher (#16/#18) — installed as <host>\hooks\lib\mcp-server.js
 ###############################################################################
 # Node resolves the bare specifier "@modelcontextprotocol/sdk/…" only by walking
