@@ -59,7 +59,7 @@ if (fs.existsSync(studioPkgPath)) {
   assert(pkg.dependencies?.react === '^19.3.1', 'react ^19.3.1');
   assert(pkg.dependencies?.['react-dom'] === '^19.3.1', 'react-dom ^19.3.1');
   assert(pkg.devDependencies?.typescript === '^7.0.2', 'typescript ^7.0.2');
-  assert(pkg.devDependencies?.vite === '^8.3.5', 'vite ^8.3.5');
+  assert(pkg.devDependencies?.vite === '^8.4.4', 'vite ^8.4.4');
   assert(pkg.devDependencies?.tailwindcss === '^4.3.3', 'tailwindcss ^4.3.3');
   assert(pkg.devDependencies?.postcss === '^8.5.31', 'postcss ^8.5.31');
   assert(pkg.devDependencies?.autoprefixer === '^10.6.1', 'autoprefixer ^10.6.1');
