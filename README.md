@@ -68,6 +68,17 @@ Orchestra auto-runs: **planner → implementer → verifier → reviewer**.
 | Git | 2.x | Version control |
 | Python 3 | Optional | Only for `ui-ux-pro-max` / design-system `search.py` scripts - not required for orchestra hooks or Kiro agent generation |
 
+### Per-host support
+
+| Host | Ambient loop | Conductor spawn | Hooks | Skills | Installer flag | Notes |
+|------|-------------|-----------------|-------|--------|---------------|-------|
+| Cursor | ✅ | ✅ (`Task`) | ✅ | ✅ | `--cursor` | IDE Agent mode + CLI |
+| OpenCode CLI | ✅ | ✅ (ambient plugin) | ✅ | ✅ | `--opencode` | V2 required; V1 (`opencode-ai`) cannot run orchestra |
+| Qoder CLI | ✅ | ✅ (`Agent`) | ✅ | ✅ | `--qoder` | Settings.json merge, PascalCase events |
+| Claude Code | ✅ | ✅ (`Agent`) | ✅ | ✅ | `--claude` | `SubagentStop` decision:block + reason |
+| Codex CLI | ✅ | ✅ (`spawn_agent`) | — | ✅ | `--codex` | Hooks stay unwired (`features.hooks` gated) |
+| Kiro IDE / CLI | ✅ | ✅ (`invoke_sub_agent`) | ✅ | ✅ | `--kiro` | Flat V3 JSON agents; Approve for me is account/Region controlled |
+
 Install also vendors UI skills (`ui-ux-pro-max`, `brand`, `design-system`, `ui-styling`, `web-design-master`) into `~/.cursor/skills` and links them under `~/.agents/skills`. See `THIRD_PARTY.md`.
 
 ---
@@ -174,7 +185,7 @@ User: "fix the login bug"
 ```
 ~/.qoder/
 ├── hooks/                    # 8 hook commands (shared with Cursor; lib/io.js normalizes agent_type)
-├── agents/                   # 161 converted files (core + specialists + spawn matrix)
+├── agents/                   # 160 converted files (core + specialists) + 1 spawn-matrix reference
 ├── skills/orchestra-loop/    # orchestration skill
 ├── ORCHESTRA.md              # entry doc
 └── settings.json             # hooks merged under SessionStart/UserPromptSubmit/SubagentStop/Stop
@@ -333,8 +344,13 @@ orchestra-studio enable-autostart   # enable autostart on login (systemd/launchd
 orchestra-studio disable-autostart  # disable autostart
 orchestra-studio --foreground       # run server directly (dev mode)
 
+# Or bypass the service and serve the built SPA by hand:
+npx serve -l 0 ~/.local/share/orchestra-studio/dist
+```
+
 The service runs on **http://localhost:3110** by default (`install.sh --studio`
-installs it with `--port 3110`).
+installs it with `--port 3110`); the manual `npx serve` fallback picks its own
+port and prints it.
 
 ### Studio Features
 
