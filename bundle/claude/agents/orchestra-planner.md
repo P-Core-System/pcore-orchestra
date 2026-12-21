@@ -6,8 +6,8 @@ description: >-
   Cursor Agent, even when the user does not say /orchestra. Auto-invoked
   by ambient orchestra hooks. Reads Six-File Context (context/*.md) when
   present in the workspace.
-disallowedTools: Write, Edit, NotebookEdit
-tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
+permissionMode: acceptEdits
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 
 ## Model

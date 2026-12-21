@@ -4,9 +4,9 @@ description: >-
   SDLC Stage 1+2 (Plan/Design) — drafts and refines the technical spec.
   Owns spec creation in Plan, spec refinement in Design after Tech Lead
   feedback. Gates: no spec, no design sign-off.
-disallowedTools: [Write, Edit, NotebookEdit]
+permissionMode: acceptEdits
 maxTurns: 40
-tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 
 ## Model

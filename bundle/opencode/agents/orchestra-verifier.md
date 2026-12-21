@@ -2,7 +2,7 @@
 name: orchestra-verifier
 description: >-
   Orchestra phase 3 — run tests, linters, and smoke checks. Use after
-  implementation. Full tool access. Auto-chained by ambient orchestra hooks. Uses
+  implementation. Auto-chained by ambient orchestra hooks. Uses
   ai-workflow-rules.md verification checklist when present in the target
   project. Use proactively when this specialist's phase is active.
 mode: subagent
