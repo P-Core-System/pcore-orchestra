@@ -599,9 +599,9 @@
       "id": "ai-trigger",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
-        "readonly": true,
-        "permissionMode": null,
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
         "model": null,
         "effort": null
       },
@@ -734,9 +734,9 @@
       "id": "architect",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
-        "readonly": true,
-        "permissionMode": null,
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
         "model": null,
         "effort": null
       },
@@ -781,9 +781,9 @@
       "id": "auto-retry",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
-        "readonly": true,
-        "permissionMode": null,
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
         "model": null,
         "effort": null
       },
@@ -1624,9 +1624,9 @@
       "id": "engineer",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
-        "readonly": true,
-        "permissionMode": null,
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
         "model": null,
         "effort": null
       },
@@ -2365,9 +2365,9 @@
       "id": "on-call-engineer",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
-        "readonly": true,
-        "permissionMode": null,
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
         "model": null,
         "effort": null
       },
@@ -2446,9 +2446,9 @@
       "id": "orchestra-planner",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
-        "readonly": true,
-        "permissionMode": null,
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
         "model": null,
         "effort": null
       },
@@ -2472,9 +2472,9 @@
       "id": "orchestra-reviewer",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
-        "readonly": true,
-        "permissionMode": null,
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
         "model": null,
         "effort": null
       },
@@ -2496,9 +2496,9 @@
       "id": "orchestra-verifier",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
-        "readonly": true,
-        "permissionMode": null,
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
         "model": null,
         "effort": null
       },
@@ -2796,9 +2796,9 @@
       "id": "product-owner",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
-        "readonly": true,
-        "permissionMode": null,
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
         "model": null,
         "effort": null
       },
@@ -2986,9 +2986,9 @@
       "id": "release-agent",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
-        "readonly": true,
-        "permissionMode": null,
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
         "model": null,
         "effort": null
       },
@@ -3003,9 +3003,9 @@
       "id": "release-manager",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
-        "readonly": true,
-        "permissionMode": null,
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
         "model": null,
         "effort": null
       },
@@ -3048,9 +3048,9 @@
       "id": "review-agent",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
-        "readonly": true,
-        "permissionMode": null,
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
         "model": null,
         "effort": null
       },
@@ -3365,9 +3365,9 @@
       "id": "sre-agent",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
-        "readonly": true,
-        "permissionMode": null,
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
         "model": null,
         "effort": null
       },
@@ -3382,9 +3382,9 @@
       "id": "sre-agent-2",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
-        "readonly": true,
-        "permissionMode": null,
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
         "model": null,
         "effort": null
       },
@@ -3540,9 +3540,9 @@
       "id": "tech-lead",
       "category": "root",
       "capabilities": {
-        "tools": "Bash, Read, Grep, Glob, WebFetch, WebSearch",
-        "readonly": true,
-        "permissionMode": null,
+        "tools": "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch",
+        "readonly": false,
+        "permissionMode": "acceptEdits",
         "model": null,
         "effort": null
       },
