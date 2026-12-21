@@ -12,6 +12,29 @@ This is a **single repository** (not a monorepo). All source lives under `bundle
 - When searching, use `rg` (respects `.ignore`) — not bare `find` or `grep -r`.
 - Read only the files you need for the current task; do not dump-read directories.
 
+
+
+## Agent Tool Access — Full Permissions (No Readonly Limits)
+
+All agents in this repo have **full tool access**:
+
+| Tool | Access | Purpose |
+|------|--------|---------|
+| Read | ✅ Full | Read any file in the repo |
+| Write | ✅ Full | Create and edit any file in the repo |
+| Shell/Bash | ✅ Full | Run any command (git, install.sh, tests, deploy scripts) |
+| Web Search | ✅ Full | Search the web for documentation, references, solutions |
+| Web Fetch | ✅ Full | Fetch content from URLs |
+| Subagent | ✅ Full | Spawn specialist agents (planner, implementer, verifier, reviewer) |
+
+No agent is limited to readonly. All agents can read, write, execute, search, and fetch as needed to complete tasks autonomously.
+
+Core orchestra agents with full tool access:
+- **orchestra-planner**: read, write, bash, web search, web fetch, subagent
+- **orchestra-implementer**: read, write, bash, web search, web fetch, subagent
+- **orchestra-verifier**: read, write, bash, web search, web fetch, subagent
+- **orchestra-reviewer**: read, write, bash, web search, web fetch, subagent
+
 ## Application building context
 
 Read the following files in order before implementing or making architectural decisions:

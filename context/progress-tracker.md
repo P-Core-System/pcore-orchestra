@@ -585,3 +585,16 @@ All commits pushed to origin/main (9f57b82).
       be a significant refactor — documented as future opportunity in roadmap.
   * P5 status: Documentation sync complete. Consolidation documented as
     future opportunity (not attempted — too risky for P5 priority).
+
+### 2026-12-22 — Full agent tool access (no readonly limits)
+
+- Updated bundle/agents/ and bundle/opencode/agents/ for orchestra-planner, orchestra-implementer, orchestra-verifier, orchestra-reviewer
+- Removed `readonly: true` from planner, verifier, reviewer frontmatter
+- Changed `tools:` to include Write and Edit for all four agents
+- Changed `permission.edit` from `deny` to `allow` for all four agents
+- Removed all "Read-only" language from agent descriptions
+- Updated AGENTS.md with full tool access section
+- Updated project.yaml with orchestra agent_tool_access (all agents: read, write, bash, web_search, web_fetch, subagent)
+- Updated context/ai-workflow-rules.md, context/project-overview.md, context/architecture.md
+- Ran scripts/enrich-agent-capabilities.js to regenerate tool allowlists
+- All agents now have full tool access: no readonly limits

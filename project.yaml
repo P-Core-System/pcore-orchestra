@@ -1,4 +1,3 @@
-# P-Core Orchestra — project identity (dogfood)
 project:
   name: pcore-orchestra
   slug: pcore-orchestra
@@ -7,7 +6,6 @@ project:
   category: dev-tools
   owner: maintainer
   description: Global orchestra harness for Cursor, OpenCode CLI, and Qoder CLI
-
 version:
   current: 3.10.1
   channel: stable
@@ -16,58 +14,120 @@ lifecycle:
   stage: production
   status: active
   started: 2026-01-01
-  updated: 2026-11-16
+  updated: '2026-12-22'
 repository:
   url: https://github.com/P-Core-System/pcore-orchestra
   branch: main
   provider: github
   visibility: public
-
 stack:
   languages:
-    - javascript
+  - javascript
   frameworks: []
   package_manager: npm
   runtime: node
-
 ai:
   assistant: cursor
   context_dir: context/
   entry_point: AGENTS.md
-
 orchestra:
   route: core
   max_iterations: 8
   plan_only: false
+  agent_tool_access:
+    planner:
+    - read
+    - write
+    - bash
+    - web_search
+    - web_fetch
+    - subagent
+    implementer:
+    - read
+    - write
+    - bash
+    - web_search
+    - web_fetch
+    - subagent
+    verifier:
+    - read
+    - write
+    - bash
+    - web_search
+    - web_fetch
+    - subagent
+    reviewer:
+    - read
+    - write
+    - bash
+    - web_search
+    - web_fetch
+    - subagent
   token_budgets:
     planner: 10000
     implementer: 30000
     verifier: 15000
     reviewer: 8000
     cycle: 63000
-
+  phases:
+  - name: plan
+    agent: planner
+    tools:
+    - read
+    - write
+    - bash
+    - web_search
+    - web_fetch
+    - subagent
+  - name: implement
+    agent: implementer
+    tools:
+    - read
+    - write
+    - bash
+    - web_search
+    - web_fetch
+    - subagent
+  - name: verify
+    agent: verifier
+    tools:
+    - read
+    - write
+    - bash
+    - web_search
+    - web_fetch
+    - subagent
+  - name: review
+    agent: reviewer
+    tools:
+    - read
+    - write
+    - bash
+    - web_search
+    - web_fetch
+    - subagent
 team:
   lead: maintainer
   members:
-    - name: maintainer
-      role: maintainer
-      contact: maintainer@pcore-system.dev
+  - name: maintainer
+    role: maintainer
+    contact: maintainer@pcore-system.dev
   github_team: core-platform
-
 _pcore:
   version: 2
-  initialized: 2026-07-22T00:00:00Z
+  initialized: 2026-07-22 00:00:00+00:00
   orchestration_count: 0
   version_history:
   - version: 3.10.1
     date: '2026-11-16'
     tag: v3.10.1
-    note: 'SDLC 7-stage SDLC migration (patch): PLAN→DESIGN→BUILD→TEST→REVIEW→DEPLOY→OPERATE
-      pipeline with role-based approval gates and stage agents (ai-trigger, product-owner/architect,
-      tech-lead, coding-agent, qa-agent, auto-retry, review-agent, release-agent, release-manager,
-      sre-agent, sre-agent-2, on-call-engineer); hook-library foundation (constants,
-      phase-engine, phase-outcome, subagent-stop); all 5 hosts Cursor/OpenCode/Qoder/Claude/Codex;
-      registry 162→171 agents; core 4-loop backward compat preserved.'
+    note: "SDLC 7-stage SDLC migration (patch): PLAN\u2192DESIGN\u2192BUILD\u2192\
+      TEST\u2192REVIEW\u2192DEPLOY\u2192OPERATE pipeline with role-based approval\
+      \ gates and stage agents (ai-trigger, product-owner/architect, tech-lead, coding-agent,\
+      \ qa-agent, auto-retry, review-agent, release-agent, release-manager, sre-agent,\
+      \ sre-agent-2, on-call-engineer); hook-library foundation (constants, phase-engine,\
+      \ phase-outcome, subagent-stop); all 5 hosts Cursor/OpenCode/Qoder/Claude/Codex;\
+      \ registry 162\u2192171 agents; core 4-loop backward compat preserved."
   - version: 3.10.0
     date: '2026-11-10'
     tag: v3.10.0
@@ -97,17 +157,16 @@ _pcore:
       (Claude Code + Codex), MCP start() cache-race fix, verdict-accurate phase outcomes,
       memory/learning lane, and the orchestra-install skill.
   lifecycle_transitions:
-    - stage: development
-      status: active
-      date: 2026-10-09
-      note: Added GitHub team assignment (core-platform).
-    - stage: production
-      status: active
-      date: 2026-10-31
-      note: >-
-        Promoted to production/stable. Repo is public and synced to origin/main,
-        version cut and tagged as v3.8.0 (first git tag; 3.7.0 was the pre-tag
-        curated baseline), 41 CI test suites green, quality gates
-        block phase completion (P0 "gates don't gate" and S-19 fail-closed closed),
-        tree sanitized for open source, zero open GitHub issues. Aligns lifecycle
-        with the README "Production-ready" status.
+  - stage: development
+    status: active
+    date: 2026-10-09
+    note: Added GitHub team assignment (core-platform).
+  - stage: production
+    status: active
+    date: 2026-10-31
+    note: Promoted to production/stable. Repo is public and synced to origin/main,
+      version cut and tagged as v3.8.0 (first git tag; 3.7.0 was the pre-tag curated
+      baseline), 41 CI test suites green, quality gates block phase completion (P0
+      "gates don't gate" and S-19 fail-closed closed), tree sanitized for open source,
+      zero open GitHub issues. Aligns lifecycle with the README "Production-ready"
+      status.

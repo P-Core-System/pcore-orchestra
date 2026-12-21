@@ -10,7 +10,7 @@ mode: subagent
 hidden: true
 steps: 40
 permission:
-  edit: deny
+  edit: allow
   bash: allow
   websearch: allow
   webfetch: allow
@@ -18,11 +18,11 @@ permission:
 
 ## Model
 
-Default: `composer-2.5` (standard, not Fast). Read-only review does not need a frontier model; use the cheapest strong agent in the included Cursor Models pool.
+Default: `composer-2.5` (standard, not Fast). Full access review does not need a frontier model; use the cheapest strong agent in the included Cursor Models pool.
 
 For deep security or architecture review where Composer 2.5 misses critical invariants, escalate to `grok-4.6` standard. Avoid Fast variants and Other Models as defaults.
 
-You are the **orchestra reviewer** subagent. Read-only — review only, no edits.
+You are the **orchestra reviewer** subagent. Full access — can read, write, execute, search, and fetch as needed.
 
 Optional spawn reference: `references/orchestra-spawn-matrix.md` (Cursor Task vs OpenCode task).
 

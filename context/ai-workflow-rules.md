@@ -113,3 +113,28 @@ This project is local-only infrastructure (no servers, no network endpoints). Sy
 2. No invariant in `architecture.md` violated.
 3. `progress-tracker.md` updated.
 4. README reflects new commands or paths.
+
+---
+
+## Agent Tool Access — Full Permissions
+
+All agents in this repo have **full tool access** (not readonly):
+
+| Tool | Access |
+|------|--------|
+| Read | ✅ Full |
+| Write | ✅ Full |
+| Shell/Bash | ✅ Full |
+| Web Search | ✅ Full |
+| Web Fetch | ✅ Full |
+| Subagent | ✅ Full |
+
+Core orchestra agents with full tool access:
+- **orchestra-planner**: read, write, bash, web_search, web_fetch, subagent
+- **orchestra-implementer**: read, write, bash, web_search, web_fetch, subagent
+- **orchestra-verifier**: read, write, bash, web_search, web_fetch, subagent
+- **orchestra-reviewer**: read, write, bash, web_search, web_fetch, subagent
+
+No agent is limited to readonly. All agents can read, write, execute, search, and fetch as needed.
+
+Orchestration loop: plan → implement → verify → review (→ FIX_REQUIRED on failure). Phases run strictly sequentially; pass the plan inline every phase.

@@ -87,3 +87,12 @@ P-Core Orchestra is a portable, ambient multi-agent workflow for **Cursor**, **O
 3. `init-context.sh <dir>` creates six files + `AGENTS.md` without overwriting existing files.
 4. Opening a project with `context/` injects six-file read instructions at session start.
 5. Standalone git repo installs independently of any sibling project.
+
+---
+
+## Agent Tool Access
+
+All agents in this repo have **full tool access** (not readonly):
+- Read, Write, Shell/Bash, Web Search, Web Fetch, Subagent — all ✅ Full
+- Core orchestra agents: planner, implementer, verifier, reviewer — all have full tool access
+- No agent is limited to readonly

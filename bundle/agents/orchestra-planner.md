@@ -5,8 +5,7 @@ description: >-
   Use proactively for any implement/fix/build/refactor task in Cursor Agent, even
   when the user does not say /orchestra. Auto-invoked by ambient orchestra hooks.
   Reads Six-File Context (context/*.md) when present in the workspace.
-readonly: true
-tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 
 ## Model
