@@ -598,3 +598,15 @@ All commits pushed to origin/main (9f57b82).
 - Updated context/ai-workflow-rules.md, context/project-overview.md, context/architecture.md
 - Ran scripts/enrich-agent-capabilities.js to regenerate tool allowlists
 - All agents now have full tool access: no readonly limits
+
+### 2026-12-22 — 7-Phase SDLC with full agent tool access
+
+- Updated all 14 SDLC agents (bundle/agents/ and bundle/opencode/agents/) to full tool access (no readonly limits)
+- Removed `readonly: true` from: ai-trigger, product-owner, architect, tech-lead, engineer, auto-retry, review-agent, release-agent, release-manager, sre-agent, sre-agent-2, on-call-engineer
+- Added Write/Edit tools to all agents that were missing them
+- Changed `permission.edit` from `deny` to `allow` for all opencode agent versions
+- Updated project.yaml with 7-phase SDLC: PLAN → DESIGN → BUILD → TEST → REVIEW → DEPLOY → OPERATE
+- Updated AGENTS.md with 7-phase SDLC section and full tool access table
+- Updated context/ai-workflow-rules.md, context/project-overview.md, context/architecture.md
+- Ran scripts/enrich-agent-capabilities.js to regenerate tool allowlists
+- All 14 SDLC agents now have full tool access: read, write, bash, web_search, web_fetch, subagent

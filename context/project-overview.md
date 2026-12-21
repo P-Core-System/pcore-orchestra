@@ -96,3 +96,21 @@ All agents in this repo have **full tool access** (not readonly):
 - Read, Write, Shell/Bash, Web Search, Web Fetch, Subagent — all ✅ Full
 - Core orchestra agents: planner, implementer, verifier, reviewer — all have full tool access
 - No agent is limited to readonly
+
+---
+
+## 7-Phase SDLC — Full Agent Tool Access
+
+All SDLC agents have **full tool access** (not readonly):
+
+| Phase | Agents |
+|-------|--------|
+| PLAN | ai-trigger, product-owner, architect |
+| DESIGN | architect, tech-lead |
+| BUILD | coding-agent, engineer |
+| TEST | qa-agent, auto-retry |
+| REVIEW | review-agent |
+| DEPLOY | release-agent, release-manager |
+| OPERATE | sre-agent, sre-agent-2, on-call-engineer |
+
+No agent is limited to readonly. All 14 SDLC agents can read, write, execute, search, and fetch autonomously.

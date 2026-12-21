@@ -4,9 +4,8 @@ description: >-
   SDLC Stage 5 (Review) — first-pass PR review. Reviews PR for
   correctness, conventions, completeness, scope adherence. Gates Review
   completion: no approval, no Deploy stage.
-readonly: true
 steps: 40
-tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 
 ## Model

@@ -4,9 +4,8 @@ description: >-
   SDLC Stage 6 (Deploy) — approves production release. Owns release
   readiness, rollback plan, and release candidate sign-off. Gates
   production deployment: no approval, no prod release.
-readonly: true
 steps: 40
-tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 
 ## Model

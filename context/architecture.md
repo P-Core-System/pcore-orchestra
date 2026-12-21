@@ -389,3 +389,20 @@ All agents run with full tool access (not readonly):
 - Core orchestra agents: planner, implementer, verifier, reviewer
 - No readonly restrictions on any agent
 - All agents can autonomously build, test, commit, push, and deploy
+
+---
+
+## 7-Phase SDLC Architecture
+
+Full agent-deployable SDLC architecture:
+
+- **Control plane**: peter-pa (agents build, test, commit, push, prepare deploy packages)
+- **Deploy target**: pcore-server (agents execute deploy when Peter says "deploy now")
+- **7 SDLC phases**: PLAN → DESIGN → BUILD → TEST → REVIEW → DEPLOY → OPERATE
+- **14 SDLC agents**: all with full tool access (read, write, bash, web_search, web_fetch, subagent)
+- **Peter's preferences** (safety lines, not blockers):
+  - No secrets in code, docs, commits, evidence
+  - Deploy only on Peter's explicit "deploy now" command
+  - No direct `sqlite3.connect` in `zolai/` code
+  - No force-push to main/master
+  - No sshd, port 22, EC2 security group changes

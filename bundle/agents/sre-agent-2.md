@@ -5,9 +5,8 @@ description: >-
   alert channels, escalates SLO breaches to On-call engineer, manages
   incident communication. Works with sre-agent (SLO monitoring) for full
   observability coverage.
-readonly: true
 steps: 40
-tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 
 ## Model

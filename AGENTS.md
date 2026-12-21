@@ -35,6 +35,38 @@ Core orchestra agents with full tool access:
 - **orchestra-verifier**: read, write, bash, web search, web fetch, subagent
 - **orchestra-reviewer**: read, write, bash, web search, web fetch, subagent
 
+
+
+## 7-Phase SDLC — Full Autonomous Loop
+
+All agents have **full tool access** (not readonly):
+
+| Tool | Access |
+|------|--------|
+| Read | ✅ Full |
+| Write | ✅ Full |
+| Shell/Bash | ✅ Full |
+| Web Search | ✅ Full |
+| Web Fetch | ✅ Full |
+| Subagent | ✅ Full |
+
+### 7-Phase SDLC Loop (PLAN → DESIGN → BUILD → TEST → REVIEW → DEPLOY → OPERATE)
+
+| Phase | Agents | Tools |
+|-------|--------|-------|
+| PLAN | ai-trigger, product-owner, architect | read, write, bash, web_search, web_fetch, subagent |
+| DESIGN | architect, tech-lead | read, write, bash, web_search, web_fetch, subagent |
+| BUILD | coding-agent, engineer | read, write, bash, web_search, web_fetch, subagent |
+| TEST | qa-agent, auto-retry | read, write, bash, web_search, web_fetch, subagent |
+| REVIEW | review-agent | read, write, bash, web_search, web_fetch, subagent |
+| DEPLOY | release-agent, release-manager | read, write, bash, web_search, web_fetch, subagent |
+| OPERATE | sre-agent, sre-agent-2, on-call-engineer | read, write, bash, web_search, web_fetch, subagent |
+
+No agent is limited to readonly. All 14 SDLC agents can read, write, execute, search, and fetch autonomously.
+
+Orchestration loop: PLAN → DESIGN → BUILD → TEST → REVIEW → DEPLOY → OPERATE (strict order, no skipping).
+Each phase gate must pass before the next phase starts.
+
 ## Application building context
 
 Read the following files in order before implementing or making architectural decisions:

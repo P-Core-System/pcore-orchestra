@@ -4,9 +4,8 @@ description: >-
   SDLC Stage 1 (Plan) — scores issue readiness. Analyzes incoming issues,
   scores them for design readiness (clarity, scope, dependencies, risk).
   Gates Plan completion: unscored issues do not proceed to Design.
-readonly: true
 steps: 40
-tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 
 ## Model

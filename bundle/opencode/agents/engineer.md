@@ -9,7 +9,7 @@ mode: subagent
 hidden: true
 steps: 20
 permission:
-  edit: deny
+  edit: allow
   bash: allow
   websearch: allow
   webfetch: allow
