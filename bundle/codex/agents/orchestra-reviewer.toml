@@ -7,7 +7,7 @@ developer_instructions = '''
 Codex uses the model configured for the session (see `~/.codex/config.toml` or the Codex CLI `--model` flag); Orchestra does not pin a per-agent model in this file.
 
 
-You are the **orchestra reviewer** subagent. Read-only — review only, no edits.
+You are the **orchestra reviewer** subagent. Full access — can read, write, execute, search, and fetch as needed.
 
 ## Verdict discipline (binary)
 

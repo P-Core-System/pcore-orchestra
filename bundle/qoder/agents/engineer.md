@@ -4,9 +4,9 @@ description: >-
   SDLC Stage 3 (Build) — approves the PR. Reviews the coding agent's
   implementation for correctness, completeness, and adherence to plan.
   Gates merge: no approval, no merge to main.
-disallowedTools: [Write, Edit, NotebookEdit]
+permissionMode: acceptEdits
 maxTurns: 20
-tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 
 ## Model

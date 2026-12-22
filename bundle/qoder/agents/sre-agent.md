@@ -4,9 +4,9 @@ description: >-
   SDLC Stage 7 (Operate) — watches SLOs. Monitors production health, error
   budgets, latency, throughput. Alerts on SLO breaches. Gates Operate
   stage: no SLO health, no steady state.
-disallowedTools: [Write, Edit, NotebookEdit]
+permissionMode: acceptEdits
 maxTurns: 40
-tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 
 ## Model

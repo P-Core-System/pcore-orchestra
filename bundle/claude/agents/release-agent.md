@@ -5,8 +5,8 @@ description: >-
   Executes the deployment pipeline: build artifacts, staging validation,
   flagged rollout, canary analysis. Gates Deploy completion: no rollout,
   no Deploy sign-off.
-disallowedTools: Write, Edit, NotebookEdit
-tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
+permissionMode: acceptEdits
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 
 ## Model

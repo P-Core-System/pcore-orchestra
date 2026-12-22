@@ -418,19 +418,27 @@ check("full generation emits flat, valid Kiro V3 configs for every agent", () =>
     "conductor keeps a workspace-only write bridge for children"
   );
 
+  // Policy change (d83175a6/5d57dd14, "full agent tool access"): the planner is
+  // no longer readonly. It gets the write selector and a workspace-only write
+  // bridge like the implementer, while the guardrails stay: secret-path fs_write
+  // deny, force-push deny.
   const planner = JSON.parse(fs.readFileSync(path.join(agentsDir, "orchestra-planner.json"), "utf8"));
-  assert(!planner.tools.includes("write"), "readonly planner has no write selector");
+  assert(planner.tools.includes("write"), "full-access planner has the write selector");
   assert(
     planner.permissions.rules.some(
       (rule) => rule.capability === "fs_write" && rule.effect === "deny"
     ),
-    "readonly planner keeps an fs_write deny rule"
+    "planner keeps the secret-path fs_write deny guardrail"
   );
   assert(
-    !planner.permissions.rules.some(
-      (rule) => rule.capability === "fs_write" && rule.effect === "allow"
+    planner.permissions.rules.some(
+      (rule) =>
+        rule.capability === "fs_write" &&
+        rule.effect === "allow" &&
+        Array.isArray(rule.match) &&
+        rule.match.includes("./**")
     ),
-    "readonly planner has no fs_write allow"
+    "planner gets workspace-only fs_write allow"
   );
   assert(
     planner.permissions.rules.some(
@@ -439,16 +447,25 @@ check("full generation emits flat, valid Kiro V3 configs for every agent", () =>
         rule.effect === "allow" &&
         rule.match.includes("npm test*")
     ),
-    "readonly planner can run local test commands"
+    "planner can run local test commands"
   );
   assert(
-    !planner.permissions.rules.some(
+    planner.permissions.rules.some(
       (rule) =>
         rule.capability === "shell" &&
         rule.effect === "allow" &&
         rule.match.includes("git commit*")
     ),
-    "readonly planner cannot use writer commit commands"
+    "planner can use local commit commands"
+  );
+  assert(
+    planner.permissions.rules.some(
+      (rule) =>
+        rule.capability === "shell" &&
+        rule.effect === "deny" &&
+        rule.match.includes("git push --force*")
+    ),
+    "planner keeps the force-push deny guardrail"
   );
 
   const implementer = JSON.parse(

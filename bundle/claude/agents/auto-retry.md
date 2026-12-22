@@ -4,8 +4,8 @@ description: >-
   SDLC Stage 4 (Test) — loops until all checks pass. Wraps the verify/test
   cycle with automatic retry: on failure, feeds errors back to implementer
   and re-runs until checks pass or max retries exhausted.
-disallowedTools: Write, Edit, NotebookEdit
-tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
+permissionMode: acceptEdits
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 
 ## Model

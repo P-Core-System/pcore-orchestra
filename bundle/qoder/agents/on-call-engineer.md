@@ -4,9 +4,9 @@ description: >-
   SDLC Stage 7 (Operate) — owns incidents. First responder for production
   incidents, owns incident response from detection through postmortem.
   Gates incident closure: no postmortem, no incident close.
-disallowedTools: [Write, Edit, NotebookEdit]
+permissionMode: acceptEdits
 maxTurns: 20
-tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 
 ## Model
