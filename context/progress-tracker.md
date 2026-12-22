@@ -610,3 +610,13 @@ All commits pushed to origin/main (9f57b82).
 - Updated context/ai-workflow-rules.md, context/project-overview.md, context/architecture.md
 - Ran scripts/enrich-agent-capabilities.js to regenerate tool allowlists
 - All 14 SDLC agents now have full tool access: read, write, bash, web_search, web_fetch, subagent
+
+### 2026-12-22 — NVIDIA Provider Proxy multi-key setup
+
+- Updated AGENTS.md: NVIDIA proxy section for orchestra agents
+- Updated context/architecture.md: proxy architecture
+- Updated context/project-overview.md: proxy info
+- Updated context/ai-workflow-rules.md: proxy setup
+- Proxy: 127.0.0.1:4310 → https://integrate.api.nvidia.com
+- Keys: /var/lib/openbot/.config/secrets/nvidia-keys.txt (hot-reload 15s)
+- Multi-key: round-robin, 429 cooldown 45s, 401/403 cooldown 5min, 5xx patient retry

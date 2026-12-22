@@ -233,3 +233,20 @@ Qoder reuses the Cursor hook scripts with a settings.json event surface:
 - **State** at `~/.qoder/hooks/state/orchestra.json` (or `PCORE_STATE_DIR`)
 
 Cross-platform spawn matrix: `docs/orchestra-cross-platform.md`
+
+---
+
+## NVIDIA Provider Proxy — Multi-Key Setup
+
+Orchestra agents use the shared NVIDIA NIM proxy:
+
+- **Listen**: `127.0.0.1:4310` (loopback only)
+- **Upstream**: `https://integrate.api.nvidia.com`
+- **Keys file**: `/var/lib/openbot/.config/secrets/nvidia-keys.txt` (hot-reloaded every 15s)
+- **Service**: `openbot-nim-proxy.service` (User=openbot)
+- **Multi-key rotation**: round-robin, 429 cooldown 45s, 401/403 cooldown 5min, 5xx patient retry
+- **Docs**: `nim-proxy/NVIDIA-PROXY-PLATFORM-SETUP.md`
+
+OpenCode configs route NVIDIA provider through the proxy:
+`providers.nvidia.settings.baseURL = http://127.0.0.1:4310/v1`
+
