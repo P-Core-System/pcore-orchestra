@@ -109,7 +109,8 @@ function runTests() {
     failed++;
   }
 
-  // Test 2: readonly planner conversion
+  // Test 2: full-access planner conversion (policy change d83175a6/5d57dd14:
+  // the planner is no longer readonly; it converts like any writable agent)
   try {
     const srcFm = parseFmFields(splitFrontmatter(fs.readFileSync(path.join(SRC, "orchestra-planner.md"), "utf8")).fm);
     const gen = splitFrontmatter(fs.readFileSync(path.join(DEST, "orchestra-planner.md"), "utf8"));
@@ -121,9 +122,10 @@ function runTests() {
     assert(!/^steps:/m.test(gen.fm), "generated planner drops steps");
     assert(!/^model:/m.test(gen.fm), "generated planner does not emit model (inherits session)");
     assert(!/^maxTurns:/m.test(gen.fm), "generated planner does not emit maxTurns");
-    assert(genFm.disallowedTools === "Write, Edit, NotebookEdit", "readonly planner gets disallowedTools");
+    assert(genFm.permissionMode === "acceptEdits", "full-access planner gets permissionMode: acceptEdits");
+    assert(genFm.disallowedTools === undefined, "full-access planner has no disallowedTools");
     assert(genFm.tools === srcFm.tools, "source tools allowlist preserved");
-    passed += 9;
+    passed += 10;
   } catch (e) {
     console.log(`  ✗ planner conversion: ${e.message}`);
     failed++;
