@@ -66,10 +66,10 @@ function countOpenCodeCalls(opts = {}) {
   } catch {
     return null;
   }
-  if (!out || out.status !== 0 || !out.stdout) return null;
+  if (!out || out.status !== 0) return null;
   const byPool = {};
   let total = 0;
-  for (const line of out.stdout.split("\n")) {
+  for (const line of String(out.stdout || "").split("\n")) {
     const idx = line.lastIndexOf("|");
     if (idx < 0) continue;
     const rawPool = line.slice(0, idx).trim();
@@ -107,6 +107,10 @@ function mergePoolRows(rows, calls) {
   return merged;
 }
 
+function isCanonicalOpenCodePool(pool) {
+  return String(pool || "").startsWith("opencode/");
+}
+
 /** Collapse legacy raw aliases while replacing observed calls with DB truth. */
 function reconcileLedgerPools(ledger, dbByPool) {
   const next = JSON.parse(JSON.stringify(ledger));
@@ -116,10 +120,14 @@ function reconcileLedgerPools(ledger, dbByPool) {
     (groups[pool] ||= []).push({ rawPool, row });
   }
   const pools = {};
+  const emptyDatabaseTruth = Object.keys(dbByPool).length === 0;
   for (const pool of new Set([...Object.keys(groups), ...Object.keys(dbByPool)])) {
     const entries = (groups[pool] || []).sort((a, b) => (a.rawPool === pool ? -1 : b.rawPool === pool ? 1 : a.rawPool.localeCompare(b.rawPool)));
     const ledgerCalls = entries.reduce((sum, entry) => sum + (Number.isFinite(entry.row && entry.row.calls) ? entry.row.calls : 0), 0);
-    const calls = Object.prototype.hasOwnProperty.call(dbByPool, pool) ? dbByPool[pool] : ledgerCalls;
+    const hasDatabaseCount = Object.prototype.hasOwnProperty.call(dbByPool, pool);
+    const calls = hasDatabaseCount
+      ? dbByPool[pool]
+      : emptyDatabaseTruth && isCanonicalOpenCodePool(pool) ? 0 : ledgerCalls;
     pools[pool] = mergePoolRows(entries.map((entry) => entry.row), calls);
   }
   next.pools = pools;
@@ -139,7 +147,9 @@ function ledgerCallsByPool(ledger) {
 
 function reconciliationProblems(dbByPool, ledger) {
   const ledgerByPool = ledgerCallsByPool(ledger);
-  const pools = new Set([...Object.keys(dbByPool), ...Object.keys(ledgerByPool)]);
+  const databasePools = Object.keys(dbByPool);
+  const trackedOpenCodePools = Object.keys(ledgerByPool).filter(isCanonicalOpenCodePool);
+  const pools = new Set([...databasePools, ...trackedOpenCodePools]);
   const problems = [];
   for (const pool of pools) {
     const dbCalls = dbByPool[pool] || 0;

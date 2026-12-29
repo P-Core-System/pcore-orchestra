@@ -33,6 +33,8 @@ const DB = path.join(SANDBOX, "opencode.db");
 const AT = new Date("2026-12-29T12:00:00.000Z");
 const BIG_PICKLE = "opencode/big-pickle";
 const BIG_PICKLE_FAST = `${BIG_PICKLE}#fast`;
+const NVIDIA = "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b";
+const KIRO = "kiro/gpt-5.6-sol-high";
 
 let fails = 0;
 let passes = 0;
@@ -88,13 +90,14 @@ function createDatabase(rows) {
   if (result.status !== 0) throw new Error(result.stderr || "sqlite fixture creation failed");
 }
 
-function writeLedger(pools) {
+function writeLedger(pools, extra = {}) {
   fs.writeFileSync(LEDGER, JSON.stringify({
     version: 1,
     day: "2026-12-29",
     pools,
-    attempts: {},
-    latched: {},
+    attempts: extra.attempts || {},
+    latched: extra.latched || {},
+    ...(extra.rootMetadata ? { metadata: extra.rootMetadata } : {}),
   }, null, 2));
 }
 
@@ -172,6 +175,21 @@ if (rb && typeof rb.verifyWrite === "function") {
   check("verifyWrite exported (BUILD contract)", false, "rb.verifyWrite not yet implemented");
 }
 
+if (rb) {
+  const capped = rb.chargeCall(rb.emptyLedger(AT), { pool: BIG_PICKLE_FAST, n: 600, at: AT });
+  check("big-pickle variants retain the 600-call pool cap",
+    rb.canDispatch(capped, { pool: BIG_PICKLE, at: AT }).allowed === false);
+  const accountCapped = rb.chargeCall(capped, { pool: "opencode/mimo-v2.6-flash-free", n: 600, at: AT });
+  check("big-pickle retains the 1200-call free-account cap",
+    rb.canDispatch(accountCapped, { pool: BIG_PICKLE, at: AT }).budget.account.used === 1200);
+  for (const pool of [NVIDIA, KIRO]) {
+    const uncapped = rb.chargeCall(rb.emptyLedger(AT), { pool, n: 601, at: AT });
+    const decision = rb.canDispatch(uncapped, { pool, at: AT });
+    check(`${pool.split("/")[0]} remains observed and uncapped`,
+      decision.allowed === true && decision.budget.cap === null && decision.budget.used === 601);
+  }
+}
+
 // corruption recovery
 fs.writeFileSync(LEDGER, "{ not valid json {{{");
 const rb2 = require(path.join(ROOT, "bundle/hooks/lib/request-budget.js"));
@@ -228,6 +246,134 @@ if (!sqliteAvailable) {
     syncAgain.status === 0 && Buffer.compare(once, twice) === 0,
     `status=${syncAgain.status}`);
 
+  const attempt = { count: 2, last: "2026-12-29", metadata: { owner: "manual" } };
+  const latch = { at: AT.toISOString(), reason: "keep latch", metadata: { source: "manual" } };
+  writeLedger({
+    [BIG_PICKLE]: { calls: 300, tokens: 10, cost: 1, metadata: { base: true, nested: { left: 1 } } },
+    [BIG_PICKLE_FAST]: { calls: 300, tokens: 20, cost: 2, metadata: { variant: true, nested: { right: 2 } }, aliasNote: "keep" },
+    [NVIDIA]: { calls: 701, tokens: 30, cost: 3, metadata: { scope: "manual-nvidia" } },
+    [KIRO]: { calls: 702, tokens: 40, cost: 4, metadata: { scope: "manual-kiro" } },
+  }, {
+    attempts: { "attempt-signature": attempt },
+    latched: { [BIG_PICKLE_FAST]: latch },
+    rootMetadata: { owner: "fixture", nested: { keep: true } },
+  });
+  fs.rmSync(DB, { force: true });
+  createDatabase([]);
+
+  const emptyCount = budget.countOpenCodeCalls({ db: DB, at: AT });
+  check("successful SQLite with empty stdout is valid zero truth",
+    emptyCount && emptyCount.total === 0 && emptyCount.day === "2026-12-29"
+      && Object.keys(emptyCount.byPool).length === 0,
+    JSON.stringify(emptyCount));
+
+  const beforeEmptySync = fs.readFileSync(LEDGER);
+  const unavailableCheckBeforeSync = runBudget([
+    "--check", "--db", path.join(SANDBOX, "not-present.db"), "--at", AT.toISOString(),
+  ]);
+  const unavailableVerifyBeforeSync = runBudget([
+    "--verify", "--db", path.join(SANDBOX, "not-present.db"), "--at", AT.toISOString(),
+  ]);
+  const emptyDriftCheck = runBudget(["--check", "--db", DB, "--at", AT.toISOString()]);
+  const emptyDriftVerify = runBudget(["--verify", "--db", DB, "--at", AT.toISOString()]);
+  check("check treats unavailable DB as unavailable rather than zero truth",
+    unavailableCheckBeforeSync.status === 0, unavailableCheckBeforeSync.stdout.trim());
+  check("verify reports unavailable DB instead of zero-truth drift",
+    unavailableVerifyBeforeSync.status === 0
+      && /reconcile: skipped.*unavailable/.test(unavailableVerifyBeforeSync.stdout)
+      && !/in ledger \(600\)/.test(unavailableVerifyBeforeSync.stdout),
+    unavailableVerifyBeforeSync.stdout.trim());
+  check("valid empty DB truth detects stale canonical OpenCode calls",
+    emptyDriftCheck.status === 1 && /in ledger \(600\) but not in opencode\.db today/.test(emptyDriftCheck.stdout),
+    emptyDriftCheck.stdout.trim());
+  check("verify warns for valid empty truth instead of reporting DB unavailable",
+    emptyDriftVerify.status === 0
+      && /warn: reconcile:.*in ledger \(600\) but not in opencode\.db today/.test(emptyDriftVerify.stdout)
+      && !/reconcile: skipped/.test(emptyDriftVerify.stdout),
+    emptyDriftVerify.stdout.trim());
+  check("empty-truth check and verify remain byte-read-only",
+    Buffer.compare(beforeEmptySync, fs.readFileSync(LEDGER)) === 0);
+
+  const emptySync = runBudget(["sync-opencode", "--db", DB, "--at", AT.toISOString()]);
+  const emptied = requireLedger();
+  check("nonempty to empty sync reconciles canonical OpenCode calls to zero",
+    emptySync.status === 0 && /0 assistant calls counted/.test(emptySync.stdout)
+      && emptied.pools[BIG_PICKLE].calls === 0 && !emptied.pools[BIG_PICKLE_FAST],
+    `status=${emptySync.status} ledger=${JSON.stringify(emptied && emptied.pools)}`);
+  check("empty sync preserves tokens, cost, merged metadata, attempts, latches, and root metadata",
+    emptied.pools[BIG_PICKLE].tokens === 30
+      && emptied.pools[BIG_PICKLE].cost === 3
+      && emptied.pools[BIG_PICKLE].metadata.base === true
+      && emptied.pools[BIG_PICKLE].metadata.variant === true
+      && emptied.pools[BIG_PICKLE].metadata.nested.left === 1
+      && emptied.pools[BIG_PICKLE].metadata.nested.right === 2
+      && emptied.pools[BIG_PICKLE].aliasNote === "keep"
+      && JSON.stringify(emptied.attempts["attempt-signature"]) === JSON.stringify(attempt)
+      && JSON.stringify(emptied.latched[BIG_PICKLE_FAST]) === JSON.stringify(latch)
+      && emptied.metadata.owner === "fixture" && emptied.metadata.nested.keep === true,
+    JSON.stringify(emptied));
+  check("empty sync does not change unrelated manual NVIDIA or Kiro scopes",
+    emptied.pools[NVIDIA].calls === 701 && emptied.pools[NVIDIA].tokens === 30
+      && emptied.pools[NVIDIA].cost === 3 && emptied.pools[NVIDIA].metadata.scope === "manual-nvidia"
+      && emptied.pools[KIRO].calls === 702 && emptied.pools[KIRO].tokens === 40
+      && emptied.pools[KIRO].cost === 4 && emptied.pools[KIRO].metadata.scope === "manual-kiro",
+    JSON.stringify(emptied.pools));
+
+  const emptyOnce = fs.readFileSync(LEDGER);
+  const emptySyncAgain = runBudget(["sync-opencode", "--db", DB, "--at", AT.toISOString()]);
+  const emptyTwice = fs.readFileSync(LEDGER);
+  check("repeated zero sync is byte-idempotent",
+    emptySyncAgain.status === 0 && Buffer.compare(emptyOnce, emptyTwice) === 0,
+    `status=${emptySyncAgain.status}`);
+  const emptyCheckAfterSync = runBudget(["--check", "--db", DB, "--at", AT.toISOString()]);
+  const emptyVerifyAfterSync = runBudget(["--verify", "--db", DB, "--at", AT.toISOString()]);
+  check("check accepts zero-synced truth without false drift from manual scopes",
+    emptyCheckAfterSync.status === 0, emptyCheckAfterSync.stdout.trim());
+  check("verify accepts zero-synced truth without false drift or unavailable warning",
+    emptyVerifyAfterSync.status === 0
+      && !/drift|missing from ledger|not in opencode\.db|reconcile: skipped/.test(emptyVerifyAfterSync.stdout),
+    emptyVerifyAfterSync.stdout.trim());
+
+  const beforeUnavailable = fs.readFileSync(LEDGER);
+  const missingDb = path.join(SANDBOX, "missing-opencode.db");
+  const missingDbCount = budget.countOpenCodeCalls({ db: missingDb, at: AT });
+  const missingDbSync = runBudget(["sync-opencode", "--db", missingDb, "--at", AT.toISOString()]);
+  check("missing DB remains unavailable rather than valid empty truth",
+    missingDbCount === null && missingDbSync.status === 0 && /skip:.*unavailable/.test(missingDbSync.stdout));
+  check("missing DB sync does not mutate the ledger",
+    Buffer.compare(beforeUnavailable, fs.readFileSync(LEDGER)) === 0);
+
+  const noSqlitePath = path.join(SANDBOX, "no-sqlite-bin");
+  fs.mkdirSync(noSqlitePath, { recursive: true });
+  const sqliteMissingSync = runBudget(
+    ["sync-opencode", "--db", DB, "--at", AT.toISOString()],
+    { PATH: noSqlitePath }
+  );
+  const sqliteMissingVerify = runBudget(
+    ["--verify", "--db", DB, "--at", AT.toISOString()],
+    { PATH: noSqlitePath }
+  );
+  const sqliteMissingCheck = runBudget(
+    ["--check", "--db", DB, "--at", AT.toISOString()],
+    { PATH: noSqlitePath }
+  );
+  check("unavailable sqlite remains a skipped sync and preserves bytes",
+    sqliteMissingSync.status === 0 && /skip:.*unavailable/.test(sqliteMissingSync.stdout)
+      && Buffer.compare(beforeUnavailable, fs.readFileSync(LEDGER)) === 0,
+    sqliteMissingSync.stdout.trim());
+  check("check skips unavailable sqlite without false drift or writes",
+    sqliteMissingCheck.status === 0 && Buffer.compare(beforeUnavailable, fs.readFileSync(LEDGER)) === 0,
+    sqliteMissingCheck.stdout.trim());
+  check("verify identifies unavailable sqlite and remains read-only",
+    sqliteMissingVerify.status === 0 && /reconcile: skipped.*unavailable/.test(sqliteMissingVerify.stdout)
+      && Buffer.compare(beforeUnavailable, fs.readFileSync(LEDGER)) === 0,
+    sqliteMissingVerify.stdout.trim());
+
+  fs.rmSync(DB, { force: true });
+  createDatabase([
+    { provider: "opencode", id: "big-pickle", count: 300 },
+    { provider: "opencode", id: "big-pickle#fast", count: 300 },
+  ]);
   writeLedger({
     [BIG_PICKLE]: { calls: 250, tokens: 0, cost: 0 },
     [BIG_PICKLE_FAST]: { calls: 350, tokens: 0, cost: 0 },
