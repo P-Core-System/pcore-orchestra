@@ -538,6 +538,62 @@ function ruleCovers(ruleLine, agent) {
 }
 
 /**
+ * Count agent .md files on disk for a given agent dir (mirrors scanAgentDir,
+ * but returns just the count).
+ * @param {string} dir
+ * @returns {number}
+ */
+function countAgentFilesOnDisk(dir) {
+  return scanAgentDir(dir).length;
+}
+
+/**
+ * Extract the allow rules from a conductor file's `task:` block (between
+ * TASK_BEGIN / TASK END markers). Returns rule lines like `"agent*": allow`.
+ * @param {string} file
+ * @returns {string[]}
+ */
+function taskAllowRules(file) {
+  const text = fs.readFileSync(file, "utf8");
+  const eol = /\r\n/.test(text) ? "\r\n" : "\n";
+  const lines = text.split(/\r?\n/);
+  const start = lines.findIndex((l) => /^  task:\s*$/.test(l));
+  if (start === -1) return [];
+  let end = start + 1;
+  while (end < lines.length && !/^  \w/.test(lines[end])) end += 1;
+  const section = lines.slice(start + 1, end);
+  const rules = [];
+  for (const raw of section) {
+    const t = raw.trim();
+    if (!t) continue;
+    if (RULE_RE.test(t)) rules.push(t);
+    else if (t === TASK_BEGIN || t === TASK_END) continue;
+  }
+  return rules;
+}
+
+/**
+ * Check that every agent in registry.agents is covered by an allow rule in
+ * each conductor's permission.task block. Returns problem strings.
+ * @param {object} registry
+ * @returns {string[]}
+ */
+function checkPermissionTaskCoverage(registry) {
+  const problems = [];
+  for (const file of CONDUCTORS) {
+    if (!fs.existsSync(file)) continue;
+    const rules = taskAllowRules(file);
+    const allowRules = rules.filter((r) => /: allow$/.test(r));
+    for (const agent of registry.agents) {
+      if (!allowRules.some((r) => ruleCovers(r, agent))) {
+        problems.push(`permission.task (${path.relative(ROOT, file)}): agent "${agent}" not covered by any allow rule`);
+      }
+    }
+  }
+  return problems;
+}
+
+/**
  * Regenerate the conductor's permission.task block:
  * `"*": deny` first, every existing allow rule preserved (additive only), and
  * one `<agent>*: allow` per registered agent so nothing in the registry is
@@ -673,12 +729,29 @@ function main(argv) {
   const stale = jobs.filter((j) => j.stale);
 
   if (checkOnly) {
-    if (stale.length === 0) {
-      console.log(`agent registry: OK (${roster.hookAgents.length} hook agents, ${registry.counts.agentFiles} agent files)`);
+    // --- Track D: registry coverage assertion (N/N) ---
+    const coverageProblems = [];
+
+    // 1. Agent-file coverage: registry counts must equal disk-scanned counts.
+    const diskCursor = countAgentFilesOnDisk(AGENT_DIRS[0]);
+    const diskOpencode = countAgentFilesOnDisk(AGENT_DIRS[1]);
+    if (registry.counts.agentFiles !== diskCursor) {
+      coverageProblems.push(`agentFiles: registry=${registry.counts.agentFiles} disk(bundle/agents)=${diskCursor}`);
+    }
+    if (registry.counts.opencodeAgents !== diskOpencode) {
+      coverageProblems.push(`opencodeAgents: registry=${registry.counts.opencodeAgents} disk(bundle/opencode/agents)=${diskOpencode}`);
+    }
+
+    // 2. permission.task coverage: every registered agent covered by an allow rule.
+    coverageProblems.push(...checkPermissionTaskCoverage(registry));
+
+    if (stale.length === 0 && coverageProblems.length === 0) {
+      console.log(`agent registry: OK (${roster.hookAgents.length} hook agents, ${registry.counts.agentFiles} agent files, ${registry.counts.opencodeAgents} opencode agent files)`);
       return 0;
     }
     console.error("agent registry: STALE — regenerate with `node scripts/gen-agent-registry.js`");
     for (const j of stale) console.error(`  - ${j.rel}`);
+    for (const p of coverageProblems) console.error(`  - coverage: ${p}`);
     return 1;
   }
 

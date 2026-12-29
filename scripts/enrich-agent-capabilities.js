@@ -24,6 +24,12 @@ const { clampSteps, maxStepsFor, stepsWithinCeiling } = require("./lib/context-b
 
 const ROOT = path.resolve(__dirname, "..");
 const SRC = path.join(ROOT, "bundle", "agents");
+/** Derived mirrors to validate against the Cursor source of truth. */
+const MIRRORS = [
+  path.join(ROOT, "bundle", "qoder", "agents"),
+  path.join(ROOT, "bundle", "claude", "agents"),
+  path.join(ROOT, "bundle", "codex", "agents"),
+];
 
 const READONLY_TOOLS = "Bash, Read, Grep, Glob, WebFetch, WebSearch";
 const WRITABLE_TOOLS = "Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch";
@@ -69,6 +75,51 @@ function policy(file) {
   const fmLines = lines.slice(fm.start, fm.end);
   const readonly = fieldOf(fmLines, "readonly") === "true";
   return { lines, fm, want: readonly ? READONLY_TOOLS : WRITABLE_TOOLS };
+}
+
+/** Map of agent basename (e.g. "engineer.md") -> Cursor source-of-truth file path. */
+const sourceByBasename = new Map();
+for (const f of listAgents()) {
+  sourceByBasename.set(path.basename(f), f);
+}
+
+/**
+ * Check one mirror agent file against its Cursor source-of-truth policy.
+ * Returns drift messages (empty when in sync).
+ * @param {string} mirrorFile
+ * @param {object|null|undefined} sourcePolicy — output of policy(sourceFile), or null/undefined
+ */
+function checkMirror(mirrorFile, sourcePolicy) {
+  const messages = [];
+  const raw = fs.readFileSync(mirrorFile, "utf8");
+  const lines = raw.split(/\r?\n/);
+  const fm = fmRange(lines);
+  if (!fm) return messages; // no frontmatter — skip (e.g. codex .toml files have no frontmatter)
+  const fmLines = lines.slice(fm.start, fm.end);
+  const agentName = fieldOf(fmLines, "name") || path.basename(mirrorFile).replace(/\.(md|toml)$/, "");
+  const agentMode = fieldOf(fmLines, "mode");
+
+  if (sourcePolicy === null) {
+    // conductor: mirror must inherit (no tools key)
+    const existingIdx = fmLines.findIndex((l) => /^tools:/.test(l));
+    if (existingIdx !== -1) {
+      messages.push(`${mirrorFile} (conductor must inherit; has tools)`);
+    }
+  } else if (sourcePolicy !== undefined) {
+    const existingIdx = fmLines.findIndex((l) => /^tools:/.test(l));
+    const existing = existingIdx !== -1 ? fmLines[existingIdx].replace(/^tools:\s*/, "").trim() : null;
+    if (existing !== sourcePolicy.want) {
+      messages.push(`${mirrorFile} (tools: ${existing || "missing"} → want ${sourcePolicy.want})`);
+    }
+  }
+
+  // Step-ceiling guard: mirror steps must stay within the role ceiling.
+  const stepsField = fieldOf(fmLines, "steps");
+  if (agentMode !== "primary" && stepsField !== null && stepsField !== undefined && !stepsWithinCeiling(agentName, stepsField)) {
+    messages.push(`${mirrorFile} (steps: ${stepsField} > ceiling ${clampSteps(agentName, stepsField)} for ${agentName})`);
+  }
+
+  return messages;
 }
 
 const check = process.argv.includes("--check");
@@ -126,13 +177,33 @@ for (const file of listAgents()) {
   changed++;
 }
 
+// ---------------------------------------------------------------- mirror checks
+// Validate derived mirrors (qoder, claude, codex) against the Cursor SSOT.
+for (const mirrorDir of MIRRORS) {
+  let mirrorFiles;
+  try {
+    mirrorFiles = fs.readdirSync(mirrorDir);
+  } catch {
+    continue; // mirror not present — skip
+  }
+  for (const name of mirrorFiles.sort()) {
+    if (!name.endsWith(".md") && !name.endsWith(".toml")) continue;
+    const mirrorFile = path.join(mirrorDir, name);
+    // codex .toml files map to .md basename in source; qoder/claude .md map directly.
+    const sourceBasename = name.endsWith(".toml") ? name.replace(/\.toml$/, ".md") : name;
+    const sourceFile = sourceByBasename.get(sourceBasename);
+    const sourcePolicy = sourceFile ? policy(sourceFile) : undefined;
+    drift.push(...checkMirror(mirrorFile, sourcePolicy));
+  }
+}
+
 if (check) {
   if (drift.length) {
     console.error(`agent-capabilities drift (${drift.length}):`);
     drift.forEach((d) => console.error("  " + d));
     process.exit(1);
   }
-  console.log("agent capabilities: in sync");
+  console.log("agent capabilities: in sync (all hosts)");
 } else {
   const total = listAgents().length;
   console.log(`enriched ${changed} files (of ${total} agents)`);

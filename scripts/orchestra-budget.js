@@ -26,7 +26,6 @@ const { spawnSync } = require("node:child_process");
 
 const rb = require("../bundle/hooks/lib/request-budget.js");
 const { homeDir } = require("./lib/context-budget.js");
-
 const DEFAULT_DB = path.join(process.env.XDG_DATA_HOME || path.join(homeDir(), ".local/share"), "opencode", "opencode.db");
 
 function flag(argv, name, dflt) {
@@ -97,14 +96,167 @@ function syncOpenCode(opts = {}) {
   return { ok: true, day: counted.day, total: counted.total, byPool: counted.byPool };
 }
 
+/**
+ * Read-only budget hardening gate. Never writes to the ledger or state dir.
+ * Exit codes: 0 = clean, 1 = inconsistency found, 2 = usage error.
+ * @param {{dir?:string, at?:Date, json?:boolean}} opts
+ */
+function runVerify(opts = {}) {
+  const { dir, at, json } = opts;
+  const problems = [];
+  const warnings = [];
+  let exitCode = 0;
+  const report = (msg) => { problems.push(msg); exitCode = 1; };
+  const warn = (msg) => warnings.push(msg);
+
+  // Read the ledger directly (read-only: never quarantines, never mutates).
+  const ledgerFile = rb.ledgerPath(dir);
+  let led;
+  try {
+    led = JSON.parse(fs.readFileSync(ledgerFile, "utf8"));
+  } catch {
+    led = null; // no ledger yet is valid
+  }
+
+  // 1. Ledger structure — verifyLedger is read-only (direct parse, no quarantine).
+  const vl = rb.verifyLedger(dir, at);
+  if (!vl.ok) {
+    vl.problems.forEach((p) => report(`ledger: ${p}`));
+  }
+
+  // 2. Mirror byte-identity (invariant 18).
+  const root = path.resolve(__dirname, "..");
+  const cursorLib = path.join(root, "bundle", "hooks", "lib", "request-budget.js");
+  const opencodeLib = path.join(root, "bundle", "opencode", "hooks", "lib", "request-budget.js");
+  try {
+    const base = fs.readFileSync(cursorLib);
+    const mir = fs.readFileSync(opencodeLib);
+    if (Buffer.compare(base, mir) !== 0) {
+      report("mirror drift: bundle/hooks/lib/request-budget.js != bundle/opencode/hooks/lib/request-budget.js");
+    }
+  } catch (err) {
+    report(`mirror: cannot read request-budget.js files: ${err.message}`);
+  }
+
+  // 3. Count reconciliation (best-effort, fail-open — drift is a warning, not a failure).
+  const counted = countOpenCodeCalls({ at });
+  if (counted && led && led.pools) {
+    for (const [poolKey, n] of Object.entries(counted.byPool)) {
+      const ledCalls = (led.pools[poolKey] && led.pools[poolKey].calls) || 0;
+      if (Math.abs(n - ledCalls) > 5) {
+        warn(`reconcile: pool ${poolKey} opencode.db=${n} ledger=${ledCalls} (drift > 5, warning)`);
+      }
+    }
+  } else if (!counted) {
+    warn("reconcile: skipped (opencode.db or sqlite3 unavailable)");
+  }
+
+  // 4. Sanity — no negative calls, no future-dated attempts (read-only direct read).
+  if (led && led.pools && typeof led.pools === "object") {
+    for (const [key, poolObj] of Object.entries(led.pools)) {
+      const calls = poolObj && poolObj.calls;
+      if (Number.isFinite(calls) && calls < 0) {
+        report(`sanity: pool ${key} has negative calls: ${calls}`);
+      }
+    }
+  }
+  if (led && led.attempts && typeof led.attempts === "object") {
+    const now = Date.now();
+    for (const [key, attempt] of Object.entries(led.attempts)) {
+      if (attempt && attempt.last) {
+        const last = Date.parse(attempt.last);
+        if (Number.isFinite(last) && last > now + 86400000) {
+          report(`sanity: attempt ${key} last is future-dated: ${attempt.last}`);
+        }
+      }
+    }
+  }
+
+  const ok = exitCode === 0;
+  const all = [...problems, ...warnings];
+  if (json) {
+    console.log(JSON.stringify({
+      verify: "orchestra-budget",
+      ok,
+      day: led && led.day,
+      problems,
+      warnings,
+      stateDir: dir || rb.defaultStateDir(),
+    }, null, 2));
+  } else {
+    if (ok) {
+      console.log("BUDGET VERIFY: PASS — ledger structure, mirror identity, and reconciliation OK");
+    } else {
+      console.log(`BUDGET VERIFY: FAIL — ${problems.join("; ")}`);
+    }
+    warnings.forEach((w) => console.log(`  warn: ${w}`));
+  }
+  return process.exit(ok ? 0 : exitCode);
+}
+
 function main() {
   const argv = process.argv.slice(2);
   const cmd = argv[0] && !argv[0].startsWith("--") ? argv[0] : "status";
   const json = argv.includes("--json");
+  const wantCheck = argv.includes("--check"); // read-only validation: ledger parses + sync consistency, no mutation
   const at = parseDate(flag(argv, "at", null));
   const dir = flag(argv, "dir", undefined);
   const poolArg = flag(argv, "pool", null);
   const pool = poolArg && poolArg !== true ? poolArg : undefined;
+
+  // --- read-only --check mode: validate ledger parses + sync consistency, no mutation ---
+  if (wantCheck) {
+    const problems = [];
+    const stateDir = dir || rb.defaultStateDir();
+    const ledgerFile = path.join(stateDir, "request-budget.json");
+
+    // 1. ledger must parse (detect corrupt/unparseable ledger that readLedger would fail-open)
+    if (fs.existsSync(ledgerFile)) {
+      try {
+        JSON.parse(fs.readFileSync(ledgerFile, "utf8"));
+      } catch {
+        problems.push("ledger file is corrupt or unparseable");
+      }
+    }
+
+    // 2. ledger reads cleanly (fail-open shape)
+    const led = rb.readLedger(dir, at);
+
+    // 3. sync consistency vs opencode.db ground truth (read-only count, never mutates)
+    const counted = countOpenCodeCalls({ db: flag(argv, "db", undefined) || undefined, at });
+    if (counted) {
+      for (const [poolKey, n] of Object.entries(counted.byPool)) {
+        const ledCalls = (led.pools[poolKey] && led.pools[poolKey].calls) || 0;
+        if (Math.abs(n - ledCalls) > 5) {
+          problems.push(`pool ${poolKey}: opencode.db=${n} ledger=${ledCalls} (drift > 5)`);
+        }
+      }
+      for (const poolKey of Object.keys(led.pools)) {
+        if (!(poolKey in counted.byPool)) {
+          const ledCalls = (led.pools[poolKey] && led.pools[poolKey].calls) || 0;
+          if (ledCalls > 5) {
+            problems.push(`pool ${poolKey}: in ledger (${ledCalls}) but not in opencode.db today`);
+          }
+        }
+      }
+    }
+    // counted === null (db/sqlite unavailable): ledger-parse result stands; not drift.
+
+    const ok = problems.length === 0;
+    if (json) {
+      console.log(JSON.stringify({ check: "orchestra-budget", mode: "check", ok, day: led.day, problems, stateDir }, null, 2));
+    } else {
+      console.log(ok
+        ? `BUDGET CHECK: PASS — ledger parses, sync consistent (day ${led.day})`
+        : `BUDGET CHECK: FAIL — ${problems.join("; ")}`);
+    }
+    return process.exit(ok ? 0 : 1);
+  }
+
+  // --- read-only --verify mode: full budget hardening gate (never mutates) ---
+  if (flag(argv, "verify", false)) {
+    return runVerify({ dir, at, json });
+  }
 
   if (cmd === "charge") {
     const n = Number.parseInt(flag(argv, "n", "1"), 10) || 1;

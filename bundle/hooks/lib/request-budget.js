@@ -32,10 +32,11 @@
  * Mirrored byte-identical into bundle/opencode/hooks/lib/ (invariant 18).
  */
 
+const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const { readJsonSafe, writeJson, resolveStateDir } = require("./safe-write.js");
+const { readJsonSafe, writeJson, resolveStateDir, quarantine } = require("./safe-write.js");
 
 /** Default advisory ceiling of free-pool model calls per UTC day per scope. */
 const FREE_POOL_DAILY_CALL_CAP = 600;
@@ -386,6 +387,138 @@ function canDispatch(ledger, opts = {}) {
   return { allowed, reason, budget, duplicate, seen, fresh };
 }
 
+/* ------------------------------ write verification + corruption recovery ----------------------------- */
+
+/** Deep equality for JSON-serializable ledger values. */
+function deepEqual(a, b) {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  return ka.every((k) => deepEqual(a[k], b[k]));
+}
+
+/**
+ * Write the ledger atomically, then re-read it and deep-compare to the
+ * in-memory copy. Returns {verified, path, reason?}. On mismatch or write
+ * failure: quarantine the corrupt file to `.corrupt-<ts>` (preserve bytes),
+ * return verified: false. Never silently overwrites in place.
+ * @param {string} dir
+ * @param {object} ledger
+ * @returns {{verified:boolean, path:string, reason?:string}}
+ */
+function verifyWrite(dir, ledger) {
+  const p = ledgerPath(dir);
+  try {
+    writeJson(p, ledger);
+    const back = readJsonSafe(p, null);
+    if (!back || !deepEqual(back, ledger)) {
+      const q = quarantine(p);
+      return {
+        verified: false,
+        path: p,
+        reason: `round-trip mismatch${q ? ", quarantined to " + q : ", quarantine failed"}`,
+      };
+    }
+    return { verified: true, path: p };
+  } catch (err) {
+    return { verified: false, path: p, reason: String(err && err.message ? err.message : err) };
+  }
+}
+
+/**
+ * Read-only structural validation of an existing ledger. Never mutates.
+ * @param {string} dir
+ * @param {Date|number} [at]
+ * @returns {{ok:boolean, problems:string[]}}
+ */
+function verifyLedger(dir, at) {
+  const problems = [];
+  const day = dayKey(at);
+  const p = ledgerPath(dir);
+  let raw;
+  try {
+    raw = fs.readFileSync(p, "utf8");
+  } catch {
+    // no ledger yet is valid
+    return { ok: true, problems: [] };
+  }
+  let led;
+  try {
+    led = JSON.parse(raw);
+  } catch {
+    return { ok: false, problems: ["ledger is not valid JSON"] };
+  }
+  if (!led || typeof led !== "object") {
+    return { ok: false, problems: ["ledger root is not an object"] };
+  }
+  if (led.version !== 1) {
+    problems.push(`version: ${JSON.stringify(led.version)} (expected 1)`);
+  }
+  if (!led.day || typeof led.day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(led.day)) {
+    problems.push(`day: ${JSON.stringify(led.day)} (expected UTC day key YYYY-MM-DD)`);
+  } else if (led.day !== day) {
+    problems.push(`day: ${led.day} != expected ${day} (forDay rollover)`);
+  }
+
+  // pools
+  const poolKeys = Object.keys(led.pools || {});
+  if (poolKeys.length > MAX_TRACKED_POOLS) {
+    problems.push(`pools ring cap exceeded: ${poolKeys.length} > ${MAX_TRACKED_POOLS}`);
+  }
+  for (const key of poolKeys) {
+    const pObj = led.pools[key];
+    if (!pObj || typeof pObj !== "object") {
+      problems.push(`pool ${key}: not an object`);
+      continue;
+    }
+    for (const f of ["calls", "tokens", "cost"]) {
+      const v = pObj[f];
+      if (!Number.isFinite(v) || v < 0) {
+        problems.push(`pool ${key}.${f}: ${JSON.stringify(v)} (must be non-negative finite)`);
+      }
+    }
+  }
+
+  // attempts
+  const attemptKeys = Object.keys(led.attempts || {});
+  if (attemptKeys.length > MAX_ATTEMPT_SIGNATURES) {
+    problems.push(`attempts ring cap exceeded: ${attemptKeys.length} > ${MAX_ATTEMPT_SIGNATURES}`);
+  }
+  for (const key of attemptKeys) {
+    const a = led.attempts[key];
+    if (!a || typeof a !== "object") {
+      problems.push(`attempt ${key}: not an object`);
+      continue;
+    }
+    if (!(Number.isFinite(a.count) && a.count >= 1)) {
+      problems.push(`attempt ${key}.count: ${JSON.stringify(a && a.count)} (must be >= 1)`);
+    }
+    if (a.last !== undefined && (typeof a.last !== "string" || !a.last)) {
+      problems.push(`attempt ${key}.last: missing or not a string`);
+    }
+  }
+
+  // latched
+  const latchedKeys = Object.keys(led.latched || {});
+  for (const key of latchedKeys) {
+    const l = led.latched[key];
+    if (!l || typeof l !== "object") {
+      problems.push(`latched ${key}: not an object`);
+      continue;
+    }
+    if (typeof l.at !== "string" || !l.at) {
+      problems.push(`latched ${key}.at: missing or not a string`);
+    }
+    if (typeof l.reason !== "string" || !l.reason) {
+      problems.push(`latched ${key}.reason: missing or not a string`);
+    }
+  }
+
+  return { ok: problems.length === 0, problems };
+}
+
 /* ------------------------------ I/O (fail-open) ----------------------------- */
 
 /**
@@ -405,8 +538,26 @@ function ledgerPath(dir) {
 }
 
 function readLedger(dir, at) {
+  const p = ledgerPath(dir);
+  let raw;
   try {
-    return forDay(readJsonSafe(ledgerPath(dir), emptyLedger(at)), at);
+    raw = fs.readFileSync(p, "utf8");
+  } catch (err) {
+    if (err && err.code === "ENOENT") return emptyLedger(at);
+    quarantine(p);
+    console.log(`[request-budget] unreadable ledger ${p} quarantined; failing open to empty ledger`);
+    return emptyLedger(at);
+  }
+  let led;
+  try {
+    led = JSON.parse(raw);
+  } catch {
+    quarantine(p);
+    console.log(`[request-budget] corrupt ledger ${p} quarantined; failing open to empty ledger`);
+    return emptyLedger(at);
+  }
+  try {
+    return forDay(led, at);
   } catch {
     return emptyLedger(at);
   }
@@ -414,8 +565,8 @@ function readLedger(dir, at) {
 
 function saveLedger(dir, ledger) {
   try {
-    writeJson(ledgerPath(dir), ledger);
-    return true;
+    const result = verifyWrite(dir, ledger);
+    return result.verified;
   } catch {
     return false;
   }
@@ -468,6 +619,8 @@ module.exports = {
   defaultStateDir,
   readLedger,
   saveLedger,
+  verifyWrite,
+  verifyLedger,
   charge,
   observe,
   canDispatch,
