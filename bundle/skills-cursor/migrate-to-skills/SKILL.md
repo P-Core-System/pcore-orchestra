@@ -116,7 +116,7 @@ DO NOT start to read all of the files yourself. That function should be delegate
   I. [ ] Find files to migrate in the given pattern
   II. [ ] For rules, check if it's an "applied intelligently" rule (has `description`, no `globs`, no `alwaysApply: true`). Commands are always migrated. DO NOT use the terminal to read files. Use the read tool.
   III. [ ] Make a list of files to migrate. If empty, done.
-  IV. [ ] For each file, read it, then write the new skill file preserving the body content EXACTLY. DO NOT use the terminal to write these files. Use the edit tool.
+  IV. [ ] For each file, read it, then write the new skill file preserving the body content EXACTLY. DO NOT use the terminal to write these files. Use your host's native file-edit tool; never the terminal.
   V. [ ] Delete the original file. DO NOT use the terminal to delete these files. Use the delete tool.
   VI. [ ] Return a list of all the skill files that were migrated along with the original file paths.
 3. [ ] Wait for all subagents to complete and summarize the results to the user. IMPORTANT: Make sure to let them know if they want to undo the migration, to ask you to.
@@ -128,7 +128,7 @@ If you don't have the Task tool available:
 2. [ ] Find files to migrate in both project (`.cursor/`) and user (`~/.cursor/`) directories
 3. [ ] For rules, check if it's an "applied intelligently" rule (has `description`, no `globs`, no `alwaysApply: true`). Commands are always migrated. DO NOT use the terminal to read files. Use the read tool.
 4. [ ] Make a list of files to migrate. If empty, done.
-5. [ ] For each file, read it, then write the new skill file preserving the body content EXACTLY. DO NOT use the terminal to write these files. Use the edit tool.
+5. [ ] For each file, read it, then write the new skill file preserving the body content EXACTLY. DO NOT use the terminal to write these files. Use your host's native file-edit tool; never the terminal.
 6. [ ] Delete the original file. DO NOT use the terminal to delete these files. Use the delete tool.
 7. [ ] Summarize the results to the user. IMPORTANT: Make sure to let them know if they want to undo the migration, to ask you to.
 8. [ ] If the user asks you to undo the migration, do the opposite of the above steps to restore the original files.
