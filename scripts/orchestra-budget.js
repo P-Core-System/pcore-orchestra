@@ -76,6 +76,7 @@ function countOpenCodeCalls(opts = {}) {
     const n = Number.parseInt(line.slice(idx + 1), 10);
     if (!rawPool || !Number.isFinite(n)) continue;
     const pool = rb.normalizePoolKey(rawPool);
+    if (!isCanonicalOpenCodePool(pool)) continue;
     byPool[pool] = (byPool[pool] || 0) + n;
     total += n;
   }
@@ -111,27 +112,37 @@ function isCanonicalOpenCodePool(pool) {
   return String(pool || "").startsWith("opencode/");
 }
 
+function canonicalDatabaseCalls(dbByPool) {
+  const canonical = {};
+  for (const [rawPool, calls] of Object.entries(dbByPool || {})) {
+    const pool = rb.normalizePoolKey(rawPool);
+    if (!isCanonicalOpenCodePool(pool) || !Number.isFinite(calls)) continue;
+    canonical[pool] = (canonical[pool] || 0) + calls;
+  }
+  return canonical;
+}
+
 /** Collapse legacy raw aliases while replacing observed calls with DB truth. */
 function reconcileLedgerPools(ledger, dbByPool) {
-  const next = JSON.parse(JSON.stringify(ledger));
+  const next = JSON.parse(JSON.stringify(ledger || { pools: {} }));
+  const databaseCalls = canonicalDatabaseCalls(dbByPool);
   const groups = {};
   for (const [rawPool, row] of Object.entries(next.pools || {})) {
     const pool = rb.normalizePoolKey(rawPool);
     (groups[pool] ||= []).push({ rawPool, row });
   }
   const pools = {};
-  const emptyDatabaseTruth = Object.keys(dbByPool).length === 0;
-  for (const pool of new Set([...Object.keys(groups), ...Object.keys(dbByPool)])) {
+  const poolKeys = [...new Set([...Object.keys(groups), ...Object.keys(databaseCalls)])].sort();
+  for (const pool of poolKeys) {
     const entries = (groups[pool] || []).sort((a, b) => (a.rawPool === pool ? -1 : b.rawPool === pool ? 1 : a.rawPool.localeCompare(b.rawPool)));
     const ledgerCalls = entries.reduce((sum, entry) => sum + (Number.isFinite(entry.row && entry.row.calls) ? entry.row.calls : 0), 0);
-    const hasDatabaseCount = Object.prototype.hasOwnProperty.call(dbByPool, pool);
-    const calls = hasDatabaseCount
-      ? dbByPool[pool]
-      : emptyDatabaseTruth && isCanonicalOpenCodePool(pool) ? 0 : ledgerCalls;
+    const calls = isCanonicalOpenCodePool(pool)
+      ? databaseCalls[pool] || 0
+      : ledgerCalls;
     pools[pool] = mergePoolRows(entries.map((entry) => entry.row), calls);
   }
   next.pools = pools;
-  return next;
+  return rb.capTrackedPools(next);
 }
 
 /** Effective call totals use the same canonical key as request-budget. */
@@ -146,18 +157,25 @@ function ledgerCallsByPool(ledger) {
 }
 
 function reconciliationProblems(dbByPool, ledger) {
+  const databaseCalls = canonicalDatabaseCalls(dbByPool);
   const ledgerByPool = ledgerCallsByPool(ledger);
-  const databasePools = Object.keys(dbByPool);
+  const expectedByPool = ledgerCallsByPool(reconcileLedgerPools(ledger, databaseCalls));
+  const databasePools = Object.keys(expectedByPool).filter(isCanonicalOpenCodePool);
   const trackedOpenCodePools = Object.keys(ledgerByPool).filter(isCanonicalOpenCodePool);
   const pools = new Set([...databasePools, ...trackedOpenCodePools]);
   const problems = [];
   for (const pool of pools) {
-    const dbCalls = dbByPool[pool] || 0;
+    const dbCalls = expectedByPool[pool] || 0;
     const ledgerCalls = ledgerByPool[pool] || 0;
     if (Math.abs(dbCalls - ledgerCalls) <= MAX_RECONCILIATION_DRIFT) continue;
-    if (!Object.prototype.hasOwnProperty.call(dbByPool, pool)) {
+    const inDatabase = Object.prototype.hasOwnProperty.call(databaseCalls, pool);
+    const inProjection = Object.prototype.hasOwnProperty.call(expectedByPool, pool);
+    const inLedger = Object.prototype.hasOwnProperty.call(ledgerByPool, pool);
+    if (!inDatabase) {
       problems.push(`pool ${pool}: in ledger (${ledgerCalls}) but not in opencode.db today`);
-    } else if (!Object.prototype.hasOwnProperty.call(ledgerByPool, pool)) {
+    } else if (!inProjection && inLedger) {
+      problems.push(`pool ${pool}: ledger=${ledgerCalls} but excluded from capped opencode.db projection`);
+    } else if (!inLedger) {
       problems.push(`pool ${pool}: opencode.db=${dbCalls} but missing from ledger`);
     } else {
       problems.push(`pool ${pool}: opencode.db=${dbCalls} ledger=${ledgerCalls} (drift > 5)`);

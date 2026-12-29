@@ -161,6 +161,22 @@ function forDay(ledger, at) {
   return ledger;
 }
 
+/** Keep the highest-call pool rows, with lexical keys breaking ties. */
+function capTrackedPools(ledger) {
+  const next = JSON.parse(JSON.stringify(ledger));
+  const pools = next.pools || {};
+  const keys = Object.keys(pools);
+  if (keys.length <= MAX_TRACKED_POOLS) return next;
+  const retained = new Set(keys.sort((a, b) => {
+    const byCalls = (pools[b].calls || 0) - (pools[a].calls || 0);
+    return byCalls || a.localeCompare(b);
+  }).slice(0, MAX_TRACKED_POOLS));
+  for (const key of Object.keys(pools)) {
+    if (!retained.has(key)) delete pools[key];
+  }
+  return next;
+}
+
 /**
  * Count one model call against a pool (pure — returns a new ledger).
  * @param {object} ledger
@@ -177,13 +193,7 @@ function chargeCall(ledger, opts = {}) {
     tokens: (cur.tokens || 0) + (Number.isFinite(opts.tokens) ? opts.tokens : 0),
     cost: (cur.cost || 0) + (Number.isFinite(opts.cost) ? opts.cost : 0),
   };
-  const keys = Object.keys(next.pools);
-  if (keys.length > MAX_TRACKED_POOLS) {
-    for (const k of keys.sort((a, b) => (next.pools[a].calls || 0) - (next.pools[b].calls || 0)).slice(0, keys.length - MAX_TRACKED_POOLS)) {
-      delete next.pools[k];
-    }
-  }
-  return next;
+  return capTrackedPools(next);
 }
 
 /**
@@ -665,12 +675,14 @@ module.exports = {
   EXPLICIT_FREE_POOLS,
   WARN_RATIO,
   QUOTA_DAY_MARKERS,
+  MAX_TRACKED_POOLS,
   dayKey,
   emptyLedger,
   normalizePoolKey,
   poolKey,
   isFreePool,
   isQuotaDayError,
+  capTrackedPools,
   chargeCall,
   noteQuotaDay,
   freePoolTotal,

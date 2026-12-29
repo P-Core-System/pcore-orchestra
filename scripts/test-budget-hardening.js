@@ -33,6 +33,8 @@ const DB = path.join(SANDBOX, "opencode.db");
 const AT = new Date("2026-12-29T12:00:00.000Z");
 const BIG_PICKLE = "opencode/big-pickle";
 const BIG_PICKLE_FAST = `${BIG_PICKLE}#fast`;
+const MIMO = "opencode/mimo-v2.6-flash-free";
+const MIMO_FAST = `${MIMO}#fast`;
 const NVIDIA = "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b";
 const KIRO = "kiro/gpt-5.6-sol-high";
 
@@ -246,6 +248,70 @@ if (!sqliteAvailable) {
     syncAgain.status === 0 && Buffer.compare(once, twice) === 0,
     `status=${syncAgain.status}`);
 
+  fs.rmSync(DB, { force: true });
+  createDatabase([
+    { provider: "opencode", id: "big-pickle", count: 6 },
+    { provider: "opencode", id: "big-pickle#fast", count: 4 },
+    { provider: "nvidia", id: "nvidia/nemotron-3.5-super-vl-120b-a12b", count: 8 },
+    { provider: "kiro", id: "gpt-5.6-sol-high", count: 9 },
+  ]);
+  const mixedAttempt = { count: 2, last: "2026-12-29", metadata: { owner: "mixed" } };
+  const mixedLatch = { at: AT.toISOString(), reason: "keep mixed latch", metadata: { source: "mixed" } };
+  writeLedger({
+    [BIG_PICKLE]: { calls: 4, tokens: 1, cost: 1, metadata: { base: true } },
+    [BIG_PICKLE_FAST]: { calls: 6, tokens: 2, cost: 2, metadata: { variant: true } },
+    [MIMO]: { calls: 40, tokens: 3, cost: 3, metadata: { base: true } },
+    [MIMO_FAST]: { calls: 60, tokens: 4, cost: 4, metadata: { variant: true }, aliasNote: "keep-mimo" },
+    [NVIDIA]: { calls: 701, tokens: 30, cost: 3, metadata: { scope: "manual-nvidia" } },
+    [KIRO]: { calls: 702, tokens: 40, cost: 4, metadata: { scope: "manual-kiro" } },
+  }, {
+    attempts: { "mixed-attempt": mixedAttempt },
+    latched: { [MIMO_FAST]: mixedLatch },
+    rootMetadata: { owner: "mixed-fixture" },
+  });
+  const mixedCount = budget.countOpenCodeCalls({ db: DB, at: AT });
+  check("database truth is scoped to canonical opencode pools",
+    mixedCount && mixedCount.total === 10 && mixedCount.byPool[BIG_PICKLE] === 10
+      && Object.keys(mixedCount.byPool).join() === BIG_PICKLE,
+    JSON.stringify(mixedCount));
+  const mixedBefore = runBudget(["--check", "--db", DB, "--at", AT.toISOString()]);
+  check("mixed truth detects a disappeared canonical pool before sync",
+    mixedBefore.status === 1 && /mimo-v2\.6-flash-free.*in ledger \(100\).*not in opencode\.db today/.test(mixedBefore.stdout),
+    mixedBefore.stdout.trim());
+
+  const mixedSync = runBudget(["sync-opencode", "--db", DB, "--at", AT.toISOString()]);
+  const mixed = requireLedger();
+  check("mixed sync owns present and disappeared canonical pools",
+    mixedSync.status === 0 && mixed.pools[BIG_PICKLE].calls === 10
+      && mixed.pools[MIMO].calls === 0
+      && !mixed.pools[BIG_PICKLE_FAST] && !mixed.pools[MIMO_FAST],
+    JSON.stringify(mixed && mixed.pools));
+  check("mixed sync preserves aliases' metadata and all non-call state",
+    mixed.pools[BIG_PICKLE].tokens === 3 && mixed.pools[BIG_PICKLE].cost === 3
+      && mixed.pools[BIG_PICKLE].metadata.base && mixed.pools[BIG_PICKLE].metadata.variant
+      && mixed.pools[MIMO].tokens === 7 && mixed.pools[MIMO].cost === 7
+      && mixed.pools[MIMO].metadata.base && mixed.pools[MIMO].metadata.variant
+      && mixed.pools[MIMO].aliasNote === "keep-mimo"
+      && JSON.stringify(mixed.attempts["mixed-attempt"]) === JSON.stringify(mixedAttempt)
+      && JSON.stringify(mixed.latched[MIMO_FAST]) === JSON.stringify(mixedLatch)
+      && mixed.metadata.owner === "mixed-fixture",
+    JSON.stringify(mixed));
+  check("mixed sync preserves unrelated manual scopes despite database rows",
+    mixed.pools[NVIDIA].calls === 701 && mixed.pools[NVIDIA].metadata.scope === "manual-nvidia"
+      && mixed.pools[KIRO].calls === 702 && mixed.pools[KIRO].metadata.scope === "manual-kiro",
+    JSON.stringify(mixed.pools));
+  const mixedCheck = runBudget(["--check", "--db", DB, "--at", AT.toISOString()]);
+  const mixedVerify = runBudget(["--verify", "--db", DB, "--at", AT.toISOString()]);
+  check("mixed present/disappeared projection passes check after sync",
+    mixedCheck.status === 0, mixedCheck.stdout.trim());
+  check("mixed present/disappeared projection passes verify after sync",
+    mixedVerify.status === 0 && !/warn: reconcile:/.test(mixedVerify.stdout), mixedVerify.stdout.trim());
+  const mixedOnce = fs.readFileSync(LEDGER);
+  const mixedSyncAgain = runBudget(["sync-opencode", "--db", DB, "--at", AT.toISOString()]);
+  check("repeated mixed sync is byte-idempotent",
+    mixedSyncAgain.status === 0 && Buffer.compare(mixedOnce, fs.readFileSync(LEDGER)) === 0,
+    mixedSyncAgain.stdout.trim());
+
   const attempt = { count: 2, last: "2026-12-29", metadata: { owner: "manual" } };
   const latch = { at: AT.toISOString(), reason: "keep latch", metadata: { source: "manual" } };
   writeLedger({
@@ -418,6 +484,52 @@ if (!sqliteAvailable) {
   check("missing normalized pool greater than five warns in verify",
     missingVerify.status === 0 && /warn: reconcile:.*mimo-v2\.6-flash-free.*missing from ledger/.test(missingVerify.stdout),
     missingVerify.stdout.trim());
+
+  resetSandbox();
+  const cappedRows = Array.from({ length: 35 }, (_, i) => ({
+    provider: "opencode",
+    id: `cap-${String(i).padStart(2, "0")}-free`,
+    count: i + 10,
+  }));
+  createDatabase(cappedRows);
+  writeLedger({});
+  const cappedSync = runBudget(["sync-opencode", "--db", DB, "--at", AT.toISOString()]);
+  const cappedLedger = requireLedger();
+  const cappedKeys = Object.keys(cappedLedger.pools).sort();
+  check("33+ database pools sync to the shared 32-pool projection",
+    cappedSync.status === 0 && cappedKeys.length === rb.MAX_TRACKED_POOLS
+      && !cappedLedger.pools["opencode/cap-00-free"]
+      && !cappedLedger.pools["opencode/cap-01-free"]
+      && !cappedLedger.pools["opencode/cap-02-free"]
+      && cappedLedger.pools["opencode/cap-03-free"].calls === 13
+      && cappedLedger.pools["opencode/cap-34-free"].calls === 44,
+    JSON.stringify(cappedKeys));
+  const cappedValidation = rb.verifyLedger(SANDBOX, AT);
+  check("capped sync output passes verifyLedger",
+    cappedValidation.ok === true, JSON.stringify(cappedValidation.problems));
+  const cappedCheck = runBudget(["--check", "--db", DB, "--at", AT.toISOString()]);
+  const cappedVerify = runBudget(["--verify", "--db", DB, "--at", AT.toISOString()]);
+  check("check accepts the capped database projection without false missing pools",
+    cappedCheck.status === 0 && !/missing|drift|excluded/.test(cappedCheck.stdout), cappedCheck.stdout.trim());
+  check("verify accepts the capped database projection without false warnings",
+    cappedVerify.status === 0 && !/warn: reconcile:|missing|drift|excluded/.test(cappedVerify.stdout), cappedVerify.stdout.trim());
+  const cappedOnce = fs.readFileSync(LEDGER);
+  const cappedSyncAgain = runBudget(["sync-opencode", "--db", DB, "--at", AT.toISOString()]);
+  check("repeated capped sync is byte-idempotent",
+    cappedSyncAgain.status === 0 && Buffer.compare(cappedOnce, fs.readFileSync(LEDGER)) === 0,
+    cappedSyncAgain.stdout.trim());
+
+  const retainedDrift = requireLedger();
+  retainedDrift.pools["opencode/cap-34-free"].calls -= 6;
+  fs.writeFileSync(LEDGER, JSON.stringify(retainedDrift, null, 2));
+  const retainedDriftCheck = runBudget(["--check", "--db", DB, "--at", AT.toISOString()]);
+  const retainedDriftVerify = runBudget(["--verify", "--db", DB, "--at", AT.toISOString()]);
+  check("check still detects real drift in a retained capped pool",
+    retainedDriftCheck.status === 1 && /cap-34-free.*opencode\.db=44 ledger=38/.test(retainedDriftCheck.stdout),
+    retainedDriftCheck.stdout.trim());
+  check("verify still warns on real drift in a retained capped pool",
+    retainedDriftVerify.status === 0 && /warn: reconcile:.*cap-34-free.*opencode\.db=44 ledger=38/.test(retainedDriftVerify.stdout),
+    retainedDriftVerify.stdout.trim());
 }
 
 // ---------------------------------------------------------------- summary

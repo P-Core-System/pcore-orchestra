@@ -88,6 +88,31 @@ ok("chargeCall rings the pool set", (() => {
   for (let i = 0; i < 90; i++) l = rb.chargeCall(l, { pool: `p/${i}-free`, n: 1, at: NOW });
   return Object.keys(l.pools).length <= 32;
 })());
+ok("shared pool cap keeps the highest-call rows deterministically", (() => {
+  const make = (indexes) => {
+    const ledger = rb.emptyLedger(NOW);
+    for (const i of indexes) ledger.pools[`opencode/pool-${String(i).padStart(2, "0")}-free`] = { calls: i + 10, tokens: 0, cost: 0 };
+    return ledger;
+  };
+  const forward = Array.from({ length: 35 }, (_, i) => i);
+  const reverse = [...forward].reverse();
+  const a = rb.capTrackedPools(make(forward));
+  const b = rb.capTrackedPools(make(reverse));
+  const aKeys = Object.keys(a.pools).sort();
+  const bKeys = Object.keys(b.pools).sort();
+  return rb.MAX_TRACKED_POOLS === 32 && aKeys.length === 32
+    && aKeys.join() === bKeys.join()
+    && !a.pools["opencode/pool-00-free"]
+    && a.pools["opencode/pool-34-free"].calls === 44;
+})());
+ok("shared pool cap breaks equal-call ties by lexical key", (() => {
+  const ledger = rb.emptyLedger(NOW);
+  for (let i = 32; i >= 0; i--) ledger.pools[`pool-${String(i).padStart(2, "0")}`] = { calls: 1, tokens: 0, cost: 0 };
+  const capped = rb.capTrackedPools(ledger);
+  return Object.keys(ledger.pools).length === 33
+    && Object.keys(capped.pools).length === 32
+    && !capped.pools["pool-32"];
+})());
 ok("default n is 1", (() => {
   const l = rb.chargeCall(rb.emptyLedger(NOW), { pool: FREE, at: NOW });
   return rb.status(l, { pool: FREE, at: NOW }).used === 1;
