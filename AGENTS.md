@@ -56,6 +56,7 @@ All agents have **full tool access** (not readonly):
 |-------|--------|-------|
 | PLAN | ai-trigger, product-owner, architect | read, write, bash, web_search, web_fetch, subagent |
 | DESIGN | architect, tech-lead | read, write, bash, web_search, web_fetch, subagent |
+| DESIGN (Design First) | PRD → Draft UI → visual + flow confirmation → code; no implementation before UI sign-off | read, write, bash, web_search, web_fetch, subagent |
 | BUILD | coding-agent, engineer | read, write, bash, web_search, web_fetch, subagent |
 | TEST | qa-agent, auto-retry | read, write, bash, web_search, web_fetch, subagent |
 | REVIEW | review-agent | read, write, bash, web_search, web_fetch, subagent |
@@ -66,6 +67,29 @@ No agent is limited to readonly. All 14 SDLC agents can read, write, execute, se
 
 Orchestration loop: PLAN → DESIGN → BUILD → TEST → REVIEW → DEPLOY → OPERATE (strict order, no skipping).
 Each phase gate must pass before the next phase starts.
+
+## Design First — PRD → Draft UI → confirm → code
+
+Orchestra follows a **Design First** approach. The DESIGN phase is not system design alone — it is:
+
+1. **PRD** — product-owner writes the requirement and acceptance criteria (scope approved before any design work).
+2. **Draft UI** — a clickable UI draft / prototype is drawn for the affected screens (layout, flow, design tokens, color system, reusable components).
+3. **Visual + flow confirmation** — the user views the draft, walks the flow, and confirms it matches intent. Documents alone cannot show whether a screen feels right.
+4. **Only then code** — BUILD starts only after the draft is confirmed. No implementation code is written before confirmation.
+
+Why: a written layout is not a rendered layout. Finding a wrong flow after coding means rewrite, rewrite, rewrite. A confirmed draft gives the implementer a fixed target instead of a guessing game. Design tokens, color system, and reusable components must be defined before components are built — agents cannot guess them consistently.
+
+PRDs and context docs still capture requirements, constraints, business rules, and edge cases. They complement the UI draft; they do not replace it.
+
+```mermaid
+flowchart TD
+    A[PRD + requirements] --> B[UI draft / clickable prototype]
+    B --> C{Confirmed?}
+    C -- No --> B
+    C -- Yes --> D[Design tokens + component spec]
+    D --> E[Agent writes code]
+    E --> F[Test against confirmed draft]
+```
 
 ## Application building context
 

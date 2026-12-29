@@ -60,6 +60,19 @@ Split if a change combines:
 - If a target project lacks `context/`, orchestra still works; context injection is optional.
 - Ambiguous product behavior: resolve in `project-overview.md` before implementing.
 
+## Design First — PRD → Draft UI → confirm → code
+
+Every orchestration that touches user-facing UI follows Design First:
+
+1. **PRD** — product scope and acceptance criteria are approved (product-owner) before any design work.
+2. **Draft UI** — a clickable UI draft is drawn for the affected screens: layout, user flow, design tokens, color system, and reusable components.
+3. **Confirm** — the user views the draft, walks the flow, and signs off visually. A document cannot show whether a screen feels right.
+4. **Code only after confirmation** — BUILD starts only once the draft is confirmed. No implementation code is written before UI sign-off.
+
+Design tokens, color system, and reusable components are defined before components are built. Agents cannot guess them consistently, and code written before a confirmed flow is rewrite risk.
+
+PRDs and context docs capture requirements, constraints, business rules, and edge cases. They complement — not replace — the UI draft.
+
 ## Protected files
 
 Do not modify without explicit instruction:
@@ -149,6 +162,7 @@ All SDLC agents have **full tool access** (not readonly):
 |-------|--------|-------|
 | PLAN | ai-trigger, product-owner, architect | read, write, bash, web_search, web_fetch, subagent |
 | DESIGN | architect, tech-lead | read, write, bash, web_search, web_fetch, subagent |
+| DESIGN (Design First) | PRD → Draft UI → visual + flow confirmation → code; no implementation before UI sign-off | read, write, bash, web_search, web_fetch, subagent |
 | BUILD | coding-agent, engineer | read, write, bash, web_search, web_fetch, subagent |
 | TEST | qa-agent, auto-retry | read, write, bash, web_search, web_fetch, subagent |
 | REVIEW | review-agent | read, write, bash, web_search, web_fetch, subagent |
