@@ -31,6 +31,8 @@ const NOW = new Date(Date.UTC(2026, 10, 17, 12, 0, 0));
 const FREE = "opencode/nemotron-3.5-super-vl-free";
 const PAID = "meta/muse-spark-1.3-contributor";
 const NVIDIA = "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b";
+const KIRO = "kiro/gpt-5.6-sol-high";
+const BIG_PICKLE = "opencode/big-pickle";
 
 // ------------------------------------------------------------------ mirrors
 ok("cursor + opencode hook libs are byte-identical",
@@ -54,7 +56,8 @@ ok("isFreePool detects :free", rb.isFreePool("openrouter/nvidia/nemotron-3.5-sup
 ok("isFreePool detects -free", rb.isFreePool(FREE));
 ok("isFreePool rejects paid", rb.isFreePool(PAID) === false);
 ok("isFreePool rejects NVIDIA NIM", rb.isFreePool(NVIDIA) === false);
-ok("isFreePool rejects a model merely named big-pickle", rb.isFreePool("opencode/big-pickle") === false);
+ok("isFreePool detects explicit big-pickle free pool", rb.isFreePool(BIG_PICKLE));
+ok("explicit free-pool classification is exported", rb.EXPLICIT_FREE_POOLS.includes(BIG_PICKLE));
 
 // ------------------------------------------------------------------ quota errors
 ok("free-models-per-day is a day-quota rejection",
@@ -115,6 +118,16 @@ ok("free-pool cap still blocks dispatch", (() => {
   const l = rb.chargeCall(rb.emptyLedger(NOW), { pool: FREE, n: rb.FREE_POOL_DAILY_CALL_CAP, at: NOW });
   return rb.canDispatch(l, { model: FREE, at: NOW }).allowed === false;
 })());
+ok("601st big-pickle call is blocked by the per-pool cap", (() => {
+  const l = rb.chargeCall(rb.emptyLedger(NOW), { pool: BIG_PICKLE, n: rb.FREE_POOL_DAILY_CALL_CAP, at: NOW });
+  const decision = rb.canDispatch(l, { model: BIG_PICKLE, at: NOW });
+  return decision.allowed === false && decision.budget.free === true && decision.budget.used === 600;
+})());
+ok("quota-day latch blocks big-pickle", (() => {
+  const l = rb.noteQuotaDay(rb.emptyLedger(NOW), { pool: BIG_PICKLE, at: NOW, message: "free-models-per-day-high-balance" });
+  const decision = rb.canDispatch(l, { model: BIG_PICKLE, at: NOW });
+  return decision.allowed === false && decision.budget.state === "latched";
+})());
 ok("selected non-free provider bypasses an exhausted free pool", (() => {
   let l = rb.chargeCall(rb.emptyLedger(NOW), { pool: FREE, n: rb.FREE_POOL_DAILY_CALL_CAP, at: NOW });
   l = rb.chargeCall(l, { pool: NVIDIA, n: 991, at: NOW });
@@ -125,6 +138,14 @@ ok("a stale non-free latch cannot block dispatch", (() => {
   const l = rb.noteQuotaDay(rb.emptyLedger(NOW), { pool: NVIDIA, message: "legacy latch", at: NOW });
   const decision = rb.canDispatch(l, { model: NVIDIA, at: NOW });
   return decision.allowed === true && decision.budget.latched === false && rb.worstStatus(l, { at: NOW }).state === "ok";
+})());
+ok("NVIDIA and Kiro usage remains observed and uncapped", (() => {
+  let l = rb.chargeCall(rb.emptyLedger(NOW), { pool: NVIDIA, n: 601, at: NOW });
+  l = rb.chargeCall(l, { pool: KIRO, n: 601, at: NOW });
+  return [NVIDIA, KIRO].every((pool) => {
+    const s = rb.status(l, { pool, at: NOW });
+    return s.used === 601 && s.cap === null && s.state === "ok" && s.free === false;
+  });
 })());
 
 // ------------------------------------------------------------------ account aggregate
@@ -145,6 +166,15 @@ ok("account bucket binds before roomy per-pool counts", (() => {
   const s = rb.status(l, { pool: FREE, at: NOW });
   const everyPoolRoomy = four.every((p) => rb.status(l, { pool: p, at: NOW }).used < rb.FREE_POOL_DAILY_CALL_CAP);
   return everyPoolRoomy && s.state === "exhausted" && s.binding === "account";
+})());
+ok("big-pickle contributes to the 1200-call free account cap", (() => {
+  let l = rb.emptyLedger(NOW);
+  for (const pool of [BIG_PICKLE, FREE, "opencode/mimo-v2.6-flash-free"]) {
+    l = rb.chargeCall(l, { pool, n: rb.FREE_POOL_DAILY_ACCOUNT_CAP / 3, at: NOW });
+  }
+  const decision = rb.canDispatch(l, { model: BIG_PICKLE, at: NOW });
+  return decision.allowed === false && decision.budget.used === 400
+    && decision.budget.account.used === 1200 && decision.budget.binding === "account";
 })());
 ok("latch on one free pool surfaces account-wide as latched", (() => {
   let l = rb.chargeCall(rb.emptyLedger(NOW), { pool: FREE, n: 1, at: NOW });
@@ -254,6 +284,11 @@ try {
     fs.rmSync(path.join(tmp, "request-budget.json"), { force: true });
     const result = rb.observe({ dir: tmp, pool: NVIDIA, message: "Rate limit exceeded: free-models-per-day-high-balance", at: NOW });
     return result.latched === false && result.status.state === "ok";
+  })());
+  ok("observe() quota-day rejection latches big-pickle", (() => {
+    fs.rmSync(path.join(tmp, "request-budget.json"), { force: true });
+    const result = rb.observe({ dir: tmp, pool: BIG_PICKLE, message: "Free usage limit reached.", at: NOW });
+    return result.latched === true && result.status.state === "latched";
   })());
   ok("CLI status reports NVIDIA usage as uncapped and healthy", (() => {
     const l = rb.chargeCall(rb.emptyLedger(NOW), { pool: NVIDIA, n: 991, at: NOW });

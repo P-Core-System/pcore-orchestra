@@ -50,6 +50,15 @@ const FREE_POOL_DAILY_ACCOUNT_CAP = 1200;
 /** Warn (and steer the conductor to batch) at this fraction of the cap. */
 const WARN_RATIO = 0.7;
 
+/**
+ * Genuine OpenCode free pools whose IDs do not carry a free-name suffix.
+ * Keep this explicit list aligned with KNOWN_FREE in update-free-models.sh.
+ */
+const EXPLICIT_FREE_POOLS = Object.freeze([
+  "opencode/big-pickle",
+]);
+const EXPLICIT_FREE_POOL_SET = new Set(EXPLICIT_FREE_POOLS);
+
 /** Substrings that mean "your per-day quota is gone", not "slow down". */
 const QUOTA_DAY_MARKERS = [
   "free-models-per-day",
@@ -98,7 +107,10 @@ function poolKey(model) {
 
 /** @param {string} poolKeyArg @returns {boolean} */
 function isFreePool(poolKeyArg) {
-  return /(:free$|-free\b|\bfree-)/i.test(String(poolKeyArg)) || /\/free(\b|$)/i.test(String(poolKeyArg));
+  const key = String(poolKeyArg).toLowerCase();
+  return EXPLICIT_FREE_POOL_SET.has(key)
+    || /(:free$|-free\b|\bfree-)/i.test(key)
+    || /\/free(\b|$)/i.test(key);
 }
 
 /** Free-pool keys known through either usage or a quota latch. */
@@ -626,6 +638,7 @@ function observe(opts = {}) {
 module.exports = {
   FREE_POOL_DAILY_CALL_CAP,
   FREE_POOL_DAILY_ACCOUNT_CAP,
+  EXPLICIT_FREE_POOLS,
   WARN_RATIO,
   QUOTA_DAY_MARKERS,
   dayKey,

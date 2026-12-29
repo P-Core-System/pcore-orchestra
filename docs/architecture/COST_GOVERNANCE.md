@@ -71,9 +71,12 @@ request exhaustion (the binding constraint on OpenCode free pools).
 Usage: `node scripts/orchestra-budget.js status | charge | observe | check --agent X --task Y | sync-opencode`
 
 `status()`, `worstStatus()`, and `canDispatch()` enforce the 600/1200 limits
-only for pool names that `isFreePool()` classifies as free. A non-free pool such
-as `nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b` may show its observed call
-count, but reports `uncapped/ok` and cannot exhaust the free-pool account bucket.
+only for pools that `isFreePool()` classifies as free. Classification combines
+the free-name suffix patterns with an explicit list for genuine pools whose IDs
+do not say free, currently `opencode/big-pickle`. Keep that list aligned with
+`KNOWN_FREE` in `scripts/update-free-models.sh`. Non-free NVIDIA and Kiro pools
+still show observed call counts, but report `uncapped/ok` and cannot exhaust the
+free-pool account bucket.
 Use `check --pool <provider/model>` when dispatching to a known pool. Duplicate
 work, task/agent/cost/retry and loop guards still apply regardless of provider.
 
