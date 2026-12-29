@@ -100,14 +100,26 @@ function poolKey(model) {
   if (typeof model === "object") {
     const id = model.id || "unknown";
     const prov = model.providerID || "";
-    return `${prov ? prov + "/" : ""}${String(id).toLowerCase()}`;
+    return normalizePoolKey(`${prov ? prov + "/" : ""}${id}`);
   }
-  return String(model).toLowerCase();
+  return normalizePoolKey(model);
+}
+
+/** OpenCode `#variant` selections share the base model's request pool. */
+function normalizePoolKey(value) {
+  const key = String(value || "unknown").trim().toLowerCase();
+  const variantAt = key.indexOf("#");
+  const base = variantAt >= 0 ? key.slice(0, variantAt) : key;
+  return base || "unknown";
+}
+
+function selectedPool(opts = {}) {
+  return normalizePoolKey(opts.pool || poolKey(opts.model));
 }
 
 /** @param {string} poolKeyArg @returns {boolean} */
 function isFreePool(poolKeyArg) {
-  const key = String(poolKeyArg).toLowerCase();
+  const key = normalizePoolKey(poolKeyArg);
   return EXPLICIT_FREE_POOL_SET.has(key)
     || /(:free$|-free\b|\bfree-)/i.test(key)
     || /\/free(\b|$)/i.test(key);
@@ -115,7 +127,19 @@ function isFreePool(poolKeyArg) {
 
 /** Free-pool keys known through either usage or a quota latch. */
 function freePoolKeys(ledger) {
-  return [...new Set([...Object.keys(ledger.pools || {}), ...Object.keys(ledger.latched || {})])].filter(isFreePool);
+  return [...new Set([...Object.keys(ledger.pools || {}), ...Object.keys(ledger.latched || {})].map(normalizePoolKey))].filter(isFreePool);
+}
+
+function poolCalls(ledger, key) {
+  const normalized = normalizePoolKey(key);
+  return Object.entries(ledger.pools || {}).reduce((sum, [candidate, usage]) =>
+    normalizePoolKey(candidate) === normalized ? sum + ((usage && usage.calls) || 0) : sum, 0);
+}
+
+function poolIsLatched(ledger, key) {
+  const normalized = normalizePoolKey(key);
+  return Object.keys(ledger.latched || {}).some((candidate) =>
+    normalizePoolKey(candidate) === normalized && Boolean(ledger.latched[candidate]));
 }
 
 /**
@@ -145,7 +169,7 @@ function forDay(ledger, at) {
  */
 function chargeCall(ledger, opts = {}) {
   const next = JSON.parse(JSON.stringify(forDay(ledger, opts.at)));
-  const key = opts.pool || poolKey(opts.model);
+  const key = selectedPool(opts);
   const n = Number.isFinite(opts.n) ? opts.n : 1;
   const cur = next.pools[key] || { calls: 0, tokens: 0 };
   next.pools[key] = {
@@ -170,7 +194,7 @@ function chargeCall(ledger, opts = {}) {
  */
 function noteQuotaDay(ledger, opts = {}) {
   const next = JSON.parse(JSON.stringify(forDay(ledger, opts.at)));
-  const key = opts.pool || poolKey(opts.model);
+  const key = selectedPool(opts);
   next.latched[key] = {
     at: new Date(opts.at instanceof Date ? opts.at.getTime() : (typeof opts.at === "number" ? opts.at : Date.now())).toISOString(),
     reason: String(opts.message || "quota day").slice(0, 300),
@@ -190,9 +214,9 @@ function freePoolTotal(ledger, opts = {}) {
   const l = forDay(ledger, opts.at);
   const cap = Number.isFinite(opts.cap) ? opts.cap : FREE_POOL_DAILY_ACCOUNT_CAP;
   const pools = freePoolKeys(l);
-  const used = pools.reduce((s, p) => s + ((l.pools[p] && l.pools[p].calls) || 0), 0);
+  const used = pools.reduce((sum, pool) => sum + poolCalls(l, pool), 0);
   const ratio = cap > 0 ? used / cap : 1;
-  const anyLatched = pools.some((p) => l.latched[p]);
+  const anyLatched = pools.some((pool) => poolIsLatched(l, pool));
   let state = "ok";
   if (anyLatched) state = "latched";
   else if (used >= cap) state = "exhausted";
@@ -216,8 +240,8 @@ function worstState(a, b) {
  */
 function status(ledger, opts = {}) {
   const l = forDay(ledger, opts.at);
-  const key = opts.pool || poolKey(opts.model);
-  const used = (l.pools[key] && l.pools[key].calls) || 0;
+  const key = selectedPool(opts);
+  const used = poolCalls(l, key);
   const free = isFreePool(key);
   if (!free) {
     return {
@@ -234,7 +258,7 @@ function status(ledger, opts = {}) {
     };
   }
   const cap = Number.isFinite(opts.cap) ? opts.cap : FREE_POOL_DAILY_CALL_CAP;
-  const latched = Boolean(l.latched[key]);
+  const latched = poolIsLatched(l, key);
   const remaining = Math.max(0, cap - used);
   const ratio = cap > 0 ? used / cap : 1;
   let state = "ok";
@@ -387,9 +411,9 @@ function canDispatch(ledger, opts = {}) {
   const at = opts.at;
   let budget;
   try {
-    const selectedPool = opts.pool || (opts.model ? poolKey(opts.model) : null);
-    budget = selectedPool
-      ? status(ledger, { at, pool: selectedPool })
+    const requestedPool = opts.pool || (opts.model ? poolKey(opts.model) : null);
+    budget = requestedPool
+      ? status(ledger, { at, pool: normalizePoolKey(requestedPool) })
       : worstStatus(ledger, { at });
   } catch {
     budget = { state: "ok", pool: "unknown", used: 0, cap: 0, remaining: 0, ratio: 0, latched: false, free: true, binding: "pool" };
@@ -618,7 +642,7 @@ function charge(opts = {}) {
   const at = opts.at;
   const led = chargeCall(readLedger(opts.dir, at), { ...opts, at });
   saveLedger(opts.dir, led);
-  return status(led, { pool: opts.pool || poolKey(opts.model), at });
+  return status(led, { pool: selectedPool(opts), at });
 }
 
 /**
@@ -627,12 +651,12 @@ function charge(opts = {}) {
  */
 function observe(opts = {}) {
   const led0 = readLedger(opts.dir, opts.at);
-  const key = opts.pool || poolKey(opts.model);
+  const key = selectedPool(opts);
   const led = isFreePool(key) && isQuotaDayError(opts.message)
     ? noteQuotaDay(led0, { ...opts, pool: key })
     : led0;
   saveLedger(opts.dir, led);
-  return { latched: isFreePool(key) && Boolean(led.latched[key]), status: status(led, { pool: key, at: opts.at }) };
+  return { latched: isFreePool(key) && poolIsLatched(led, key), status: status(led, { pool: key, at: opts.at }) };
 }
 
 module.exports = {
@@ -643,6 +667,7 @@ module.exports = {
   QUOTA_DAY_MARKERS,
   dayKey,
   emptyLedger,
+  normalizePoolKey,
   poolKey,
   isFreePool,
   isQuotaDayError,

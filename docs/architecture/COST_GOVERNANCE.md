@@ -73,10 +73,12 @@ Usage: `node scripts/orchestra-budget.js status | charge | observe | check --age
 `status()`, `worstStatus()`, and `canDispatch()` enforce the 600/1200 limits
 only for pools that `isFreePool()` classifies as free. Classification combines
 the free-name suffix patterns with an explicit list for genuine pools whose IDs
-do not say free, currently `opencode/big-pickle`. Keep that list aligned with
-`KNOWN_FREE` in `scripts/update-free-models.sh`. Non-free NVIDIA and Kiro pools
-still show observed call counts, but report `uncapped/ok` and cannot exhaust the
-free-pool account bucket.
+do not say free, currently `opencode/big-pickle`. OpenCode `#variant` suffixes
+normalize to the base pool before charging, per-pool/account enforcement, and
+quota latching. Keep the explicit list aligned with `KNOWN_FREE` in
+`scripts/update-free-models.sh`. Non-free NVIDIA and Kiro pools, including
+their variants, still show observed call counts, but report `uncapped/ok` and
+cannot exhaust the free-pool account bucket.
 Use `check --pool <provider/model>` when dispatching to a known pool. Duplicate
 work, task/agent/cost/retry and loop guards still apply regardless of provider.
 
