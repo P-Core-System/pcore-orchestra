@@ -1256,6 +1256,23 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
   exit 0
 fi
 
+# #21: real --dry-run preview. Counts directories and files that would be
+# installed per host, plus the hook-merge preview, without writing anything.
+dry_run_preview() {
+  local host="$1" dest="$2" src_dir="$3" pattern="${4:-*.md}"
+  local dirs=0 files=0
+  [[ -d "$src_dir" ]] || { echo "  $host: $dest — source missing, skipped"; return 0; }
+  # Directories that would be created under $dest
+  while IFS= read -r -d '' d; do
+    dirs=$((dirs + 1))
+  done < <(find "$src_dir" -type d -print0 2>/dev/null)
+  # Files that would be copied (matching pattern)
+  while IFS= read -r -d '' f; do
+    files=$((files + 1))
+  done < <(find "$src_dir" -type f -name "$pattern" -print0 2>/dev/null)
+  echo "  $host: $dest — would create $dirs dir(s), copy $files $pattern file(s)"
+}
+
 if [[ "$DRY_RUN" -eq 1 ]]; then
   echo "DRY RUN: Would install:"
   [[ "$INSTALL_CURSOR" -eq 1 ]] && echo "  - Cursor"
@@ -1267,6 +1284,24 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
   [[ "$INSTALL_PROJECT" -eq 1 ]] && echo "  - Project bridge"
   [[ "$INSTALL_MCP" -eq 1 ]] && echo "  - MCP server"
   [[ "$INSTALL_STUDIO" -eq 1 ]] && echo "  - Studio dashboard"
+  echo ""
+  echo "DRY RUN: Install preview (read-only, nothing written):"
+  [[ "$INSTALL_CURSOR" -eq 1 ]] && dry_run_preview "Cursor" "$CURSOR" "$BUNDLE/agents" "*.md"
+  [[ "$INSTALL_OPENCODE" -eq 1 ]] && dry_run_preview "OpenCode" "$OPENCODE/agents" "$BUNDLE/opencode/agents" "*.md"
+  [[ "$INSTALL_QODER" -eq 1 ]] && dry_run_preview "Qoder CLI" "$QODER/agents" "$BUNDLE/qoder/agents" "*.md"
+  [[ "$INSTALL_CLAUDE" -eq 1 ]] && dry_run_preview "Claude Code" "$CLAUDE/agents" "$BUNDLE/claude/agents" "*.md"
+  [[ "$INSTALL_CODEX" -eq 1 ]] && dry_run_preview "Codex CLI" "$CODEX/agents" "$BUNDLE/codex/agents" "*.toml"
+  [[ "$INSTALL_KIRO" -eq 1 ]] && dry_run_preview "Kiro IDE" "$KIRO/orchestra-agent-src" "$BUNDLE/agents" "*.md"
+  [[ "$INSTALL_PROJECT" -eq 1 ]] && echo "  Project bridge: $PWD/.cursor — copy hooks.json + hooks/bridge.js"
+  [[ "$INSTALL_MCP" -eq 1 ]] && echo "  MCP server: launcher written to each selected host's hooks/lib/"
+  [[ "$INSTALL_STUDIO" -eq 1 ]] && echo "  Studio dashboard: build + dist to ~/.local/share/orchestra-studio/dist"
+  echo ""
+  echo "DRY RUN: Hook-merge preview (would merge into each host's hooks.json/settings.json):"
+  [[ "$INSTALL_CURSOR" -eq 1 ]] && echo "  - Cursor:   hooks.json (dedup by command name)"
+  [[ "$INSTALL_OPENCODE" -eq 1 ]] && echo "  - OpenCode: opencode.json (permission + agents; MCP secrets preserved)"
+  [[ "$INSTALL_QODER" -eq 1 ]] && echo "  - Qoder CLI: settings.json (model/security/mcpServers preserved)"
+  [[ "$INSTALL_CLAUDE" -eq 1 ]] && echo "  - Claude Code: settings.json (permissions/model/env/mcpServers preserved)"
+  [[ "$INSTALL_KIRO" -eq 1 ]] && echo "  - Kiro IDE: hooks.json + settings.json (V3 PascalCase events)"
   # #23: preview the OpenCode CLI upgrade (current vs target) without installing.
   if [[ "$INSTALL_OPENCODE" -eq 1 && "$SKIP_OPENCODE_UPGRADE" -eq 0 ]]; then
     echo ""
