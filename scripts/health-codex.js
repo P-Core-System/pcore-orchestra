@@ -3,9 +3,11 @@
 
 /**
  * Codex CLI installation health check.
- * Usage: node scripts/health-codex.js [--home DIR]
+ * Usage: node scripts/health-codex.js [--home DIR] [--check] [--json]
  * Env:   CODEX_HOME (default ~/.codex)
- * Exits 1 when a required piece is missing; warnings never fail.
+ * --check  explicit read-only validation mode (default behavior; exit 0 pass, 1 required-fail)
+ * --json   emit machine-readable results instead of PASS/FAIL text
+ * Exits 1 when a required check fails; warnings/info never fail.
  */
 
 const fs = require("node:fs");
@@ -32,26 +34,33 @@ function parseHome(argv) {
   return process.env.CODEX_HOME || path.join(os.homedir(), ".codex");
 }
 
-const home = parseHome(process.argv.slice(2));
+const args = process.argv.slice(2);
+const home = parseHome(args);
 const skillsDir = process.env.AGENTS_SKILLS || path.join(os.homedir(), ".agents", "skills");
+const wantJson = args.includes("--json");
+const wantCheck = args.includes("--check"); // recognized; check behavior is the default
+
 let failed = 0;
+const rows = [];
 
 function pass(label) {
-  console.log(`  PASS  ${label}`);
+  if (wantJson) rows.push({ label, ok: true });
+  else console.log(`  PASS  ${label}`);
 }
 function fail(label) {
-  console.log(`  FAIL  ${label}`);
   failed++;
+  if (wantJson) rows.push({ label, ok: false });
+  else console.log(`  FAIL  ${label}`);
 }
 function info(label) {
-  console.log(`  INFO  ${label}`);
+  if (wantJson) rows.push({ label, ok: null, info: true });
+  else console.log(`  INFO  ${label}`);
 }
 function check(ok, label) {
-  if (ok) pass(label);
-  else fail(label);
+  if (ok) pass(label); else fail(label);
 }
 
-console.log(`Codex CLI health — ${home}`);
+if (!wantJson) console.log(`Codex CLI health — ${home}`);
 
 check(fs.existsSync(home), "config directory exists");
 
@@ -81,8 +90,19 @@ if (!fs.existsSync(path.join(skillsDir, "orchestra-loop", "SKILL.md"))) {
 }
 info("hooks are not wired for Codex (features.hooks is gated); the conductor drives phases with markers");
 
-if (failed > 0) {
-  console.log(`\nVERDICT: FAIL (${failed} check(s))`);
-  process.exit(1);
+if (wantJson) {
+  console.log(JSON.stringify({
+    check: "health-codex",
+    home,
+    mode: wantCheck ? "check" : "default",
+    passed: failed === 0,
+    failed,
+    rows,
+  }, null, 2));
+} else {
+  if (failed > 0) {
+    console.log(`\nVERDICT: FAIL (${failed} check(s))`);
+    process.exit(1);
+  }
+  console.log("\nVERDICT: PASS");
 }
-console.log("\nVERDICT: PASS");

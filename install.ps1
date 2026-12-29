@@ -14,6 +14,7 @@
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -Mcp         # + MCP server launcher (SDK into clone)
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -Studio      # install Studio dashboard
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -DryRun      # show what would be installed
+#   powershell -ExecutionPolicy Bypass -File install.ps1 -Check       # dry-run + idempotency verification (exit 0/1)
 param(
   [switch]$All,
   [switch]$Cursor,
@@ -28,7 +29,8 @@ param(
   [switch]$Mcp,
   [switch]$SkipOpenCodeUpgrade,
   [switch]$Studio,
-  [switch]$DryRun
+  [switch]$DryRun,
+  [switch]$Check
 )
 
 $ErrorActionPreference = "Stop"
@@ -57,6 +59,10 @@ if ($All) {
 
 # -ProjectDir/-ForceProject imply -Project (mirrors install.sh --project-dir/--force-project)
 if ($ProjectDir -or $ForceProject) { $Project = $true }
+
+# -Check implies -DryRun (mirrors install.sh --check setting DRY_RUN=1): read-only
+# validation + idempotency verification, never mutates installed targets.
+if ($Check) { $DryRun = $true }
 
 # Canonical --Project target (#22): explicit -ProjectDir wins, else the caller's
 # CWD — NOT the clone's parent. Mirrors install.sh _project_target().
@@ -916,7 +922,7 @@ exit $LASTEXITCODE
 ###############################################################################
 # Main
 ###############################################################################
-if ($DryRun) {
+if ($DryRun -and -not $Check) {
   Write-Host "DRY RUN: Would install:"
   if ($Cursor) { Write-Host "  - Cursor" }
   if ($OpenCode) { Write-Host "  - OpenCode" }
@@ -927,6 +933,90 @@ if ($DryRun) {
   if ($Project) { Write-Host "  - Project bridge" }
   if ($Mcp) { Write-Host "  - MCP server launcher (SDK into clone + hooks\lib shim)" }
   if ($Studio) { Write-Host "  - Studio dashboard" }
+  exit 0
+}
+
+###############################################################################
+# --check mode: dry-run + verify each install action is idempotent (no-op on re-run)
+###############################################################################
+# Mirrors install.sh --check: bundle freshness guards (read-only --check) plus
+# per-host idempotency (an installed target must match its bundle source so a
+# re-run of install.ps1 is a no-op). Not-yet-installed targets are clean.
+if ($Check) {
+  Write-Host "==> install.ps1 -Check (dry-run + idempotency verification)"
+  $Drift = $false
+
+  # Bundle freshness guards — run each Node guard's --check (read-only). Report
+  # drift but do not regenerate (regeneration would mutate the tree).
+  $guards = @(
+    "scripts\enrich-agent-capabilities.js",
+    "scripts\sync-qoder-agents.js",
+    "scripts\sync-claude-agents.js",
+    "scripts\sync-codex-agents.js",
+    "scripts\gen-agent-registry.js"
+  )
+  foreach ($guard in $guards) {
+    $guardPath = Join-Path $Root $guard
+    $result = & node $guardPath --check 2>$null
+    if ($LASTEXITCODE -eq 0) {
+      Write-Host "  $guard: in sync"
+    } else {
+      Write-Host "  $guard: DRIFT (run the guard to regenerate)"
+      $Drift = $true
+    }
+  }
+
+  # Compare-File <bundle source> <installed target> — true when both exist and are
+  # byte-identical, or when the target is absent (clean, first run would install).
+  function Compare-File {
+    param([string]$Src, [string]$Dst)
+    if (-not (Test-Path $Dst)) {
+      Write-Host "  $(Split-Path -Leaf $Dst): not yet installed (clean, first run would install)"
+      return $true
+    }
+    $srcBytes = [System.IO.File]::ReadAllBytes($Src)
+    $dstBytes = [System.IO.File]::ReadAllBytes($Dst)
+    if ($srcBytes.Length -eq $dstBytes.Length) {
+      $same = $true
+      for ($i = 0; $i -lt $srcBytes.Length; $i++) {
+        if ($srcBytes[$i] -ne $dstBytes[$i]) { $same = $false; break }
+      }
+      if ($same) {
+        Write-Host "  $(Split-Path -Leaf $Dst): in sync (idempotent re-run)"
+        return $true
+      }
+    }
+    Write-Host "  $(Split-Path -Leaf $Dst): DRIFT (installed copy differs from bundle)"
+    return $false
+  }
+
+  if ($Cursor) {
+    $src = Join-Path $Bundle "hooks\orchestra-prompt.js"
+    $dst = Join-Path $CursorDir "hooks\orchestra-prompt.js"
+    if (-not (Compare-File $src $dst)) { $Drift = $true }
+  }
+  if ($OpenCode) {
+    $src = Join-Path $Bundle "opencode\plugins\orchestra-ambient.js"
+    $dst = Join-Path $OpenCodeDir "plugins\orchestra-ambient.js"
+    if (-not (Compare-File $src $dst)) { $Drift = $true }
+  }
+  if ($Claude) {
+    $src = Join-Path $Bundle "claude\agents\orchestra.md"
+    $dst = Join-Path $ClaudeDir "agents\orchestra.md"
+    if (-not (Compare-File $src $dst)) { $Drift = $true }
+  }
+  if ($Codex) {
+    $src = Join-Path $Bundle "codex\agents\orchestra.toml"
+    $dst = Join-Path $CodexDir "agents\orchestra.toml"
+    if (-not (Compare-File $src $dst)) { $Drift = $true }
+  }
+
+  Write-Host ""
+  if ($Drift) {
+    Write-Host "install.ps1 -Check: DRIFT detected — re-run install.ps1 to reconcile (exit 1)"
+    exit 1
+  }
+  Write-Host "install.ps1 -Check: idempotent, no drift (exit 0)"
   exit 0
 }
 

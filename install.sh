@@ -42,6 +42,7 @@ SKIP_OPENCODE_UPGRADE=0
 INSTALL_MCP=0
 INSTALL_STUDIO=0
 DRY_RUN=0
+CHECK_MODE=0
 UNINSTALL=0
 
 while [[ $# -gt 0 ]]; do
@@ -61,6 +62,7 @@ while [[ $# -gt 0 ]]; do
     --mcp)        INSTALL_MCP=1; shift ;;
     --studio)     INSTALL_STUDIO=1; shift ;;
     --dry-run)    DRY_RUN=1; shift ;;
+    --check)      CHECK_MODE=1; DRY_RUN=1; shift ;;   # dry-run + idempotency verification, exit 0/1
     --uninstall)  UNINSTALL=1; shift ;;
     --skip-opencode-upgrade) SKIP_OPENCODE_UPGRADE=1; shift ;;
     -h|--help)
@@ -81,6 +83,8 @@ Options:
   --mcp        Install the MCP server (SDK into the clone + hooks/lib launcher)
   --studio     Install Studio dashboard (build + launcher)
   --dry-run    Show what would be installed without making changes
+  --check      Dry-run + verify each install action is idempotent (re-run is a no-op);
+               exit 0 if no drift, 1 if installed targets diverge from the bundle
   --skip-opencode-upgrade  Skip upgrading OpenCode CLI to latest (npm/bun)
   --uninstall  Remove Orchestra files from the selected hosts (default: all) and
                restore merged config from the backups the installers wrote.
@@ -184,6 +188,60 @@ if [[ "$DRY_RUN" -eq 0 && "$UNINSTALL" -eq 0 ]] && command -v node >/dev/null 2>
     fi
   done
   echo ""
+fi
+
+# --- --check mode: dry-run + verify each action is idempotent (no-op on re-run) ---
+if [[ "$CHECK_MODE" -eq 1 ]]; then
+  DRIFT=0
+  echo "==> install.sh --check (dry-run + idempotency verification)"
+  # Bundle freshness guards — read-only --check; report drift, do not regenerate
+  # (regeneration would mutate the tree; a real install run reconciles it).
+  for guard in "scripts/enrich-agent-capabilities.js" "scripts/sync-qoder-agents.js" \
+      "scripts/sync-claude-agents.js" "scripts/sync-codex-agents.js" "scripts/gen-agent-registry.js"; do
+    if (cd "$ROOT" && node "$guard" --check >/dev/null 2>&1); then
+      echo "  $guard: in sync"
+    else
+      echo "  $guard: DRIFT (run the guard to regenerate)"
+      DRIFT=1
+    fi
+  done
+
+  # Idempotency: an installed target must match its bundle source so re-running
+  # install.sh is a no-op. Not-yet-installed targets are clean (no drift).
+  check_target() { # $1=label $2=bundle source $3=installed target
+    local label="$1" src="$2" dst="$3"
+    if [[ -f "$dst" ]]; then
+      if cmp -s "$src" "$dst"; then
+        echo "  $label: in sync (idempotent re-run)"
+      else
+        echo "  $label: DRIFT (installed copy differs from bundle)"
+        DRIFT=1
+      fi
+    else
+      echo "  $label: not yet installed (clean, first run would install)"
+    fi
+  }
+
+  if [[ "$INSTALL_CURSOR" -eq 1 ]]; then
+    check_target "cursor hooks/orchestra-prompt.js" "$BUNDLE/hooks/orchestra-prompt.js" "$CURSOR/hooks/orchestra-prompt.js"
+  fi
+  if [[ "$INSTALL_OPENCODE" -eq 1 ]]; then
+    check_target "opencode plugin orchestra-ambient.js" "$BUNDLE/opencode/plugins/orchestra-ambient.js" "$OPENCODE/plugins/orchestra-ambient.js"
+  fi
+  if [[ "$INSTALL_CLAUDE" -eq 1 ]]; then
+    check_target "claude agent orchestra.md" "$BUNDLE/claude/agents/orchestra.md" "$CLAUDE/agents/orchestra.md"
+  fi
+  if [[ "$INSTALL_CODEX" -eq 1 ]]; then
+    check_target "codex agent orchestra.toml" "$BUNDLE/codex/agents/orchestra.toml" "$CODEX/agents/orchestra.toml"
+  fi
+
+  echo ""
+  if [[ "$DRIFT" -eq 1 ]]; then
+    echo "install.sh --check: DRIFT detected — re-run install.sh to reconcile (exit 1)"
+    exit 1
+  fi
+  echo "install.sh --check: idempotent, no drift (exit 0)"
+  exit 0
 fi
 
 if [[ "$UNINSTALL" -eq 0 ]]; then

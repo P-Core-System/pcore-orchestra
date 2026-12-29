@@ -81,7 +81,10 @@ write_ignore() {
     echo "# Respected by: $( [[ "$file" == *.ignore ]] && echo 'ripgrep, fd, ag, Sourcegraph' || echo 'Cursor indexer + watcher' )"
     echo ""
     echo "$COMMON_PATTERNS"
-    [[ -n "$extra" ]] && echo "" && echo "$extra"
+    if [[ -n "$extra" ]]; then
+      echo ""
+      echo "$extra"
+    fi
   } > "$file"
 }
 

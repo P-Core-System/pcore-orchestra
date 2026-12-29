@@ -110,6 +110,13 @@ bash scripts/test-ensure-opencode-latest.sh
 bash scripts/test-mcp-installed-launcher.sh
 bash scripts/test-update-free-models-paths.sh
 bash scripts/test-health-agents.sh
+node scripts/test-orchestra-budget-check.js
+node scripts/test-health-claude-check.js
+node scripts/test-health-codex-check.js
+node scripts/test-health-deepai-check.js
+bash scripts/test-install-check.sh
+node scripts/test-orchestra-ambient-smoke.js
+bash scripts/test-setup-repo-scoping.sh
 node scripts/gen-agent-registry.js --check
 node scripts/scan-secrets.js --dir . --fail-on=high
 ```

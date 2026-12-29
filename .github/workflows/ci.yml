@@ -133,6 +133,18 @@ jobs:
           node scripts/test-injection-order.js
           node scripts/test-agent-sync.js
 
+      # Track C guardrails: --check modes for health/budget/install, ambient smoke, scoping verification
+      - name: Track C guardrails (--check modes, ambient smoke, scoping verification)
+        run: |
+          set -e
+          node scripts/test-orchestra-budget-check.js
+          node scripts/test-health-claude-check.js
+          node scripts/test-health-codex-check.js
+          node scripts/test-health-deepai-check.js
+          node scripts/test-orchestra-ambient-smoke.js
+          bash scripts/test-install-check.sh
+          bash scripts/test-setup-repo-scoping.sh
+
       # Qoder host: settings merge, agent conversion drift
       - name: Qoder suites (settings merge, agent sync)
         run: |

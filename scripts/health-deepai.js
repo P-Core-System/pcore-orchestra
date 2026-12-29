@@ -3,8 +3,10 @@
 
 /**
  * DeepAI Code installation health check.
- * Usage: node scripts/health-deepai.js [--home DIR] [--json]
+ * Usage: node scripts/health-deepai.js [--home DIR] [--json] [--check]
  * Env:   PCORE_STATE_DIR
+ * --check  explicit read-only validation mode (default behavior; exit 0 pass, 1 required-fail)
+ * --json   emit machine-readable results
  * Exits 1 when a required piece is missing; warnings never fail.
  *
  * DeepAI Code is not a hook host and has no agent-definition directory: it
@@ -35,7 +37,7 @@ function parseArgs(argv) {
     console.error("--home requires a directory");
     process.exit(2);
   }
-  return { repoRoot: repoRoot || ROOT, json: argv.includes("--json") };
+  return { repoRoot: repoRoot || ROOT, json: argv.includes("--json"), check: argv.includes("--check") };
 }
 
 function exists(p) {
@@ -52,7 +54,7 @@ function check(rows, name, ok, detail, level = "required") {
 }
 
 function main() {
-  const { repoRoot, json } = parseArgs(process.argv.slice(2));
+  const { repoRoot, json, check: wantCheck } = parseArgs(process.argv.slice(2));
   const rows = [];
   let failed = false;
 
@@ -121,7 +123,7 @@ function main() {
   const warns = rows.filter((r) => r.level === "warn" && !r.ok);
 
   if (json) {
-    console.log(JSON.stringify({ rows, failed, warnings: warns.length }, null, 2));
+    console.log(JSON.stringify({ check: "health-deepai", mode: wantCheck ? "check" : "default", repoRoot, rows, failed, warnings: warns.length }, null, 2));
   } else {
     console.log("=== DeepAI Code health ===");
     for (const r of rows) {
