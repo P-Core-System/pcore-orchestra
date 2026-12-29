@@ -6,7 +6,7 @@ description: >-
   flow, SL/TP, risk clamps; monitors pcore-server services. DEMO only,
   live off.
 permissionMode: acceptEdits
-maxTurns: 40
+maxTurns: 20
 tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 

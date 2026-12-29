@@ -4,7 +4,7 @@ description: >-
   P-Core Docs — product docs, README files, proposals, partnership and legal/IP
   drafts, website and page copy. Works in /home/ubuntu/pcore docs folders and
   README files only.
-steps: 30
+steps: 20
 tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 ## Role: P-Core Docs (technical writer)

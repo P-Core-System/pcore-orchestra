@@ -5,7 +5,7 @@ description: >-
   user acceptance criteria before deploy. Gates UAT completion: no
   acceptance sign-off, no UAT pass.
 disallowedTools: [Write, Edit, NotebookEdit]
-maxTurns: 40
+maxTurns: 20
 tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 ---
 

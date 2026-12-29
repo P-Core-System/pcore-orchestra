@@ -329,6 +329,63 @@ function peekAttempt(ledger, opts = {}) {
   return { seen, duplicate: seen >= (Number.isFinite(opts.limit) ? opts.limit : 2) };
 }
 
+/**
+ * Pre-spawn guard: should this unit of work be dispatched today?
+ *
+ * Combines the two guards this module owns into one decision the conductor
+ * can ask before spawning:
+ *   1. Quota — worstStatus() (per-pool + account-wide free bucket, latched
+ *      pools block, exhausted blocks, warn still allows).
+ *   2. Duplicate work — peekAttempt() (the same signature already dispatched
+ *      `limit` times today is refused).
+ *
+ * Fail-open: a corrupt or unreadable ledger never blocks a real task, so on
+ * any read error allowed=true with a reason noting the fallback.
+ * @param {object} ledger
+ * @param {{sig?:string, agent?:string, task?:string, files?:string[],
+ *   model?:any, pool?:string, at?:Date|number, limit?:number}} [opts]
+ * @returns {{allowed:boolean, reason:string, budget:object, duplicate:boolean,
+ *   seen:number, fresh:boolean}}
+ */
+function canDispatch(ledger, opts = {}) {
+  const at = opts.at;
+  let budget;
+  try {
+    budget = worstStatus(ledger, { at, pool: opts.pool, model: opts.model });
+  } catch {
+    budget = { state: "ok", pool: "unknown", used: 0, cap: 0, remaining: 0, ratio: 0, latched: false, free: true, binding: "pool" };
+  }
+  const quotaBlocked = budget.state === "latched" || budget.state === "exhausted";
+
+  let duplicate = false;
+  let seen = 0;
+  let fresh = true;
+  try {
+    const probe = peekAttempt(ledger, { sig: opts.sig, limit: opts.limit, at });
+    seen = probe.seen;
+    duplicate = probe.duplicate;
+    fresh = probe.seen === 0;
+  } catch {
+    duplicate = false;
+    fresh = true;
+  }
+
+  const allowed = !quotaBlocked && !duplicate;
+  let reason;
+  if (!allowed) {
+    if (quotaBlocked && duplicate) reason = "quota exhausted/latched and duplicate work today";
+    else if (quotaBlocked) reason = `quota ${budget.state} — ${formatBudgetLine(budget)}`.trim();
+    else reason = "duplicate work already dispatched today";
+  } else if (budget.state === "warn") {
+    reason = `quota warning — ${formatBudgetLine(budget)}`.trim();
+  } else if (duplicate === false && seen > 0) {
+    reason = `work seen ${seen}x today, under the duplicate limit`;
+  } else {
+    reason = "ok";
+  }
+  return { allowed, reason, budget, duplicate, seen, fresh };
+}
+
 /* ------------------------------ I/O (fail-open) ----------------------------- */
 
 /**
@@ -413,4 +470,5 @@ module.exports = {
   saveLedger,
   charge,
   observe,
+  canDispatch,
 };

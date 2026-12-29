@@ -44,6 +44,11 @@ const LAZY_DIR = path.join(CONFIG_DIR, "lazy");
 const SKILL_CATALOG = path.join(LAZY_DIR, "skill-index.json");
 const MANIFEST = path.join(LAZY_DIR, "diet-manifest.json");
 
+/** Fail `--check` when the fixed per-request index exceeds this many tokens.
+ * Matches the startup-doctor "warn" band for the fixed index cost; a lean
+ * diet lands well under it (~96 tok/request measured on this host). */
+const MAX_INDEX_TOKENS = 4000;
+
 /** Skill names shipped by this bundle (union of the three source trees). */
 function bundleOwnedSkills() {
   const owned = new Set();
@@ -473,15 +478,23 @@ function main() {
     const a = hideAgents({ apply: false });
     const owned = bundleOwnedSkills();
     const s = unindexSkills({ apply: false, owned });
-    const bad = a.needHiding > 0 || s.moves.length > 0;
+    const before = cb.fullIndexReport({ configDir: CONFIG_DIR });
+    const overBudget = before.totalTokens > MAX_INDEX_TOKENS;
+    const bad = a.needHiding > 0 || s.moves.length > 0 || overBudget;
     if (bad) {
       log(
         `context diet drift: ${a.needHiding} agent(s) prompt-visible, ${s.moves.length} owned skill(s) indexed but unused`
       );
+      if (overBudget) {
+        log(
+          `index over budget: ${before.totalTokens} tok/request > ${MAX_INDEX_TOKENS} (fix: node scripts/orchestra-context-diet.js --apply)`
+        );
+      }
       log("fix: node scripts/orchestra-context-diet.js --apply");
       process.exit(1);
     }
     log("No drift. opencode skill root is allowlist-only and every subagent is hidden.");
+    log(`index cost: ${before.totalTokens} tok/request (budget ${MAX_INDEX_TOKENS})`);
     return;
   }
 

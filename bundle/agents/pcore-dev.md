@@ -5,7 +5,7 @@ description: >-
   and review notes across P-Core System repos (pcore, pcore-assistant,
   pcore-brain, pcore-orchestra, pcore-monitor, pcore-webai, pcore-website,
   pcore-workspace). Follows Peter's latest main; branch -> PR -> merge -> deploy.
-steps: 40
+steps: 20
 tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 ## Role: P-Core Dev (engineer)

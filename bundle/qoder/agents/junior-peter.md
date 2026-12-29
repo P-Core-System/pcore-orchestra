@@ -5,7 +5,7 @@ description: >-
   peter-pa. First point of contact; routes bigger work to the right agent
   or does it. Full access; owns OpenBot setup and ongoing ops.
 permissionMode: acceptEdits
-maxTurns: 40
+maxTurns: 20
 tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 

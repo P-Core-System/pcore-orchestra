@@ -5,7 +5,7 @@ description: >-
   Myanmar-first focus: Business Model Canvas, Lean Canvas, positioning,
   ICP, go-to-market, campaign plans, competitor research, KPIs.
 permissionMode: acceptEdits
-maxTurns: 30
+maxTurns: 20
 tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 

@@ -20,6 +20,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { clampSteps, maxStepsFor, stepsWithinCeiling } = require("./lib/context-budget.js");
+
 const ROOT = path.resolve(__dirname, "..");
 const SRC = path.join(ROOT, "bundle", "agents");
 
@@ -95,10 +97,31 @@ for (const file of listAgents()) {
   const existingIdx = fmLines.findIndex((l) => /^tools:/.test(l));
   const existing = existingIdx !== -1 ? fmLines[existingIdx].replace(/^tools:\s*/, "").trim() : null;
 
-  if (existing === p.want) continue;
-  if (check) { drift.push(`${file} (tools: ${existing || "missing"} → want ${p.want})`); continue; }
+  // Step-ceiling guard: no agent may ship steps above its role ceiling
+  // (conductor 80 / phase+stage 40 / specialist 20). A `steps: 500` agent
+  // burns a whole day's quota on one runaway subagent.
+  const agentName = fieldOf(fmLines, "name") || path.basename(file, ".md");
+  const agentMode = fieldOf(fmLines, "mode");
+  // Conductor-level (mode: primary) agents set their own step budget in the
+  // autonomy profile; clampSteps/ceilings apply to spawned subagents only.
+  const stepsField = fieldOf(fmLines, "steps");
+  const stepsDrift = agentMode !== "primary" && stepsField !== null && stepsField !== undefined && !stepsWithinCeiling(agentName, stepsField);
+  const stepsWant = stepsDrift ? clampSteps(agentName, stepsField) : null;
+
+  if (existing === p.want && !stepsDrift) continue;
+  if (check) {
+    if (existing !== p.want) drift.push(`${file} (tools: ${existing || "missing"} → want ${p.want})`);
+    if (stepsDrift) drift.push(`${file} (steps: ${stepsField} > ceiling ${stepsWant} for ${agentName})`);
+    continue;
+  }
   if (existingIdx !== -1) lines[fm.start + existingIdx] = `tools: ${p.want}`;
   else lines.splice(fm.end, 0, `tools: ${p.want}`);
+  if (stepsDrift) {
+    const sIdx = fmLines.findIndex((l) => /^steps:/.test(l));
+    const replacement = `steps: ${stepsWant}`;
+    if (sIdx !== -1) lines[fm.start + sIdx] = replacement;
+    else lines.splice(fm.end, 0, replacement);
+  }
   fs.writeFileSync(file, lines.join("\n"));
   changed++;
 }

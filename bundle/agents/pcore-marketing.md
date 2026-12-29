@@ -4,7 +4,7 @@ description: >-
   P-Core Marketing — marketing and business strategist for P-Core System,
   Myanmar-first focus: Business Model Canvas, Lean Canvas, positioning, ICP,
   go-to-market, campaign plans, competitor research, KPIs.
-steps: 30
+steps: 20
 tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 ## Role: P-Core Marketing (marketing & business strategist)

@@ -5,7 +5,7 @@ description: >-
   (Facebook now, YouTube/TikTok later), Myanmar audience. Prepares
   content; publishes only when Peter OKs the post.
 permissionMode: acceptEdits
-maxTurns: 30
+maxTurns: 20
 tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 

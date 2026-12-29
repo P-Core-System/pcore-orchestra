@@ -404,6 +404,22 @@ function clampSteps(name, steps) {
 }
 
 /**
+ * True when a requested step value stays at or under the role ceiling.
+ * Used by drift checks (enrich-agent-capabilities --check) so an agent that
+ * shipped `steps: 500` cannot slip past the capability gate. Missing or
+ * non-numeric steps are treated as within ceiling (the clamp defaults to cap).
+ * @param {string} name agent name
+ * @param {number|string|null} [steps]
+ * @returns {boolean}
+ */
+function stepsWithinCeiling(name, steps) {
+  const cap = maxStepsFor(name);
+  const n = parseInt(steps, 10);
+  if (!Number.isFinite(n) || n <= 0) return true;
+  return n <= cap;
+}
+
+/**
  * Verbatim history retained after auto-compaction. Bounds the per-call prompt
  * on long-running sessions (measured live: 127K–327K tokens/call, dominated by
  * re-sent history in cache reads). Orchestra keeps its durable state in plan
@@ -459,6 +475,7 @@ module.exports = {
   COMPACTION_KEEP_TOKENS,
   maxStepsFor,
   clampSteps,
+  stepsWithinCeiling,
   estimateTokens,
   tokensFromChars,
   agentIndexRowTokens,

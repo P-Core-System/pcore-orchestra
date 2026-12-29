@@ -5,7 +5,7 @@ description: >-
   legal/IP drafts, website and page copy. Works in /home/ubuntu/pcore docs
   folders and README files only.
 permissionMode: acceptEdits
-maxTurns: 30
+maxTurns: 20
 tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 

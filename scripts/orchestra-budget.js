@@ -146,7 +146,15 @@ function main() {
     console.log(`signature ${sig} seen ${rec.seen}x today${rec.duplicate ? " — DUPLICATE work, do not re-spawn" : ""}`);
     const line = rb.formatBudgetLine(st);
     if (line) console.log(line);
-    return process.exit(rec.duplicate ? 2 : 0);
+    // True pre-spawn gate: refuse to re-spawn duplicate work AND refuse to
+    // spend calls against a latched/exhausted free-pool bucket. Exit codes:
+    //   2 = duplicate work, 3 = quota blocked (latched/exhausted), 0 = ok.
+    if (rec.duplicate) return process.exit(2);
+    if (st.state === "latched" || st.state === "exhausted") {
+      console.log("BLOCKED — " + st.state + ": " + rb.formatBudgetLine(st));
+      return process.exit(3);
+    }
+    return process.exit(0);
   }
 
   if (cmd === "sync-opencode") {

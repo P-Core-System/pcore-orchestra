@@ -7,7 +7,7 @@ description: >-
   pcore-webai, pcore-website, pcore-workspace). Follows Peter's latest
   main; branch -> PR -> merge -> deploy.
 permissionMode: acceptEdits
-maxTurns: 40
+maxTurns: 20
 tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 ---
 
