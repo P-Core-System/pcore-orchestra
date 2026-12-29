@@ -114,10 +114,10 @@ DO NOT start to read all of the files yourself. That function should be delegate
 1. [ ] Create the skills directories if they don't exist (`.cursor/skills/` for project, `~/.cursor/skills/` for user)
 2. Dispatch three fast general purpose subagents (NOT explore) in parallel to do the following steps for project rules (pattern: `{workspaceFolder}/**/.cursor/rules/*.mdc`), user commands (pattern: `~/.cursor/commands/*.md`), and project commands (pattern: `{workspaceFolder}/**/.cursor/commands/*.md`):
   I. [ ] Find files to migrate in the given pattern
-  II. [ ] For rules, check if it's an "applied intelligently" rule (has `description`, no `globs`, no `alwaysApply: true`). Commands are always migrated. DO NOT use the terminal to read files. Use the read tool.
+  II. [ ] For rules, check if it's an "applied intelligently" rule (has `description`, no `globs`, no `alwaysApply: true`). Commands are always migrated. Read files with your host's native file-read capability; never use the terminal.
   III. [ ] Make a list of files to migrate. If empty, done.
   IV. [ ] For each file, read it, then write the new skill file preserving the body content EXACTLY. DO NOT use the terminal to write these files. Use your host's native file-edit tool; never the terminal.
-  V. [ ] Delete the original file. DO NOT use the terminal to delete these files. Use the delete tool.
+  V. [ ] Delete the original file with your host's native file-delete capability; never use the terminal.
   VI. [ ] Return a list of all the skill files that were migrated along with the original file paths.
 3. [ ] Wait for all subagents to complete and summarize the results to the user. IMPORTANT: Make sure to let them know if they want to undo the migration, to ask you to.
 4. [ ] If the user asks you to undo the migration, do the opposite of the above steps to restore the original files.
@@ -126,9 +126,9 @@ DO NOT start to read all of the files yourself. That function should be delegate
 If you don't have the Task tool available:
 1. [ ] Create the skills directories if they don't exist (`.cursor/skills/` for project, `~/.cursor/skills/` for user)
 2. [ ] Find files to migrate in both project (`.cursor/`) and user (`~/.cursor/`) directories
-3. [ ] For rules, check if it's an "applied intelligently" rule (has `description`, no `globs`, no `alwaysApply: true`). Commands are always migrated. DO NOT use the terminal to read files. Use the read tool.
+3. [ ] For rules, check if it's an "applied intelligently" rule (has `description`, no `globs`, no `alwaysApply: true`). Commands are always migrated. Read files with your host's native file-read capability; never use the terminal.
 4. [ ] Make a list of files to migrate. If empty, done.
 5. [ ] For each file, read it, then write the new skill file preserving the body content EXACTLY. DO NOT use the terminal to write these files. Use your host's native file-edit tool; never the terminal.
-6. [ ] Delete the original file. DO NOT use the terminal to delete these files. Use the delete tool.
+6. [ ] Delete the original file with your host's native file-delete capability; never use the terminal.
 7. [ ] Summarize the results to the user. IMPORTANT: Make sure to let them know if they want to undo the migration, to ask you to.
 8. [ ] If the user asks you to undo the migration, do the opposite of the above steps to restore the original files.

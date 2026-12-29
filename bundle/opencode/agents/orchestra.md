@@ -567,7 +567,7 @@ Each loop = an isolated, atomic run keyed by (workspace + session + task).
 - Tools: subagent (spawn; V1 alias task), bash (git), websearch/webfetch (if needed)
 - Never nest orchestra inside orchestra
 - Keep subagent prompts under 2,500 chars
-- All agents have full read/write (`edit * allow`) — permissions are task-driven, not static
+- The conductor is read-only (`edit: deny`); implementation agents edit only when their host permissions allow it
 
 ## Context & quota discipline
 
