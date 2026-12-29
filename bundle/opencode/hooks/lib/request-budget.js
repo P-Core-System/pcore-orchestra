@@ -101,6 +101,11 @@ function isFreePool(poolKeyArg) {
   return /(:free$|-free\b|\bfree-)/i.test(String(poolKeyArg)) || /\/free(\b|$)/i.test(String(poolKeyArg));
 }
 
+/** Free-pool keys known through either usage or a quota latch. */
+function freePoolKeys(ledger) {
+  return [...new Set([...Object.keys(ledger.pools || {}), ...Object.keys(ledger.latched || {})])].filter(isFreePool);
+}
+
 /**
  * True when an error message means the day's quota is spent.
  * @param {string|Error|null} err
@@ -172,7 +177,7 @@ function noteQuotaDay(ledger, opts = {}) {
 function freePoolTotal(ledger, opts = {}) {
   const l = forDay(ledger, opts.at);
   const cap = Number.isFinite(opts.cap) ? opts.cap : FREE_POOL_DAILY_ACCOUNT_CAP;
-  const pools = Object.keys(l.pools).filter(isFreePool);
+  const pools = freePoolKeys(l);
   const used = pools.reduce((s, p) => s + ((l.pools[p] && l.pools[p].calls) || 0), 0);
   const ratio = cap > 0 ? used / cap : 1;
   const anyLatched = pools.some((p) => l.latched[p]);
@@ -193,13 +198,30 @@ function worstState(a, b) {
  * Effective status of one pool.
  * @param {object} ledger
  * @param {{pool?:string, model?:any, at?:Date|number, cap?:number}} [opts]
- * @returns {{pool:string,used:number,cap:number,remaining:number,ratio:number,latched:boolean,state:string,free:boolean,account:object,binding:string}}
+ * Non-free providers are tracked for observability but have no generic request
+ * ceiling. Their real provider limits belong at the provider proxy/API layer.
+ * @returns {{pool:string,used:number,cap:number|null,remaining:number|null,ratio:number,latched:boolean,state:string,free:boolean,account:object|null,binding:string}}
  */
 function status(ledger, opts = {}) {
   const l = forDay(ledger, opts.at);
   const key = opts.pool || poolKey(opts.model);
-  const cap = Number.isFinite(opts.cap) ? opts.cap : FREE_POOL_DAILY_CALL_CAP;
   const used = (l.pools[key] && l.pools[key].calls) || 0;
+  const free = isFreePool(key);
+  if (!free) {
+    return {
+      pool: key,
+      used,
+      cap: null,
+      remaining: null,
+      ratio: 0,
+      latched: false,
+      state: "ok",
+      free: false,
+      account: null,
+      binding: "none",
+    };
+  }
+  const cap = Number.isFinite(opts.cap) ? opts.cap : FREE_POOL_DAILY_CALL_CAP;
   const latched = Boolean(l.latched[key]);
   const remaining = Math.max(0, cap - used);
   const ratio = cap > 0 ? used / cap : 1;
@@ -207,7 +229,7 @@ function status(ledger, opts = {}) {
   if (latched) state = "latched";
   else if (used >= cap) state = "exhausted";
   else if (ratio >= WARN_RATIO) state = "warn";
-  const account = isFreePool(key) ? freePoolTotal(l, { at: opts.at }) : null;
+  const account = freePoolTotal(l, { at: opts.at });
   // The account-wide bucket is what the provider actually charges. Prefer it
   // when it is worse AND on ties, because "every free pool looks fine but the
   // account is done" is the real failure mode behind these rejections.
@@ -216,19 +238,20 @@ function status(ledger, opts = {}) {
     binding = "account";
     state = account.state;
   }
-  return { pool: key, used, cap, remaining, ratio, latched, state, free: isFreePool(key), account, binding };
+  return { pool: key, used, cap, remaining, ratio, latched, state, free, account, binding };
 }
 
 /**
- * Worst status across every pool seen today — the single number a hook or the
- * conductor should act on. Falls back to an empty-day ok status.
+ * Worst status across every free pool seen today — the single number a hook or
+ * the conductor should act on when no selected pool is known. Falls back to an
+ * empty-day ok status.
  * @param {object} ledger
  * @param {{at?:Date|number, cap?:number}} [opts]
  * @returns {{state:string,pool:string,used:number,cap:number,remaining:number,ratio:number,latched:boolean,free:boolean,account:object,binding:string}}
  */
 function worstStatus(ledger, opts = {}) {
   const l = forDay(ledger, opts.at);
-  const keys = Object.keys(l.pools);
+  const keys = freePoolKeys(l);
   const account = freePoolTotal(l, opts);
   if (!keys.length) {
     return {
@@ -237,8 +260,8 @@ function worstStatus(ledger, opts = {}) {
       cap: Number.isFinite(opts.cap) ? opts.cap : FREE_POOL_DAILY_ACCOUNT_CAP,
       remaining: Number.isFinite(opts.cap) ? opts.cap : FREE_POOL_DAILY_ACCOUNT_CAP,
       ratio: 0,
-      latched: Object.keys(l.latched).length > 0,
-      state: Object.keys(l.latched).length ? "latched" : "ok",
+      latched: false,
+      state: "ok",
       free: true,
       account,
       binding: "account",
@@ -335,8 +358,8 @@ function peekAttempt(ledger, opts = {}) {
  *
  * Combines the two guards this module owns into one decision the conductor
  * can ask before spawning:
- *   1. Quota — worstStatus() (per-pool + account-wide free bucket, latched
- *      pools block, exhausted blocks, warn still allows).
+ *   1. Quota — status() for a selected pool, otherwise worstStatus() across
+ *      free pools (latched/exhausted block; warning still allows).
  *   2. Duplicate work — peekAttempt() (the same signature already dispatched
  *      `limit` times today is refused).
  *
@@ -352,7 +375,10 @@ function canDispatch(ledger, opts = {}) {
   const at = opts.at;
   let budget;
   try {
-    budget = worstStatus(ledger, { at, pool: opts.pool, model: opts.model });
+    const selectedPool = opts.pool || (opts.model ? poolKey(opts.model) : null);
+    budget = selectedPool
+      ? status(ledger, { at, pool: selectedPool })
+      : worstStatus(ledger, { at });
   } catch {
     budget = { state: "ok", pool: "unknown", used: 0, cap: 0, remaining: 0, ratio: 0, latched: false, free: true, binding: "pool" };
   }
@@ -590,9 +616,11 @@ function charge(opts = {}) {
 function observe(opts = {}) {
   const led0 = readLedger(opts.dir, opts.at);
   const key = opts.pool || poolKey(opts.model);
-  const led = isQuotaDayError(opts.message) ? noteQuotaDay(led0, { ...opts, pool: key }) : led0;
+  const led = isFreePool(key) && isQuotaDayError(opts.message)
+    ? noteQuotaDay(led0, { ...opts, pool: key })
+    : led0;
   saveLedger(opts.dir, led);
-  return { latched: Boolean(led.latched[key]), status: status(led, { pool: key, at: opts.at }) };
+  return { latched: isFreePool(key) && Boolean(led.latched[key]), status: status(led, { pool: key, at: opts.at }) };
 }
 
 module.exports = {

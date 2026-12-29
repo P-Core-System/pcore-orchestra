@@ -13,6 +13,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
+const { spawnSync } = require("node:child_process");
 
 const rb = require("../bundle/hooks/lib/request-budget.js");
 const mirrored = require("../bundle/opencode/hooks/lib/request-budget.js");
@@ -29,6 +30,7 @@ const ok = (name, cond, detail = "") => {
 const NOW = new Date(Date.UTC(2026, 10, 17, 12, 0, 0));
 const FREE = "opencode/nemotron-3.5-super-vl-free";
 const PAID = "meta/muse-spark-1.3-contributor";
+const NVIDIA = "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b";
 
 // ------------------------------------------------------------------ mirrors
 ok("cursor + opencode hook libs are byte-identical",
@@ -51,6 +53,7 @@ ok("poolKey tolerates null", rb.poolKey(null) === "unknown");
 ok("isFreePool detects :free", rb.isFreePool("openrouter/nvidia/nemotron-3.5-super-vl:free"));
 ok("isFreePool detects -free", rb.isFreePool(FREE));
 ok("isFreePool rejects paid", rb.isFreePool(PAID) === false);
+ok("isFreePool rejects NVIDIA NIM", rb.isFreePool(NVIDIA) === false);
 ok("isFreePool rejects a model merely named big-pickle", rb.isFreePool("opencode/big-pickle") === false);
 
 // ------------------------------------------------------------------ quota errors
@@ -102,6 +105,26 @@ ok("paid pools carry no account-wide free bucket", (() => {
   const l = rb.chargeCall(rb.emptyLedger(NOW), { pool: PAID, n: 400, at: NOW });
   const s = rb.status(l, { pool: PAID, at: NOW });
   return s.account === null && s.free === false;
+})());
+ok("601st non-free call remains uncapped", (() => {
+  const l = rb.chargeCall(rb.emptyLedger(NOW), { pool: NVIDIA, n: 601, at: NOW });
+  const s = rb.status(l, { pool: NVIDIA, at: NOW });
+  return s.used === 601 && s.cap === null && s.remaining === null && s.state === "ok" && s.free === false;
+})());
+ok("free-pool cap still blocks dispatch", (() => {
+  const l = rb.chargeCall(rb.emptyLedger(NOW), { pool: FREE, n: rb.FREE_POOL_DAILY_CALL_CAP, at: NOW });
+  return rb.canDispatch(l, { model: FREE, at: NOW }).allowed === false;
+})());
+ok("selected non-free provider bypasses an exhausted free pool", (() => {
+  let l = rb.chargeCall(rb.emptyLedger(NOW), { pool: FREE, n: rb.FREE_POOL_DAILY_CALL_CAP, at: NOW });
+  l = rb.chargeCall(l, { pool: NVIDIA, n: 991, at: NOW });
+  const decision = rb.canDispatch(l, { model: NVIDIA, at: NOW });
+  return decision.allowed === true && decision.budget.pool === NVIDIA && decision.budget.state === "ok";
+})());
+ok("a stale non-free latch cannot block dispatch", (() => {
+  const l = rb.noteQuotaDay(rb.emptyLedger(NOW), { pool: NVIDIA, message: "legacy latch", at: NOW });
+  const decision = rb.canDispatch(l, { model: NVIDIA, at: NOW });
+  return decision.allowed === true && decision.budget.latched === false && rb.worstStatus(l, { at: NOW }).state === "ok";
 })());
 
 // ------------------------------------------------------------------ account aggregate
@@ -182,16 +205,24 @@ ok("worstStatus on an empty day says ok and prints nothing", (() => {
   const w = rb.worstStatus(rb.emptyLedger(NOW), { at: NOW });
   return w.state === "ok" && rb.formatBudgetLine(w) === "";
 })());
-ok("worstStatus picks the pool closest to its cap", (() => {
+ok("worstStatus ignores non-free usage when enforcing free quota", (() => {
   let l = rb.emptyLedger(NOW);
   l = rb.chargeCall(l, { pool: FREE, n: 50, at: NOW });
-  l = rb.chargeCall(l, { pool: PAID, n: 550, at: NOW });
-  return rb.worstStatus(l, { at: NOW }).pool === PAID && rb.worstStatus(l, { at: NOW }).state === "warn";
+  l = rb.chargeCall(l, { pool: NVIDIA, n: 991, at: NOW });
+  return rb.worstStatus(l, { at: NOW }).pool === FREE && rb.worstStatus(l, { at: NOW }).state === "ok";
 })());
 ok("paid pools never inherit a free-pool latch", (() => {
   let l = rb.chargeCall(rb.emptyLedger(NOW), { pool: PAID, n: 10, at: NOW });
   l = rb.noteQuotaDay(l, { pool: FREE, at: NOW });
   return rb.status(l, { pool: PAID, at: NOW }).state === "ok";
+})());
+ok("duplicate guard still blocks a non-free dispatch", (() => {
+  const sig = rb.workSignature({ agent: "a", task: "same non-free work" });
+  let l = rb.chargeCall(rb.emptyLedger(NOW), { pool: NVIDIA, n: 601, at: NOW });
+  l = rb.recordAttempt(l, { sig, at: NOW }).ledger;
+  l = rb.recordAttempt(l, { sig, at: NOW }).ledger;
+  const decision = rb.canDispatch(l, { model: NVIDIA, sig, at: NOW });
+  return decision.allowed === false && decision.duplicate === true && decision.budget.state === "ok";
 })());
 
 // ------------------------------------------------------------------ persistence
@@ -218,6 +249,17 @@ try {
     const a = rb.observe({ dir: tmp, pool: FREE, message: "429 slow down", at: NOW });
     const b = rb.observe({ dir: tmp, pool: FREE, message: "Rate limit exceeded: free-models-per-day-high-balance", at: NOW });
     return a.latched === false && b.latched === true;
+  })());
+  ok("observe() never latches a non-free provider", (() => {
+    fs.rmSync(path.join(tmp, "request-budget.json"), { force: true });
+    const result = rb.observe({ dir: tmp, pool: NVIDIA, message: "Rate limit exceeded: free-models-per-day-high-balance", at: NOW });
+    return result.latched === false && result.status.state === "ok";
+  })());
+  ok("CLI status reports NVIDIA usage as uncapped and healthy", (() => {
+    const l = rb.chargeCall(rb.emptyLedger(NOW), { pool: NVIDIA, n: 991, at: NOW });
+    rb.saveLedger(tmp, l);
+    const cli = spawnSync(process.execPath, [path.join(__dirname, "orchestra-budget.js"), "status", "--dir", tmp, "--at", NOW.toISOString()], { encoding: "utf8" });
+    return cli.status === 0 && /991\/uncapped\s+ok\s+nvidia\//.test(cli.stdout) && !/QUOTA_(WARN|EXHAUSTED|LATCHED)/.test(cli.stdout);
   })());
   ok("no .tmp residue", !fs.readdirSync(tmp).some((f) => f.endsWith(".tmp")));
 } finally {

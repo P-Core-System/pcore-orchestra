@@ -240,11 +240,15 @@ function inspect() {
   try {
     today = require("./orchestra-budget.js").countOpenCodeCalls({ db: dbPath });
   } catch {}
+  const freeCalls = today
+    ? Object.entries(today.byPool).reduce((sum, [pool, calls]) => sum + (rb.isFreePool(pool) ? calls : 0), 0)
+    : null;
+  const freePoolCount = today ? Object.keys(today.byPool).filter(rb.isFreePool).length : 0;
   rows.push({
     id: "quota-today",
     title: "free-pool calls counted today (opencode.db)",
-    value: today ? `${today.total} across ${Object.keys(today.byPool).length} pools (account cap ${rb.FREE_POOL_DAILY_ACCOUNT_CAP})` : "not measurable on this host",
-    level: !today ? "warn" : today.total >= rb.FREE_POOL_DAILY_ACCOUNT_CAP ? "bad" : today.total >= rb.FREE_POOL_DAILY_ACCOUNT_CAP * rb.WARN_RATIO ? "warn" : "ok",
+    value: today ? `${freeCalls} across ${freePoolCount} free pools (account cap ${rb.FREE_POOL_DAILY_ACCOUNT_CAP}; ${today.total} all-provider calls observed)` : "not measurable on this host",
+    level: !today ? "warn" : freeCalls >= rb.FREE_POOL_DAILY_ACCOUNT_CAP ? "bad" : freeCalls >= rb.FREE_POOL_DAILY_ACCOUNT_CAP * rb.WARN_RATIO ? "warn" : "ok",
     advice: "free pools are limited per DAY BY REQUEST. node scripts/orchestra-budget.js sync-opencode to latch + steer.",
   });
 

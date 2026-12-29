@@ -12,7 +12,7 @@
  *   node scripts/orchestra-budget.js status [--pool P] [--json]
  *   node scripts/orchestra-budget.js charge [--n N] [--pool P] [--session S]
  *   node scripts/orchestra-budget.js observe [--message M] [--pool P]
- *   node scripts/orchestra-budget.js check --agent A --task "..." [--files a,b]
+ *   node scripts/orchestra-budget.js check --agent A --task "..." [--files a,b] [--pool P]
  *   node scripts/orchestra-budget.js sync-opencode [--db PATH]
  *
  * `sync-opencode` is the accurate source on OpenCode hosts: it counts real
@@ -262,7 +262,7 @@ function main() {
     const n = Number.parseInt(flag(argv, "n", "1"), 10) || 1;
     const st = rb.charge({ dir, pool, model: pool, n, at });
     if (json) return console.log(JSON.stringify(st));
-    console.log(`${st.pool}: ${st.used}/${st.cap} today (${st.state})`);
+    console.log(`${st.pool}: ${st.used}/${st.cap === null ? "uncapped" : st.cap} today (${st.state})`);
     const line = rb.formatBudgetLine(st);
     if (line) console.log(line);
     return;
@@ -293,7 +293,7 @@ function main() {
       : (() => { const r = rb.recordAttempt(led, { sig, at }); return { ledger: r.ledger, seen: r.seen, duplicate: r.duplicate }; })();
     led = rec.ledger;
     rb.saveLedger(dir, led);
-    const st = rb.worstStatus(led, { at });
+    const st = pool ? rb.status(led, { at, pool }) : rb.worstStatus(led, { at });
     if (json) return console.log(JSON.stringify({ sig, seen: rec.seen, duplicate: rec.duplicate, budget: st }));
     console.log(`signature ${sig} seen ${rec.seen}x today${rec.duplicate ? " — DUPLICATE work, do not re-spawn" : ""}`);
     const line = rb.formatBudgetLine(st);
@@ -331,9 +331,12 @@ function main() {
   const rows = pools.map((p) => rb.status(led, { pool: p, at }));
   if (pool) rows.unshift(rb.status(led, { pool, at }));
   if (json) return console.log(JSON.stringify({ day: led.day, pools: rows, latched: Object.keys(led.latched) }));
-  console.log(`request budget for ${led.day} (per-pool cap ${rb.FREE_POOL_DAILY_CALL_CAP}, account-wide free cap ${rb.FREE_POOL_DAILY_ACCOUNT_CAP}, warn at ${Math.round(rb.WARN_RATIO * 100)}%)`);
+  console.log(`request budget for ${led.day} (free-pool cap ${rb.FREE_POOL_DAILY_CALL_CAP}, account-wide free cap ${rb.FREE_POOL_DAILY_ACCOUNT_CAP}, warn at ${Math.round(rb.WARN_RATIO * 100)}%)`);
   if (!rows.length) console.log("  no calls recorded yet today");
-  for (const r of rows) console.log(`  ${r.used.toString().padStart(6)}/${r.cap} ${r.state.padEnd(9)} ${r.pool}${r.free ? "  [free]" : ""}`);
+  for (const r of rows) {
+    const usage = r.cap === null ? `${r.used.toString().padStart(6)}/uncapped` : `${r.used.toString().padStart(6)}/${r.cap}`;
+    console.log(`  ${usage} ${r.state.padEnd(9)} ${r.pool}${r.free ? "  [free]" : "  [non-free]"}`);
+  }
   const acc = rb.freePoolTotal(led);
   console.log(`  ${acc.used.toString().padStart(6)}/${acc.cap} ${acc.state.padEnd(9)} FREE-POOL ACCOUNT TOTAL (${acc.pools.length} free pools)`);
   const line = rb.formatBudgetLine(rb.worstStatus(led));

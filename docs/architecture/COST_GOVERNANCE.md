@@ -61,6 +61,7 @@ request exhaustion (the binding constraint on OpenCode free pools).
 |---------|----------|
 | Per-pool daily cap | 600 calls per UTC day per free pool |
 | Account-wide cap | 1200 calls per UTC day across all free pools |
+| Non-free providers | Usage is observed but has no generic 600-call ceiling; provider-specific limits apply |
 | Warn tier | 70% of cap |
 | Exhausted | 100% of cap |
 | Latch | Pool latched for rest of day on real quota error (not transient 429) |
@@ -68,6 +69,13 @@ request exhaustion (the binding constraint on OpenCode free pools).
 | Fail-open | Corrupt/unreadable ledger never blocks work |
 
 Usage: `node scripts/orchestra-budget.js status | charge | observe | check --agent X --task Y | sync-opencode`
+
+`status()`, `worstStatus()`, and `canDispatch()` enforce the 600/1200 limits
+only for pool names that `isFreePool()` classifies as free. A non-free pool such
+as `nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b` may show its observed call
+count, but reports `uncapped/ok` and cannot exhaust the free-pool account bucket.
+Use `check --pool <provider/model>` when dispatching to a known pool. Duplicate
+work, task/agent/cost/retry and loop guards still apply regardless of provider.
 
 ---
 
