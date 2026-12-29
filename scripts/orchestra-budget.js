@@ -14,6 +14,7 @@
  *   node scripts/orchestra-budget.js observe [--message M] [--pool P]
  *   node scripts/orchestra-budget.js check --agent A --task "..." [--files a,b] [--pool P]
  *   node scripts/orchestra-budget.js sync-opencode [--db PATH]
+ *   node scripts/orchestra-budget.js --verify [--db PATH]
  *
  * `sync-opencode` is the accurate source on OpenCode hosts: it counts real
  * assistant calls for today straight out of opencode.db instead of trusting
@@ -27,6 +28,7 @@ const { spawnSync } = require("node:child_process");
 const rb = require("../bundle/hooks/lib/request-budget.js");
 const { homeDir } = require("./lib/context-budget.js");
 const DEFAULT_DB = path.join(process.env.XDG_DATA_HOME || path.join(homeDir(), ".local/share"), "opencode", "opencode.db");
+const MAX_RECONCILIATION_DRIFT = 5;
 
 function flag(argv, name, dflt) {
   const i = argv.indexOf(`--${name}`);
@@ -70,13 +72,100 @@ function countOpenCodeCalls(opts = {}) {
   for (const line of out.stdout.split("\n")) {
     const idx = line.lastIndexOf("|");
     if (idx < 0) continue;
-    const pool = line.slice(0, idx).trim();
+    const rawPool = line.slice(0, idx).trim();
     const n = Number.parseInt(line.slice(idx + 1), 10);
-    if (!pool || !Number.isFinite(n)) continue;
-    byPool[pool] = n;
+    if (!rawPool || !Number.isFinite(n)) continue;
+    const pool = rb.normalizePoolKey(rawPool);
+    byPool[pool] = (byPool[pool] || 0) + n;
     total += n;
   }
   return { byPool, total, day };
+}
+
+function mergeMetadata(current, incoming) {
+  if (current === undefined) return JSON.parse(JSON.stringify(incoming));
+  if (!current || !incoming || typeof current !== "object" || typeof incoming !== "object") return current;
+  if (Array.isArray(current) || Array.isArray(incoming)) return current;
+  const merged = JSON.parse(JSON.stringify(current));
+  for (const [key, value] of Object.entries(incoming)) {
+    merged[key] = mergeMetadata(merged[key], value);
+  }
+  return merged;
+}
+
+function mergePoolRows(rows, calls) {
+  const merged = { calls, tokens: 0, cost: 0 };
+  for (const row of rows) {
+    const value = row && typeof row === "object" ? row : {};
+    if (Number.isFinite(value.tokens)) merged.tokens += value.tokens;
+    if (Number.isFinite(value.cost)) merged.cost += value.cost;
+    for (const [key, metadata] of Object.entries(value)) {
+      if (["calls", "tokens", "cost"].includes(key)) continue;
+      merged[key] = mergeMetadata(merged[key], metadata);
+    }
+  }
+  return merged;
+}
+
+/** Collapse legacy raw aliases while replacing observed calls with DB truth. */
+function reconcileLedgerPools(ledger, dbByPool) {
+  const next = JSON.parse(JSON.stringify(ledger));
+  const groups = {};
+  for (const [rawPool, row] of Object.entries(next.pools || {})) {
+    const pool = rb.normalizePoolKey(rawPool);
+    (groups[pool] ||= []).push({ rawPool, row });
+  }
+  const pools = {};
+  for (const pool of new Set([...Object.keys(groups), ...Object.keys(dbByPool)])) {
+    const entries = (groups[pool] || []).sort((a, b) => (a.rawPool === pool ? -1 : b.rawPool === pool ? 1 : a.rawPool.localeCompare(b.rawPool)));
+    const ledgerCalls = entries.reduce((sum, entry) => sum + (Number.isFinite(entry.row && entry.row.calls) ? entry.row.calls : 0), 0);
+    const calls = Object.prototype.hasOwnProperty.call(dbByPool, pool) ? dbByPool[pool] : ledgerCalls;
+    pools[pool] = mergePoolRows(entries.map((entry) => entry.row), calls);
+  }
+  next.pools = pools;
+  return next;
+}
+
+/** Effective call totals use the same canonical key as request-budget. */
+function ledgerCallsByPool(ledger) {
+  const totals = {};
+  for (const [rawPool, row] of Object.entries((ledger && ledger.pools) || {})) {
+    const pool = rb.normalizePoolKey(rawPool);
+    const calls = Number.isFinite(row && row.calls) ? row.calls : 0;
+    totals[pool] = (totals[pool] || 0) + calls;
+  }
+  return totals;
+}
+
+function reconciliationProblems(dbByPool, ledger) {
+  const ledgerByPool = ledgerCallsByPool(ledger);
+  const pools = new Set([...Object.keys(dbByPool), ...Object.keys(ledgerByPool)]);
+  const problems = [];
+  for (const pool of pools) {
+    const dbCalls = dbByPool[pool] || 0;
+    const ledgerCalls = ledgerByPool[pool] || 0;
+    if (Math.abs(dbCalls - ledgerCalls) <= MAX_RECONCILIATION_DRIFT) continue;
+    if (!Object.prototype.hasOwnProperty.call(dbByPool, pool)) {
+      problems.push(`pool ${pool}: in ledger (${ledgerCalls}) but not in opencode.db today`);
+    } else if (!Object.prototype.hasOwnProperty.call(ledgerByPool, pool)) {
+      problems.push(`pool ${pool}: opencode.db=${dbCalls} but missing from ledger`);
+    } else {
+      problems.push(`pool ${pool}: opencode.db=${dbCalls} ledger=${ledgerCalls} (drift > 5)`);
+    }
+  }
+  return problems;
+}
+
+function readLedgerSnapshot(dir, at) {
+  const file = rb.ledgerPath(dir);
+  if (!fs.existsSync(file)) return { ledger: rb.emptyLedger(at), error: null };
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+    const ledger = parsed && parsed.day === rb.dayKey(at) ? parsed : rb.emptyLedger(at);
+    return { ledger, error: null };
+  } catch {
+    return { ledger: rb.emptyLedger(at), error: "ledger file is corrupt or unparseable" };
+  }
 }
 
 /**
@@ -87,11 +176,7 @@ function syncOpenCode(opts = {}) {
   const at = opts.at || new Date();
   const counted = countOpenCodeCalls({ db: opts.db, at });
   if (!counted) return { ok: false, reason: "opencode.db or sqlite3 unavailable" };
-  let led = rb.readLedger(opts.dir, at);
-  // Replace counts with ground truth (do not add on top of spawn bookkeeping).
-  for (const [pool, n] of Object.entries(counted.byPool)) {
-    led = rb.chargeCall(led, { pool, n: Math.max(0, n - ((led.pools[pool] && led.pools[pool].calls) || 0)), at });
-  }
+  const led = reconcileLedgerPools(rb.readLedger(opts.dir, at), counted.byPool);
   rb.saveLedger(opts.dir, led);
   return { ok: true, day: counted.day, total: counted.total, byPool: counted.byPool };
 }
@@ -99,10 +184,10 @@ function syncOpenCode(opts = {}) {
 /**
  * Read-only budget hardening gate. Never writes to the ledger or state dir.
  * Exit codes: 0 = clean, 1 = inconsistency found, 2 = usage error.
- * @param {{dir?:string, at?:Date, json?:boolean}} opts
+ * @param {{dir?:string, at?:Date, json?:boolean, db?:string}} opts
  */
 function runVerify(opts = {}) {
-  const { dir, at, json } = opts;
+  const { dir, at, json, db } = opts;
   const problems = [];
   const warnings = [];
   let exitCode = 0;
@@ -139,14 +224,9 @@ function runVerify(opts = {}) {
   }
 
   // 3. Count reconciliation (best-effort, fail-open — drift is a warning, not a failure).
-  const counted = countOpenCodeCalls({ at });
-  if (counted && led && led.pools) {
-    for (const [poolKey, n] of Object.entries(counted.byPool)) {
-      const ledCalls = (led.pools[poolKey] && led.pools[poolKey].calls) || 0;
-      if (Math.abs(n - ledCalls) > 5) {
-        warn(`reconcile: pool ${poolKey} opencode.db=${n} ledger=${ledCalls} (drift > 5, warning)`);
-      }
-    }
+  const counted = countOpenCodeCalls({ db, at });
+  if (counted) {
+    reconciliationProblems(counted.byPool, led).forEach((problem) => warn(`reconcile: ${problem} (warning)`));
   } else if (!counted) {
     warn("reconcile: skipped (opencode.db or sqlite3 unavailable)");
   }
@@ -208,37 +288,14 @@ function main() {
   if (wantCheck) {
     const problems = [];
     const stateDir = dir || rb.defaultStateDir();
-    const ledgerFile = path.join(stateDir, "request-budget.json");
+    const snapshot = readLedgerSnapshot(dir, at);
+    if (snapshot.error) problems.push(snapshot.error);
+    const led = snapshot.ledger;
 
-    // 1. ledger must parse (detect corrupt/unparseable ledger that readLedger would fail-open)
-    if (fs.existsSync(ledgerFile)) {
-      try {
-        JSON.parse(fs.readFileSync(ledgerFile, "utf8"));
-      } catch {
-        problems.push("ledger file is corrupt or unparseable");
-      }
-    }
-
-    // 2. ledger reads cleanly (fail-open shape)
-    const led = rb.readLedger(dir, at);
-
-    // 3. sync consistency vs opencode.db ground truth (read-only count, never mutates)
+    // Sync consistency vs opencode.db ground truth (read-only count, never mutates).
     const counted = countOpenCodeCalls({ db: flag(argv, "db", undefined) || undefined, at });
     if (counted) {
-      for (const [poolKey, n] of Object.entries(counted.byPool)) {
-        const ledCalls = (led.pools[poolKey] && led.pools[poolKey].calls) || 0;
-        if (Math.abs(n - ledCalls) > 5) {
-          problems.push(`pool ${poolKey}: opencode.db=${n} ledger=${ledCalls} (drift > 5)`);
-        }
-      }
-      for (const poolKey of Object.keys(led.pools)) {
-        if (!(poolKey in counted.byPool)) {
-          const ledCalls = (led.pools[poolKey] && led.pools[poolKey].calls) || 0;
-          if (ledCalls > 5) {
-            problems.push(`pool ${poolKey}: in ledger (${ledCalls}) but not in opencode.db today`);
-          }
-        }
-      }
+      problems.push(...reconciliationProblems(counted.byPool, led));
     }
     // counted === null (db/sqlite unavailable): ledger-parse result stands; not drift.
 
@@ -255,7 +312,7 @@ function main() {
 
   // --- read-only --verify mode: full budget hardening gate (never mutates) ---
   if (flag(argv, "verify", false)) {
-    return runVerify({ dir, at, json });
+    return runVerify({ dir, at, json, db: flag(argv, "db", undefined) || undefined });
   }
 
   if (cmd === "charge") {

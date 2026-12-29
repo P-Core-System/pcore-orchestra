@@ -29,6 +29,10 @@ const ROOT = path.resolve(__dirname, "..");
 const SANDBOX = process.env.PCORE_STATE_DIR ||
   path.join(os.tmpdir(), `pcore-bd-${process.pid}`);
 const LEDGER = path.join(SANDBOX, "request-budget.json");
+const DB = path.join(SANDBOX, "opencode.db");
+const AT = new Date("2026-12-29T12:00:00.000Z");
+const BIG_PICKLE = "opencode/big-pickle";
+const BIG_PICKLE_FAST = `${BIG_PICKLE}#fast`;
 
 let fails = 0;
 let passes = 0;
@@ -57,10 +61,41 @@ function requireLedger() {
 function resetSandbox() {
   fs.mkdirSync(SANDBOX, { recursive: true });
   try { fs.rmSync(LEDGER, { force: true }); } catch {}
+  try { fs.rmSync(DB, { force: true }); } catch {}
   // clear any corrupt siblings
   for (const f of fs.readdirSync(SANDBOX)) {
     if (f.startsWith("request-budget.json.corrupt-")) fs.rmSync(path.join(SANDBOX, f), { force: true });
   }
+}
+
+function sqlString(value) {
+  return `'${String(value).replace(/'/g, "''")}'`;
+}
+
+function createDatabase(rows) {
+  const start = Date.parse("2026-12-29T00:00:00.000Z");
+  const statements = [
+    "CREATE TABLE session_message (type TEXT, time_created INTEGER, data TEXT);",
+  ];
+  rows.forEach((row, index) => {
+    const data = JSON.stringify({ model: { providerID: row.provider, id: row.id } });
+    statements.push(
+      `WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<${row.count}) ` +
+      `INSERT INTO session_message SELECT 'assistant', ${start + index}, ${sqlString(data)} FROM n;`
+    );
+  });
+  const result = spawnSync("sqlite3", [DB], { input: statements.join("\n"), encoding: "utf8" });
+  if (result.status !== 0) throw new Error(result.stderr || "sqlite fixture creation failed");
+}
+
+function writeLedger(pools) {
+  fs.writeFileSync(LEDGER, JSON.stringify({
+    version: 1,
+    day: "2026-12-29",
+    pools,
+    attempts: {},
+    latched: {},
+  }, null, 2));
 }
 
 // ---------------------------------------------------------------- mirrors
@@ -107,7 +142,8 @@ resetSandbox();
 
 // 4. --verify read-only
 const before = fs.existsSync(LEDGER) ? fs.readFileSync(LEDGER) : null;
-const v = runBudget(["--verify"]);
+const unavailableDb = path.join(SANDBOX, "missing-opencode.db");
+const v = runBudget(["--verify", "--db", unavailableDb, "--at", AT.toISOString()]);
 check("--verify exits 0 on clean tree", v.status === 0, `status=${v.status} stderr=${v.stderr.trim().slice(0,120)}`);
 const after = fs.existsSync(LEDGER) ? fs.readFileSync(LEDGER) : null;
 check("--verify read-only: ledger unmutated",
@@ -122,7 +158,7 @@ catch (err) { rb = null; console.log(`NOTE  could not require request-budget lib
 if (rb && typeof rb.verifyLedger === "function") {
   // healthy ledger
   fs.writeFileSync(LEDGER, JSON.stringify({ version: 1, day: "2026-12-29", pools: {}, attempts: {}, latched: {} }, null, 2));
-  const vl = rb.verifyLedger(SANDBOX);
+  const vl = rb.verifyLedger(SANDBOX, AT);
   check("verifyLedger accepts healthy ledger", vl.ok === true, `problems=${JSON.stringify(vl.problems)}`);
 } else {
   check("verifyLedger exported (BUILD contract)", false, "rb.verifyLedger not yet implemented");
@@ -146,16 +182,96 @@ check("corrupt ledger -> fail-open empty ledger (readLedger)",
   recovered && recovered.day && recovered.version === 1, `day=${recovered && recovered.day}`);
 check("corrupt ledger -> quarantined to .corrupt-<ts>", corruptSiblings.length >= 1, `siblings=${JSON.stringify(corruptSiblings)}`);
 
-// sync-opencode ground truth (best-effort; skip if sqlite3/db unavailable)
+// sync-opencode canonical ground truth (hermetic SQLite fixture)
+let sqliteAvailable = true;
 try {
   execFileSync("sqlite3", ["--version"], { encoding: "utf8", stdio: "pipe" });
-  const dbPath = path.join(SANDBOX, "opencode.db");
-  fs.writeFileSync(dbPath, "fixture-placeholder"); // real DB created by test harness in BUILD
-  const s = runBudget(["sync-opencode", "--db", dbPath]);
-  check("sync-opencode runs against a db (skip-reasonable if unavailable)",
-    s.status === 0, `status=${s.status} out=${s.stdout.trim().slice(0,120)}`);
 } catch {
+  sqliteAvailable = false;
+}
+if (!sqliteAvailable) {
   check("sync-opencode ground truth (sqlite3 unavailable -> skip)", true, "skipped: sqlite3 not present");
+} else {
+  resetSandbox();
+  createDatabase([
+    { provider: "opencode", id: "big-pickle", count: 300 },
+    { provider: "opencode", id: "big-pickle#fast", count: 300 },
+  ]);
+  writeLedger({
+    [BIG_PICKLE]: { calls: 300, tokens: 10, cost: 1, metadata: { base: true } },
+    [BIG_PICKLE_FAST]: { calls: 300, tokens: 20, cost: 2, metadata: { variant: true }, aliasNote: "keep" },
+  });
+
+  const budget = require(path.join(ROOT, "scripts/orchestra-budget.js"));
+  const counted = budget.countOpenCodeCalls({ db: DB, at: AT });
+  check("base + variant DB rows aggregate once under the canonical pool",
+    counted && counted.total === 600 && counted.byPool[BIG_PICKLE] === 600 && Object.keys(counted.byPool).length === 1,
+    JSON.stringify(counted));
+
+  const sync = runBudget(["sync-opencode", "--db", DB, "--at", AT.toISOString()]);
+  const synced = requireLedger();
+  check("300 base + 300 legacy variant syncs to DB ground truth 600, not 900",
+    sync.status === 0 && synced && synced.pools[BIG_PICKLE].calls === 600,
+    `status=${sync.status} ledger=${JSON.stringify(synced && synced.pools)}`);
+  check("sync removes the redundant alias and preserves accounting metadata",
+    synced && !synced.pools[BIG_PICKLE_FAST]
+      && synced.pools[BIG_PICKLE].tokens === 30
+      && synced.pools[BIG_PICKLE].cost === 3
+      && synced.pools[BIG_PICKLE].metadata.base === true
+      && synced.pools[BIG_PICKLE].metadata.variant === true
+      && synced.pools[BIG_PICKLE].aliasNote === "keep");
+
+  const once = fs.readFileSync(LEDGER);
+  const syncAgain = runBudget(["sync-opencode", "--db", DB, "--at", AT.toISOString()]);
+  const twice = fs.readFileSync(LEDGER);
+  check("repeated sync is byte-idempotent",
+    syncAgain.status === 0 && Buffer.compare(once, twice) === 0,
+    `status=${syncAgain.status}`);
+
+  writeLedger({
+    [BIG_PICKLE]: { calls: 250, tokens: 0, cost: 0 },
+    [BIG_PICKLE_FAST]: { calls: 350, tokens: 0, cost: 0 },
+  });
+  const aliasesBefore = fs.readFileSync(LEDGER);
+  const aliasCheck = runBudget(["--check", "--db", DB, "--at", AT.toISOString()]);
+  const aliasVerify = runBudget(["--verify", "--db", DB, "--at", AT.toISOString()]);
+  const aliasesAfter = fs.readFileSync(LEDGER);
+  check("read-only check accepts an equivalent normalized alias distribution",
+    aliasCheck.status === 0, aliasCheck.stdout.trim());
+  check("read-only verify accepts an equivalent normalized alias distribution",
+    aliasVerify.status === 0 && !/drift|missing from ledger|not in opencode\.db/.test(aliasVerify.stdout),
+    aliasVerify.stdout.trim());
+  check("check and verify leave alias rows byte-identical",
+    Buffer.compare(aliasesBefore, aliasesAfter) === 0);
+
+  writeLedger({
+    [BIG_PICKLE]: { calls: 300, tokens: 0, cost: 0 },
+    [BIG_PICKLE_FAST]: { calls: 294, tokens: 0, cost: 0 },
+  });
+  const driftCheck = runBudget(["--check", "--db", DB, "--at", AT.toISOString()]);
+  const driftVerify = runBudget(["--verify", "--db", DB, "--at", AT.toISOString()]);
+  check("actual normalized drift greater than five fails check",
+    driftCheck.status === 1 && /opencode\.db=600 ledger=594/.test(driftCheck.stdout),
+    driftCheck.stdout.trim());
+  check("actual normalized drift greater than five warns in verify",
+    driftVerify.status === 0 && /warn: reconcile:.*opencode\.db=600 ledger=594/.test(driftVerify.stdout),
+    driftVerify.stdout.trim());
+
+  fs.rmSync(DB, { force: true });
+  createDatabase([
+    { provider: "opencode", id: "big-pickle", count: 300 },
+    { provider: "opencode", id: "big-pickle#fast", count: 300 },
+    { provider: "opencode", id: "mimo-v2.6-flash-free", count: 6 },
+  ]);
+  writeLedger({ [BIG_PICKLE]: { calls: 600, tokens: 0, cost: 0 } });
+  const missingCheck = runBudget(["--check", "--db", DB, "--at", AT.toISOString()]);
+  const missingVerify = runBudget(["--verify", "--db", DB, "--at", AT.toISOString()]);
+  check("missing normalized pool greater than five fails check",
+    missingCheck.status === 1 && /mimo-v2\.6-flash-free.*missing from ledger/.test(missingCheck.stdout),
+    missingCheck.stdout.trim());
+  check("missing normalized pool greater than five warns in verify",
+    missingVerify.status === 0 && /warn: reconcile:.*mimo-v2\.6-flash-free.*missing from ledger/.test(missingVerify.stdout),
+    missingVerify.stdout.trim());
 }
 
 // ---------------------------------------------------------------- summary

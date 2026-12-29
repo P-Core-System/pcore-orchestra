@@ -47,10 +47,16 @@ ok("budget --check --json: mode check", jsonB && jsonB.mode === "check", JSON.st
 // --- Case C: corrupt ledger -> --check fails exit 1 ---
 const dirC = makeDir();
 fs.mkdirSync(path.join(dirC, "state"), { recursive: true });
-fs.writeFileSync(path.join(dirC, "state", "request-budget.json"), "{ not json");
+const corruptLedgerC = path.join(dirC, "state", "request-budget.json");
+fs.writeFileSync(corruptLedgerC, "{ not json");
+const corruptBeforeC = fs.readFileSync(corruptLedgerC);
 const rC = run(["--dir", path.join(dirC, "state")]);
 ok("budget --check: corrupt ledger fails", rC.status === 1, `status=${rC.status}`);
 ok("budget --check: corrupt ledger prints FAIL", /FAIL/.test(rC.stdout), rC.stdout);
+ok("budget --check: corrupt ledger remains byte-identical",
+  Buffer.compare(corruptBeforeC, fs.readFileSync(corruptLedgerC)) === 0);
+ok("budget --check: corrupt ledger is not quarantined",
+  !fs.readdirSync(path.join(dirC, "state")).some((name) => name.includes(".corrupt-")));
 
 // --- Case D: corrupt ledger --json ok:false ---
 const dirD = makeDir();
