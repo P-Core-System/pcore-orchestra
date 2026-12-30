@@ -40,6 +40,39 @@ lacks(){ ! grep -qF -- "$2" "$1"; }
 echo "=== install.ps1 parity test (#17 Qoder references, #22 project target, #18 -Mcp launcher) ==="
 
 # ---------------------------------------------------------------------------
+# Installer check contract — one shared read-only validator on both platforms
+# ---------------------------------------------------------------------------
+CHECKER="$ROOT/scripts/check-installed-outputs.js"
+[[ -f "$CHECKER" ]] \
+  && ok "check parity: shared managed-output validator exists" \
+  || bad "check parity: shared managed-output validator missing"
+
+has "$SH" 'node "$ROOT/scripts/check-installed-outputs.js" "${CHECK_ARGS[@]}"' \
+  && ok "check parity: Bash delegates to the shared validator" \
+  || bad "check parity: Bash does not delegate to the shared validator"
+
+has "$PS1" '& node (Join-Path $Root "scripts\check-installed-outputs.js") @checkArgs' \
+  && ok "check parity: PowerShell delegates to the shared validator" \
+  || bad "check parity: PowerShell does not delegate to the shared validator"
+
+for tok in '--qoder "$QODER"' '--kiro "$KIRO"'; do
+  has "$SH" "$tok" \
+    && ok "check parity: Bash selected-host argument $tok" \
+    || bad "check parity: Bash missing selected-host argument $tok"
+done
+
+for tok in '@("--qoder", $QoderDir)' '@("--kiro", $KiroDir)'; do
+  has "$PS1" "$tok" \
+    && ok "check parity: PowerShell selected-host argument $tok" \
+    || bad "check parity: PowerShell missing selected-host argument $tok"
+done
+
+has "$SH" '&& "$INSTALL_KIRO" -eq 0' \
+  && has "$PS1" '-and -not $Kiro)' \
+  && ok "check parity: Kiro-only selection does not expand to all hosts" \
+  || bad "check parity: one installer still expands Kiro-only selection to all hosts"
+
+# ---------------------------------------------------------------------------
 # #17 — Qoder agents/references stripped after copy
 # ---------------------------------------------------------------------------
 has "$PS1" '$qoderRefsDest = Join-Path $agentsDest "references"' \

@@ -26,6 +26,7 @@ const {
 const { dedupeFlat } = require("./lib/context-budget.js");
 
 const DEFAULT_SOURCE = path.join(__dirname, "..", "bundle", "agents");
+const MANIFEST_NAME = ".orchestra-managed-agents.json";
 const LEGACY_FIELDS = new Set(["allowedTools", "toolAliases", "toolsSettings"]);
 const MANAGED_FIELDS = new Set([
   "name",
@@ -1129,6 +1130,40 @@ function expectedOutputs(source, agentsDir) {
   return outputs;
 }
 
+function manifestPath(kiroHome) {
+  return path.join(kiroHome, MANIFEST_NAME);
+}
+
+function manifestDocument(outputs) {
+  return { version: 1, agents: [...outputs.keys()].sort() };
+}
+
+function readManagedNames(kiroHome) {
+  const document = readJson(manifestPath(kiroHome));
+  if (!document || document.version !== 1 || !Array.isArray(document.agents)) return [];
+  return document.agents
+    .filter((name) => typeof name === "string" && /^[A-Za-z0-9_.-]+$/.test(name))
+    .sort();
+}
+
+function managedConfigMatches(file, expectedContent) {
+  let actual;
+  let expected;
+  try {
+    actual = JSON.parse(fs.readFileSync(file, "utf8"));
+    expected = JSON.parse(expectedContent);
+  } catch {
+    return false;
+  }
+  for (const field of MANAGED_FIELDS) {
+    if (JSON.stringify(actual[field]) !== JSON.stringify(expected[field])) return false;
+  }
+  for (const field of LEGACY_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(actual, field)) return false;
+  }
+  return true;
+}
+
 function legacyNestedJsonPaths(source, agentsDir) {
   const paths = [];
   for (const { rel } of source.files) {
@@ -1170,6 +1205,9 @@ function run(options) {
   const agentsDir = path.join(kiroHome, "agents");
   const source = readSourceAgents(sourceDir);
   const outputs = expectedOutputs(source, agentsDir);
+  const oldManaged = readManagedNames(kiroHome);
+  const expectedManifest = `${JSON.stringify(manifestDocument(outputs), null, 2)}\n`;
+  const managedManifest = manifestPath(kiroHome);
   const legacyJson = legacyNestedJsonPaths(source, agentsDir);
   const rootMarkdown = rootMarkdownPaths(source, agentsDir);
 
@@ -1178,8 +1216,17 @@ function run(options) {
     for (const [name, content] of outputs) {
       const file = path.join(agentsDir, `${name}.json`);
       if (!fs.existsSync(file)) drift.push(`missing: agents/${name}.json`);
-      else if (normalizeEol(fs.readFileSync(file, "utf8")) !== normalizeEol(content)) {
+      else if (!managedConfigMatches(file, content)) {
         drift.push(`differs: agents/${name}.json`);
+      }
+    }
+    if (!fs.existsSync(managedManifest)) drift.push(`missing: ${MANIFEST_NAME}`);
+    else if (normalizeEol(fs.readFileSync(managedManifest, "utf8")) !== normalizeEol(expectedManifest)) {
+      drift.push(`differs: ${MANIFEST_NAME}`);
+    }
+    for (const name of oldManaged) {
+      if (!outputs.has(name) && fs.existsSync(path.join(agentsDir, `${name}.json`))) {
+        drift.push(`stale generated agent: agents/${name}.json`);
       }
     }
     for (const file of legacyJson) {
@@ -1200,6 +1247,10 @@ function run(options) {
   let unchanged = 0;
   let removed = 0;
 
+  for (const name of oldManaged) {
+    if (!outputs.has(name) && removeFileIfPresent(path.join(agentsDir, `${name}.json`))) removed++;
+  }
+
   for (const [name, content] of outputs) {
     const file = path.join(agentsDir, `${name}.json`);
     if (fs.existsSync(file) && fs.readFileSync(file, "utf8") === content) {
@@ -1215,6 +1266,13 @@ function run(options) {
   }
   for (const file of rootMarkdown) {
     if (removeFileIfPresent(file)) removed++;
+  }
+
+  if (!fs.existsSync(managedManifest) || fs.readFileSync(managedManifest, "utf8") !== expectedManifest) {
+    fs.writeFileSync(managedManifest, expectedManifest);
+    written++;
+  } else {
+    unchanged++;
   }
 
   return { source, outputs, drift: [], written, unchanged, removed };
@@ -1325,6 +1383,9 @@ module.exports = {
   globMatches,
   buildPermissions,
   buildAgentConfig,
+  manifestPath,
+  manifestDocument,
+  managedConfigMatches,
   readSourceAgents,
   run,
   parseArgs,

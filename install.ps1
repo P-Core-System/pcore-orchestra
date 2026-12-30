@@ -8,13 +8,14 @@
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -Qoder       # Qoder CLI only
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -Claude      # Claude Code only
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -Codex       # Codex CLI only
+#   powershell -ExecutionPolicy Bypass -File install.ps1 -Kiro        # Kiro IDE only
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -Project     # + project bridge (into CWD)
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -ProjectDir PATH  # project bridge into PATH
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -ForceProject # allow bridge into the clone itself
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -Mcp         # + MCP server launcher (SDK into clone)
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -Studio      # install Studio dashboard
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -DryRun      # show what would be installed
-#   powershell -ExecutionPolicy Bypass -File install.ps1 -Check       # dry-run + idempotency verification (exit 0/1)
+#   powershell -ExecutionPolicy Bypass -File install.ps1 -Qoder -Check # read-only managed-output verification (exit 0/1)
 param(
   [switch]$All,
   [switch]$Cursor,
@@ -45,7 +46,7 @@ $KiroDir = if ($env:KIRO_CONFIG_DIR) { $env:KIRO_CONFIG_DIR } else { Join-Path $
 $AgentsSkills = if ($env:AGENTS_SKILLS) { $env:AGENTS_SKILLS } else { Join-Path $env:USERPROFILE ".agents\skills" }
 
 # Default: all if no flag
-if (-not $Cursor -and -not $OpenCode -and -not $Qoder -and -not $Claude -and -not $Codex) {
+if (-not $Cursor -and -not $OpenCode -and -not $Qoder -and -not $Claude -and -not $Codex -and -not $Kiro) {
   $All = $true
 }
 if ($All) {
@@ -60,8 +61,8 @@ if ($All) {
 # -ProjectDir/-ForceProject imply -Project (mirrors install.sh --project-dir/--force-project)
 if ($ProjectDir -or $ForceProject) { $Project = $true }
 
-# -Check implies -DryRun (mirrors install.sh --check setting DRY_RUN=1): read-only
-# validation + idempotency verification, never mutates installed targets.
+# -Check implies -DryRun (mirrors install.sh --check setting DRY_RUN=1): complete
+# selected-host managed-output verification that never mutates installed targets.
 if ($Check) { $DryRun = $true }
 
 # Canonical --Project target (#22): explicit -ProjectDir wins, else the caller's
@@ -937,24 +938,24 @@ if ($DryRun -and -not $Check) {
 }
 
 ###############################################################################
-# --check mode: dry-run + verify each install action is idempotent (no-op on re-run)
+# -Check mode: read-only validation of every selected host output
 ###############################################################################
-# Mirrors install.sh --check: bundle freshness guards (read-only --check) plus
-# per-host idempotency (an installed target must match its bundle source so a
-# re-run of install.ps1 is a no-op). Not-yet-installed targets are clean.
+# Mirrors install.sh --check through one shared Node validator. Runtime state
+# and unrelated user files/config fields are outside the managed comparison.
 if ($Check) {
-  Write-Host "==> install.ps1 -Check (dry-run + idempotency verification)"
+  Write-Host "==> install.ps1 -Check (read-only managed-output verification)"
   $Drift = $false
 
-  # Bundle freshness guards — run each Node guard's --check (read-only). Report
-  # drift but do not regenerate (regeneration would mutate the tree).
+  # Generated mirrors are checked only for selected hosts. Check mode never
+  # regenerates the source tree.
   $guards = @(
     "scripts\enrich-agent-capabilities.js",
-    "scripts\sync-qoder-agents.js",
-    "scripts\sync-claude-agents.js",
-    "scripts\sync-codex-agents.js",
     "scripts\gen-agent-registry.js"
   )
+  if ($OpenCode) { $guards += "scripts\sync-opencode-agents.js" }
+  if ($Qoder) { $guards += "scripts\sync-qoder-agents.js" }
+  if ($Claude) { $guards += "scripts\sync-claude-agents.js" }
+  if ($Codex) { $guards += "scripts\sync-codex-agents.js" }
   foreach ($guard in $guards) {
     $guardPath = Join-Path $Root $guard
     $result = & node $guardPath --check 2>$null
@@ -966,54 +967,19 @@ if ($Check) {
     }
   }
 
-  # Compare-File <bundle source> <installed target> — true when both exist and are
-  # byte-identical, or when the target is absent (clean, first run would install).
-  function Compare-File {
-    param([string]$Src, [string]$Dst)
-    if (-not (Test-Path $Dst)) {
-      Write-Host "  $(Split-Path -Leaf $Dst): not yet installed (clean, first run would install)"
-      return $true
-    }
-    $srcBytes = [System.IO.File]::ReadAllBytes($Src)
-    $dstBytes = [System.IO.File]::ReadAllBytes($Dst)
-    if ($srcBytes.Length -eq $dstBytes.Length) {
-      $same = $true
-      for ($i = 0; $i -lt $srcBytes.Length; $i++) {
-        if ($srcBytes[$i] -ne $dstBytes[$i]) { $same = $false; break }
-      }
-      if ($same) {
-        Write-Host "  $(Split-Path -Leaf $Dst): in sync (idempotent re-run)"
-        return $true
-      }
-    }
-    Write-Host "  $(Split-Path -Leaf $Dst): DRIFT (installed copy differs from bundle)"
-    return $false
-  }
-
-  if ($Cursor) {
-    $src = Join-Path $Bundle "hooks\orchestra-prompt.js"
-    $dst = Join-Path $CursorDir "hooks\orchestra-prompt.js"
-    if (-not (Compare-File $src $dst)) { $Drift = $true }
-  }
-  if ($OpenCode) {
-    $src = Join-Path $Bundle "opencode\plugins\orchestra-ambient.js"
-    $dst = Join-Path $OpenCodeDir "plugins\orchestra-ambient.js"
-    if (-not (Compare-File $src $dst)) { $Drift = $true }
-  }
-  if ($Claude) {
-    $src = Join-Path $Bundle "claude\agents\orchestra.md"
-    $dst = Join-Path $ClaudeDir "agents\orchestra.md"
-    if (-not (Compare-File $src $dst)) { $Drift = $true }
-  }
-  if ($Codex) {
-    $src = Join-Path $Bundle "codex\agents\orchestra.toml"
-    $dst = Join-Path $CodexDir "agents\orchestra.toml"
-    if (-not (Compare-File $src $dst)) { $Drift = $true }
-  }
+  $checkArgs = @("--root", $Root, "--user-home", $env:USERPROFILE)
+  if ($Cursor) { $checkArgs += @("--cursor", $CursorDir) }
+  if ($OpenCode) { $checkArgs += @("--opencode", $OpenCodeDir) }
+  if ($Qoder) { $checkArgs += @("--qoder", $QoderDir) }
+  if ($Claude) { $checkArgs += @("--claude", $ClaudeDir) }
+  if ($Codex) { $checkArgs += @("--codex", $CodexDir) }
+  if ($Kiro) { $checkArgs += @("--kiro", $KiroDir) }
+  & node (Join-Path $Root "scripts\check-installed-outputs.js") @checkArgs
+  if ($LASTEXITCODE -ne 0) { $Drift = $true }
 
   Write-Host ""
   if ($Drift) {
-    Write-Host "install.ps1 -Check: DRIFT detected — re-run install.ps1 to reconcile (exit 1)"
+    Write-Host "install.ps1 -Check: DRIFT detected — re-run install.ps1 for the selected host (exit 1)"
     exit 1
   }
   Write-Host "install.ps1 -Check: idempotent, no drift (exit 0)"

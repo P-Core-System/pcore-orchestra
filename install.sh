@@ -9,6 +9,8 @@
 #   bash install.sh --qoder      # Qoder CLI only
 #   bash install.sh --claude     # Claude Code only
 #   bash install.sh --codex      # Codex CLI only
+#   bash install.sh --kiro       # Kiro IDE only
+#   bash install.sh --qoder --check  # read-only managed-output drift check
 #   bash install.sh --project    # install project bridge into $PWD/.cursor (current repo)
 #   bash install.sh --all --project
 #   bash install.sh --project-dir /path/to/repo   # bridge into that repo instead of $PWD
@@ -62,12 +64,12 @@ while [[ $# -gt 0 ]]; do
     --mcp)        INSTALL_MCP=1; shift ;;
     --studio)     INSTALL_STUDIO=1; shift ;;
     --dry-run)    DRY_RUN=1; shift ;;
-    --check)      CHECK_MODE=1; DRY_RUN=1; shift ;;   # dry-run + idempotency verification, exit 0/1
+    --check)      CHECK_MODE=1; DRY_RUN=1; shift ;;   # read-only managed-output verification, exit 0/1
     --uninstall)  UNINSTALL=1; shift ;;
     --skip-opencode-upgrade) SKIP_OPENCODE_UPGRADE=1; shift ;;
     -h|--help)
       cat <<'HELP'
-Usage: bash install.sh [--all|--cursor|--opencode|--qoder|--claude|--codex] [--project|--project-dir PATH] [--mcp] [--studio] [--dry-run] [--skip-opencode-upgrade] [--uninstall]
+Usage: bash install.sh [--all|--cursor|--opencode|--qoder|--kiro|--claude|--codex] [--project|--project-dir PATH] [--mcp] [--studio] [--dry-run|--check] [--skip-opencode-upgrade] [--uninstall]
 
 Options:
   --all        Install for Cursor, OpenCode, Qoder CLI, Claude Code, and Codex CLI (default)
@@ -83,8 +85,8 @@ Options:
   --mcp        Install the MCP server (SDK into the clone + hooks/lib launcher)
   --studio     Install Studio dashboard (build + launcher)
   --dry-run    Show what would be installed without making changes
-  --check      Dry-run + verify each install action is idempotent (re-run is a no-op);
-               exit 0 if no drift, 1 if installed targets diverge from the bundle
+  --check      Read-only check of every managed output for the selected hosts;
+               exit 0 if clean/not installed, 1 with managed paths on drift
   --skip-opencode-upgrade  Skip upgrading OpenCode CLI to latest (npm/bun)
   --uninstall  Remove Orchestra files from the selected hosts (default: all) and
                restore merged config from the backups the installers wrote.
@@ -114,7 +116,7 @@ done
 
 # Default: all
 if [[ "$INSTALL_CURSOR" -eq 0 && "$INSTALL_OPENCODE" -eq 0 && "$INSTALL_QODER" -eq 0 \
-      && "$INSTALL_CLAUDE" -eq 0 && "$INSTALL_CODEX" -eq 0 ]]; then
+      && "$INSTALL_CLAUDE" -eq 0 && "$INSTALL_CODEX" -eq 0 && "$INSTALL_KIRO" -eq 0 ]]; then
   INSTALL_CURSOR=1
   INSTALL_OPENCODE=1
   INSTALL_QODER=1
@@ -190,54 +192,41 @@ if [[ "$DRY_RUN" -eq 0 && "$UNINSTALL" -eq 0 ]] && command -v node >/dev/null 2>
   echo ""
 fi
 
-# --- --check mode: dry-run + verify each action is idempotent (no-op on re-run) ---
+# --- --check mode: read-only validation of every selected host output --------
 if [[ "$CHECK_MODE" -eq 1 ]]; then
   DRIFT=0
-  echo "==> install.sh --check (dry-run + idempotency verification)"
-  # Bundle freshness guards — read-only --check; report drift, do not regenerate
-  # (regeneration would mutate the tree; a real install run reconciles it).
-  for guard in "scripts/enrich-agent-capabilities.js" "scripts/sync-qoder-agents.js" \
-      "scripts/sync-claude-agents.js" "scripts/sync-codex-agents.js" "scripts/gen-agent-registry.js"; do
+  echo "==> install.sh --check (read-only managed-output verification)"
+
+  # Generated mirrors are host-scoped. Do not let drift for an unselected host
+  # affect this check, and never regenerate from check mode.
+  _check_guard() {
+    local guard="$1"
     if (cd "$ROOT" && node "$guard" --check >/dev/null 2>&1); then
       echo "  $guard: in sync"
     else
       echo "  $guard: DRIFT (run the guard to regenerate)"
       DRIFT=1
     fi
-  done
-
-  # Idempotency: an installed target must match its bundle source so re-running
-  # install.sh is a no-op. Not-yet-installed targets are clean (no drift).
-  check_target() { # $1=label $2=bundle source $3=installed target
-    local label="$1" src="$2" dst="$3"
-    if [[ -f "$dst" ]]; then
-      if cmp -s "$src" "$dst"; then
-        echo "  $label: in sync (idempotent re-run)"
-      else
-        echo "  $label: DRIFT (installed copy differs from bundle)"
-        DRIFT=1
-      fi
-    else
-      echo "  $label: not yet installed (clean, first run would install)"
-    fi
   }
+  _check_guard "scripts/enrich-agent-capabilities.js"
+  _check_guard "scripts/gen-agent-registry.js"
+  [[ "$INSTALL_OPENCODE" -eq 1 ]] && _check_guard "scripts/sync-opencode-agents.js"
+  [[ "$INSTALL_QODER" -eq 1 ]] && _check_guard "scripts/sync-qoder-agents.js"
+  [[ "$INSTALL_CLAUDE" -eq 1 ]] && _check_guard "scripts/sync-claude-agents.js"
+  [[ "$INSTALL_CODEX" -eq 1 ]] && _check_guard "scripts/sync-codex-agents.js"
 
-  if [[ "$INSTALL_CURSOR" -eq 1 ]]; then
-    check_target "cursor hooks/orchestra-prompt.js" "$BUNDLE/hooks/orchestra-prompt.js" "$CURSOR/hooks/orchestra-prompt.js"
-  fi
-  if [[ "$INSTALL_OPENCODE" -eq 1 ]]; then
-    check_target "opencode plugin orchestra-ambient.js" "$BUNDLE/opencode/plugins/orchestra-ambient.js" "$OPENCODE/plugins/orchestra-ambient.js"
-  fi
-  if [[ "$INSTALL_CLAUDE" -eq 1 ]]; then
-    check_target "claude agent orchestra.md" "$BUNDLE/claude/agents/orchestra.md" "$CLAUDE/agents/orchestra.md"
-  fi
-  if [[ "$INSTALL_CODEX" -eq 1 ]]; then
-    check_target "codex agent orchestra.toml" "$BUNDLE/codex/agents/orchestra.toml" "$CODEX/agents/orchestra.toml"
-  fi
+  CHECK_ARGS=(--root "$ROOT" --user-home "$HOME")
+  [[ "$INSTALL_CURSOR" -eq 1 ]] && CHECK_ARGS+=(--cursor "$CURSOR")
+  [[ "$INSTALL_OPENCODE" -eq 1 ]] && CHECK_ARGS+=(--opencode "$OPENCODE")
+  [[ "$INSTALL_QODER" -eq 1 ]] && CHECK_ARGS+=(--qoder "$QODER")
+  [[ "$INSTALL_CLAUDE" -eq 1 ]] && CHECK_ARGS+=(--claude "$CLAUDE")
+  [[ "$INSTALL_CODEX" -eq 1 ]] && CHECK_ARGS+=(--codex "$CODEX")
+  [[ "$INSTALL_KIRO" -eq 1 ]] && CHECK_ARGS+=(--kiro "$KIRO")
+  node "$ROOT/scripts/check-installed-outputs.js" "${CHECK_ARGS[@]}" || DRIFT=1
 
   echo ""
   if [[ "$DRIFT" -eq 1 ]]; then
-    echo "install.sh --check: DRIFT detected — re-run install.sh to reconcile (exit 1)"
+    echo "install.sh --check: DRIFT detected — re-run install.sh for the selected host (exit 1)"
     exit 1
   fi
   echo "install.sh --check: idempotent, no drift (exit 0)"
@@ -1179,6 +1168,7 @@ uninstall_kiro() {
   _rm_kiro_agent_files "$KIRO/agents" "$BUNDLE/agents"
   # Staging is fully orchestra-owned and rebuilt from the bundle on install.
   rm -rf "$KIRO/orchestra-agent-src"
+  rm -f "$KIRO/.orchestra-managed-agents.json"
   _rm_bundle_dirs "$KIRO/skills" "$BUNDLE/skills"
   _rm_bundle_dirs "$KIRO/skills-cursor" "$BUNDLE/skills-cursor"
   rm -f "$KIRO/rules/orchestra-loop.mdc" "$KIRO/ORCHESTRA.md"

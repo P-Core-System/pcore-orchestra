@@ -30,10 +30,12 @@ cd pcore-orchestra
 bash install.sh
 # One host only: bash install.sh --cursor | --opencode | --qoder | --kiro | --claude | --codex
 # Preview changes: bash install.sh --dry-run
+# Read-only drift audit: bash install.sh --qoder --check  # scope with any host flag
 # Skip CLI upgrade: bash install.sh --skip-opencode-upgrade
 # Track latest (unstable) instead of a pinned tag: drop `--branch v3.10.1` to clone main
 # Remove later: bash install.sh --uninstall  (scope with --cursor etc.; add --studio to tear down Studio)
 # Windows: powershell -ExecutionPolicy Bypass -File install.ps1
+# Windows audit parity: powershell -ExecutionPolicy Bypass -File install.ps1 -Qoder -Check
 
 # 2. Restart Cursor → Settings → Agents → Approvals → Auto-review
 #    OpenCode: restart desktop app + opencode --auto
@@ -80,6 +82,26 @@ Orchestra auto-runs: **planner → implementer → verifier → reviewer**.
 | Kiro IDE / CLI | ✅ | ✅ (`invoke_sub_agent`) | ✅ | ✅ | `--kiro` | Flat V3 JSON agents; Approve for me is account/Region controlled |
 
 Install also vendors UI skills (`ui-ux-pro-max`, `brand`, `design-system`, `ui-styling`, `web-design-master`) into `~/.cursor/skills` and links them under `~/.agents/skills`. See `THIRD_PARTY.md`.
+
+### Read-only install drift check
+
+`bash install.sh --check` and `install.ps1 -Check` validate the complete managed
+output set for the selected hosts. The check covers copied hooks, libraries,
+agents, skills, rules, generated agents, and managed portions of merged config.
+It exits `0` when the selected hosts are clean or not yet installed and `1` with
+concise managed paths when files are missing, stale, different, or unexpectedly
+left over. Runtime state, unrelated custom agents/skills, and user-owned config
+fields are not compared. Check mode never writes the repository or host config.
+
+```bash
+bash install.sh --qoder --check
+bash install.sh --kiro --check
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1 -Qoder -Check
+powershell -ExecutionPolicy Bypass -File install.ps1 -Kiro -Check
+```
 
 ---
 
