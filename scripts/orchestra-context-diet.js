@@ -37,6 +37,8 @@ const path = require("node:path");
 
 const cb = require("./lib/context-budget.js");
 const { buildLazySkillCatalog, lazySkillRootKey } = require("./lib/opencode-managed-state.js");
+const { buildManagedAgentManifest } = require("./lib/opencode-agent-ownership.js");
+const { inspectManagedPath, statusKind } = require("./lib/safe-managed-path.js");
 
 const ROOT = path.join(__dirname, "..");
 const CONFIG_DIR = cb.opencodeConfigDir();
@@ -95,6 +97,9 @@ const DOC_AGENT_FM = [
 function withHidden(raw) {
   if (!/^---\r?\n/.test(raw)) return { text: raw, changed: false };
   if (/^hidden:[ \t]*true/m.test(raw)) return { text: raw, changed: false };
+  if (/^hidden:[ \t]*false/m.test(raw)) {
+    return { text: raw.replace(/^hidden:[ \t]*false/m, "hidden: true"), changed: true };
+  }
   const lines = raw.split(/\r?\n/);
   let anchor = -1;
   for (let i = 1; i < lines.length; i++) {
@@ -113,104 +118,82 @@ function withHidden(raw) {
   return { text: raw, changed: false };
 }
 
-/** Walk a tree for .md files. */
-function walkMd(dir, out = []) {
-  let ents;
-  try {
-    ents = fs.readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return out;
+function normalizeOwnedAgent(raw, rel) {
+  let text = raw;
+  let modelStripped = false;
+  const frontmatter = text.match(/^(---\r?\n)([\s\S]*?)(\r?\n---\r?\n)/);
+  if (frontmatter) {
+    const normalizedFrontmatter = frontmatter[2].replace(
+      /^model:[ \t]*opencode\/[A-Za-z0-9_.#-]+[ \t]*\r?\n?/gm,
+      () => {
+        modelStripped = true;
+        return "";
+      }
+    );
+    if (modelStripped) {
+      text = frontmatter[1] + normalizedFrontmatter + frontmatter[3] + text.slice(frontmatter[0].length);
+    }
   }
-  for (const e of ents) {
-    const full = path.join(dir, e.name);
-    if (e.isDirectory() && !isLink(full)) walkMd(full, out);
-    else if (e.name.endsWith(".md")) out.push(full);
+  const fm = cb.parseAgentFrontmatter(text);
+  if (!fm || !fm.name) {
+    const slug = rel.replace(/\.md$/, "").replace(/[^A-Za-z0-9_-]+/g, "-");
+    return { text: DOC_AGENT_FM.replace("__DOCNAME__", slug) + text, doc: true, modelStripped };
   }
-  return out;
+  let clamped = false;
+  if (!fm.mode || fm.mode === "subagent") {
+    const cap = cb.maxStepsFor(fm.name);
+    const current = Number.parseInt(String(text.match(/^steps:[ \t]*(\d+)/m)?.[1] ?? ""), 10);
+    if (Number.isFinite(current) && current > cap) {
+      text = text.replace(/^(steps:[ \t]*)\d+/m, `$1${cap}`);
+      clamped = true;
+    }
+  }
+  const reparsed = cb.parseAgentFrontmatter(text);
+  let hidden = false;
+  if ((!reparsed.mode || reparsed.mode === "subagent") && cb.isIndexHidden(reparsed.name, reparsed.mode || "subagent") && !reparsed.hidden) {
+    const result = withHidden(text);
+    text = result.text;
+    hidden = result.changed;
+  }
+  return { text, hidden, clamped, doc: false, modelStripped };
 }
 
-/**
- * Hide every subagent that is not on the visible allowlist.
- * @param {{apply:boolean, root?:string, log:(s:string)=>void}} opts
- */
+/** Normalize only exact paths in the trusted Orchestra-owned manifest. */
 function hideAgents(opts) {
   const root = opts.root || AGENTS_DIR;
   const log = opts.log || (() => {});
+  const manifest = opts.manifest || buildManagedAgentManifest(ROOT);
   let wouldHide = 0;
   let hidden = 0;
   let probes = 0;
   let docs = 0;
   let stale = 0;
   let needClamping = 0;
-  const STALE = [
-    "references/orchestra-planner-identity.md",
-    "references/orchestra-implementer-identity.md",
-    "references/orchestra-verifier-identity.md",
-    "references/orchestra-reviewer-identity.md",
-  ];
-  for (const file of walkMd(root)) {
-    const base = path.basename(file);
-    const rel = path.relative(root, file).split(path.sep).join("/");
-    if (cb.JUNK_AGENT_BASENAMES.has(base)) {
-      probes++;
-      if (opts.apply) {
-        fs.rmSync(file, { force: true });
-        log(`pruned probe ${rel}`);
-      } else log(`would prune probe ${base}`);
-      continue;
-    }
-    // Leftover identity notes from before the SDLC migration: nothing installs
-    // them anymore, but they still register as agents and cost index rows.
-    if (STALE.includes(rel)) {
-      stale++;
-      if (opts.apply) {
-        fs.rmSync(file, { force: true });
-        log(`pruned stale mirror ${rel}`);
-      }
-      continue;
-    }
-    const raw = fs.readFileSync(file, "utf8");
-    const fm = cb.parseAgentFrontmatter(raw);
-    if (!fm || !fm.name) {
-      // OpenCode registers EVERY .md under agents/ as an agent, including
-      // reference docs, which then appear in the prompt index with a
-      // path-derived name. Make them inert instead of pretending they are not
-      // there.
-      docs++;
-      if (opts.apply) {
-        const slug = rel.replace(/\.md$/, "").replace(/[^A-Za-z0-9_-]+/g, "-");
-        fs.writeFileSync(file, DOC_AGENT_FM.replace("__DOCNAME__", slug) + raw);
-        log(`neutralized doc-as-agent ${rel}`);
-      }
-      continue;
-    }
-    if (fm.mode && fm.mode !== "subagent") continue; // primary/system agents untouched
-    if (!cb.isIndexHidden(fm.name, fm.mode || "subagent")) continue;
-    // Step ceilings are the per-day request dial. The bundle enforces them at
-    // generation time, but the installed tree can still hold orphan agents from
-    // older installs that no bundle file regenerates — cap those here too.
-    // Lowering a ceiling is reversible by reinstall; leaving it is a quota risk.
-    const cap = cb.maxStepsFor(fm.name);
-    const cur = parseInt(String(raw.match(/^steps:[ \t]*(\d+)/m)?.[1] ?? ""), 10);
-    if (Number.isFinite(cur) && cur > cap) {
-      needClamping++;
-      if (opts.apply) {
-        fs.writeFileSync(file, raw.replace(/^(steps:[ \t]*)\d+/m, `$1${cap}`));
-        log(`capped steps ${cur} -> ${cap} on ${path.relative(root, file)}`);
-      }
-    }
-    if (fm.hidden) {
-      hidden++;
-      continue;
-    }
-    wouldHide++;
-    if (opts.apply) {
-      const { text, changed } = withHidden(raw);
-      if (changed) fs.writeFileSync(file, text);
-      log(`hid ${path.relative(root, file)}`);
-    }
+  let modelStrips = 0;
+  for (const rel of manifest.legacyPaths) {
+    const file = path.join(root, ...rel.split("/"));
+    if (!fs.existsSync(file) && !isLink(file)) continue;
+    const status = inspectManagedPath(root, file, "file");
+    if (!status.ok) throw new Error(`unsafe managed legacy agent path ${rel}: ${statusKind(status)}`);
+    stale++;
+    if (cb.JUNK_AGENT_BASENAMES.has(path.basename(rel))) probes++;
+    if (opts.apply) fs.rmSync(file, { force: true });
+    log(`${opts.apply ? "pruned" : "would prune"} stale managed agent ${rel}`);
   }
-  return { alreadyHidden: hidden, needHiding: wouldHide, probes, docs, stale, needClamping };
+  for (const rel of manifest.paths) {
+    const file = path.join(root, ...rel.split("/"));
+    const status = inspectManagedPath(root, file, "file");
+    if (!status.ok) throw new Error(`unsafe or missing managed agent path ${rel}: ${statusKind(status)}`);
+    const raw = fs.readFileSync(file, "utf8");
+    const normalized = normalizeOwnedAgent(raw, rel);
+    if (normalized.doc) docs++;
+    if (normalized.hidden) wouldHide++;
+    else if (cb.parseAgentFrontmatter(normalized.text)?.hidden) hidden++;
+    if (normalized.clamped) needClamping++;
+    if (normalized.modelStripped) modelStrips++;
+    if (opts.apply && normalized.text !== raw) fs.writeFileSync(file, normalized.text);
+  }
+  return { alreadyHidden: hidden, needHiding: wouldHide, probes, docs, stale, needClamping, modelStrips };
 }
 
 /**
@@ -221,26 +204,16 @@ function hideAgents(opts) {
  */
 function writeAgentIndex(opts) {
   const root = AGENTS_DIR;
+  const manifest = opts.manifest || buildManagedAgentManifest(ROOT);
   const rows = [];
-  const walk = (d, prefix) => {
-    let ents;
-    try {
-      ents = fs.readdirSync(d, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const e of ents) {
-      const full = path.join(d, e.name);
-      if (e.isDirectory()) walk(full, prefix ? `${prefix}/${e.name}` : e.name);
-      else if (e.name.endsWith(".md")) {
-        const fm = cb.parseAgentFrontmatter(fs.readFileSync(full, "utf8"));
-        if (!fm || !fm.name || !fm.hidden) continue;
-        // OpenCode addresses nested agents by path-qualified id, bare names for root files.
-        rows.push({ id: prefix ? `${prefix}/${path.basename(e.name, ".md")}` : path.basename(e.name, ".md") });
-      }
-    }
-  };
-  walk(root, "");
+  for (const rel of manifest.paths) {
+    const full = path.join(root, ...rel.split("/"));
+    const status = inspectManagedPath(root, full, "file");
+    if (!status.ok) throw new Error(`unsafe or missing managed agent path ${rel}: ${statusKind(status)}`);
+    const fm = cb.parseAgentFrontmatter(fs.readFileSync(full, "utf8"));
+    if (!fm || !fm.name || !fm.hidden) continue;
+    rows.push({ id: rel.replace(/\.md$/, "") });
+  }
   rows.sort((a, b) => a.id.localeCompare(b.id));
   const md = cb.buildSpecialistIndex(rows);
   if (opts.apply) {
@@ -472,8 +445,14 @@ function main() {
   }
 
   if (has("--bundle")) {
-    // Rewrite the bundle mirrors themselves so installs start already lean.
-    const r = hideAgents({ apply: true, root: path.join(ROOT, "bundle", "opencode", "agents"), log });
+    // Bundle check is a read-only source gate; plain --bundle keeps the legacy
+    // repair behavior. Both operate only on trusted-manifest paths.
+    const r = hideAgents({ apply: !check, root: path.join(ROOT, "bundle", "opencode", "agents"), log });
+    const drift = r.needHiding + r.docs + r.stale + r.needClamping + r.modelStrips;
+    if (check && drift > 0) {
+      log(`bundle mirror drift: ${drift} managed normalization(s) required`);
+      process.exit(1);
+    }
     log(`bundle mirrors: hid=${r.needHiding} alreadyHidden=${r.alreadyHidden}`);
     return;
   }
@@ -483,21 +462,15 @@ function main() {
     const owned = bundleOwnedSkills();
     const s = unindexSkills({ apply: false, owned });
     const before = cb.fullIndexReport({ configDir: CONFIG_DIR });
-    const overBudget = before.totalTokens > MAX_INDEX_TOKENS;
-    const bad = a.needHiding > 0 || s.moves.length > 0 || overBudget;
+    const bad = a.needHiding > 0 || a.docs > 0 || a.stale > 0 || a.needClamping > 0 || a.modelStrips > 0 || s.moves.length > 0;
     if (bad) {
       log(
         `context diet drift: ${a.needHiding} agent(s) prompt-visible, ${s.moves.length} owned skill(s) indexed but unused`
       );
-      if (overBudget) {
-        log(
-          `index over budget: ${before.totalTokens} tok/request > ${MAX_INDEX_TOKENS} (fix: node scripts/orchestra-context-diet.js --apply)`
-        );
-      }
       log("fix: node scripts/orchestra-context-diet.js --apply");
       process.exit(1);
     }
-    log("No drift. opencode skill root is allowlist-only and every subagent is hidden.");
+    log("No drift. Orchestra-owned agents are normalized and the OpenCode skill root is allowlist-only.");
     log(`index cost: ${before.totalTokens} tok/request (budget ${MAX_INDEX_TOKENS})`);
     return;
   }

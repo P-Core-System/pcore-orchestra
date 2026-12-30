@@ -269,7 +269,7 @@ function bareModel(model) {
  * are deleted (inherit). Static deny-list only when cache is absent.
  * Custom/paid non-opencode models are never touched.
  */
-function patchUnreliableAgentModels(dest, opencodeHome) {
+function patchUnreliableAgentModels(dest, opencodeHome, managedAgentNames) {
   const agents = dest.agents || {};
   const cache = loadFreeModelCache(opencodeHome);
 
@@ -277,6 +277,7 @@ function patchUnreliableAgentModels(dest, opencodeHome) {
     // agents.title is the small/title model — owned by update-free-models,
     // never inherit-stripped (V1 small_model was never touched either).
     if (name === "title") continue;
+    if (managedAgentNames && !managedAgentNames.has(name)) continue;
     if (!cfg || typeof cfg !== "object" || !cfg.model) continue;
     const bare = bareModel(cfg.model);
     const isOpencodeFree =
@@ -342,6 +343,7 @@ function mergeOpenCodeAutonomy(opencodeHome) {
   const runtimeVersion = getOpenCodeVersion();
   const managed = buildManagedOpenCodeProfile(rawPatch, { version: runtimeVersion });
   const patch = managed.config;
+  const managedAgentNames = new Set(Object.keys(patch.agents || {}));
   const destPath = path.join(opencodeHome, "opencode.json");
   const dest = migrateConfig(
     readJson(destPath, { $schema: "https://opencode.ai/config.json" })
@@ -367,7 +369,7 @@ function mergeOpenCodeAutonomy(opencodeHome) {
   // exactly the old {...dest.permission, ...patch.permission} semantics.
   dest.permissions = permissionReplaceActions(dest.permissions, patch.permissions);
   mergeOrchestraAgents(dest, patch.agents);
-  patchUnreliableAgentModels(dest, opencodeHome);
+  patchUnreliableAgentModels(dest, opencodeHome, managedAgentNames);
 
   // Replace broad instruction globs (do not union — union kept **/templates/** forever)
   if (patch.instructions) {
@@ -380,7 +382,7 @@ function mergeOpenCodeAutonomy(opencodeHome) {
   }
 
   const toolOk = managed.supportsToolOutput;
-  applyTokenProfile(dest, { supportsToolOutput: toolOk });
+  applyTokenProfile(dest, { supportsToolOutput: toolOk, managedAgentNames });
   if (patch.providers) {
     dest.providers = dest.providers || {};
     for (const [k, v] of Object.entries(patch.providers)) {

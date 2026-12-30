@@ -89,6 +89,17 @@ has "$CHECKER" 'quoteReportValue' \
   && ok "check safety: shared validator escapes reports and inspects no-follow paths" \
   || bad "check safety: shared validator lost path escaping or no-follow inspection"
 
+has "$SH" 'node "$ROOT/scripts/orchestra-context-diet.js" --apply' \
+  && ok "OpenCode ownership parity: Bash applies shared context diet" \
+  || bad "OpenCode ownership parity: Bash does not apply shared context diet"
+has "$PS1" '$env:OPENCODE_CONFIG_DIR = $OpenCodeDir' \
+  && has "$PS1" 'node (Join-Path $Root "scripts\orchestra-context-diet.js") --apply' \
+  && ok "OpenCode ownership parity: PowerShell applies diet to selected config directory" \
+  || bad "OpenCode ownership parity: PowerShell diet is missing or unscoped"
+lacks "$SH" 'find "$OPENCODE/agents" -name' \
+  && ok "OpenCode ownership safety: Bash installer has no whole-agent-tree rewrite" \
+  || bad "OpenCode ownership safety: Bash installer rewrites the whole agent tree"
+
 # ---------------------------------------------------------------------------
 # #17 — Qoder agents/references stripped after copy
 # ---------------------------------------------------------------------------

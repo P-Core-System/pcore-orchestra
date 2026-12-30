@@ -167,7 +167,7 @@ function applyAgentTokenProfile(name, cfg) {
 
 /**
  * @param {Record<string, unknown>} dest V2 opencode.json object (mutated)
- * @param {{ supportsToolOutput?: boolean }} [opts]
+ * @param {{ supportsToolOutput?: boolean, managedAgentNames?: Set<string> }} [opts]
  * @returns {{ changed: string[] }}
  */
 function applyTokenProfile(dest, opts = {}) {
@@ -217,6 +217,7 @@ function applyTokenProfile(dest, opts = {}) {
   let diet = 0;
   for (const [name, cfg] of Object.entries(dest.agents)) {
     if (!cfg || typeof cfg !== "object") continue;
+    if (opts.managedAgentNames && !opts.managedAgentNames.has(name)) continue;
     // Built-in system agents (title/compaction/general/...) are never touched:
     // hiding them breaks title generation and compaction summaries.
     if (RESERVED_AGENTS.has(name)) continue;

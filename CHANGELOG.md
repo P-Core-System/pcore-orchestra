@@ -64,6 +64,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   foreign files, Cursor model setup remains guidance rather than requiring every
   agent to carry one of five obsolete pins, and OpenCode upgrades fail unless the
   active PATH binary reports the requested stable version.
+- **OpenCode agent ownership is explicit** — install and context-diet derive the
+  managed path manifest from the trusted OpenCode bundle before model removal,
+  hidden/step normalization, reference-doc neutralization, or stale managed-file
+  cleanup. Foreign root and nested agents are no longer inferred from directory
+  presence or frontmatter and remain byte-identical through Bash/PowerShell
+  install, reinstall, health, diet, scoped uninstall, and repeated all-host
+  checks. Managed links remain rejected before traversal.
 - **Budget enforcement cannot be bypassed by aliases or variants** — free-pool
   classification, model normalization, empty-database truth, deterministic row caps,
   account latches, and canonical reconciliation now agree across status, check,

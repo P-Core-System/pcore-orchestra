@@ -829,7 +829,7 @@ run_apply() {
 
   echo -e "${CYAN}Applying dynamic model assignment...${NC}"
   python3 - "$REPO_ROOT" "$primary" "$heavy" "$SYSTEM_CONFIG" <<'PY'
-import glob, json, os, re, sys, tempfile
+import json, os, re, stat, sys, tempfile
 
 repo, primary, heavy, system_config = sys.argv[1:5]
 primary_ref = 'opencode/' + primary
@@ -902,6 +902,36 @@ def apply_owned_config(path):
 def bare(model_id):
     return model_id.split('/')[-1] if isinstance(model_id, str) else ''
 
+def trusted_agent_paths():
+    """Derive ownership only from the repository's trusted OpenCode bundle."""
+    source_root = os.path.join(repo, 'bundle', 'opencode', 'agents')
+    paths = []
+    if not os.path.isdir(source_root) or os.path.islink(source_root):
+        raise RuntimeError('managed OpenCode agent source is not a regular directory')
+    for current, dirs, files in os.walk(source_root, followlinks=False):
+        for name in dirs + files:
+            if os.path.islink(os.path.join(current, name)):
+                raise RuntimeError('managed OpenCode agent source contains a symbolic link')
+        for name in files:
+            if name.endswith('.md'):
+                paths.append(os.path.relpath(os.path.join(current, name), source_root))
+    return sorted(paths)
+
+def regular_owned_target(root, rel):
+    """Return an existing regular managed file without following path links."""
+    current = root
+    for part in rel.split(os.sep):
+        current = os.path.join(current, part)
+        try:
+            mode = os.lstat(current).st_mode
+        except FileNotFoundError:
+            return None
+        if stat.S_ISLNK(mode):
+            raise RuntimeError('managed OpenCode agent path contains a symbolic link: ' + rel)
+    if not stat.S_ISREG(os.lstat(current).st_mode):
+        raise RuntimeError('managed OpenCode agent path is not a regular file: ' + rel)
+    return current
+
 # 1) Repo-owned configs
 for rel in ('bundle/config/opencode/autonomy.json', 'docs/opencode.json.example'):
     target = os.path.join(repo, rel)
@@ -932,10 +962,17 @@ if os.path.isfile(system_config):
             if cfg.get(key) != primary_ref:
                 cfg[key] = primary_ref
                 changed = True
+    managed_config_agents = set()
+    owned_profile = os.path.join(repo, 'bundle', 'config', 'opencode', 'autonomy.json')
+    if os.path.isfile(owned_profile):
+        with open(owned_profile, encoding='utf-8') as f:
+            profile = json.load(f)
+        managed_config_agents.update((profile.get('agent') or {}).keys())
+        managed_config_agents.update((profile.get('agents') or {}).keys())
     stripped = 0
     for agent_key in ('agent', 'agents'):
         for name, entry in (cfg.get(agent_key) or {}).items():
-            if name == 'title':
+            if name == 'title' or name not in managed_config_agents:
                 continue
             if isinstance(entry, dict) and 'model' in entry:
                 # Only strip free-tier / opencode/* refs; leave deliberate paid overrides
@@ -948,18 +985,20 @@ if os.path.isfile(system_config):
         atomic_write(system_config, json.dumps(cfg, indent=2) + '\n')
         print('  updated installed opencode.json (global=%s, stripped %d agent models)' % (primary_ref, stripped))
 
-# 3) Agent frontmatter — STRIP hardcoded model: lines (inherit global)
-#    Bundle + installed ~/.config/opencode/agents (frontmatter overrides global)
+# 3) Agent frontmatter — strip models only at exact trusted-manifest paths.
+#    Directory presence/frontmatter never establishes ownership.
 updated = 0
-pattern = re.compile(r'(?m)^model:[ \t]*opencode/[A-Za-z0-9_.-]+[ \t]*\n?')
-agent_roots = [
-    os.path.join(repo, 'bundle', 'opencode', 'agents'),
-    os.path.join(os.path.expanduser('~'), '.config', 'opencode', 'agents'),
-]
+pattern = re.compile(r'(?m)^model:[ \t]*opencode/[A-Za-z0-9_.#-]+[ \t]*\n?')
+owned_paths = trusted_agent_paths()
+agent_roots = [os.path.join(repo, 'bundle', 'opencode', 'agents')]
+installed_root = os.path.join(os.path.dirname(system_config), 'agents')
+if os.path.isdir(installed_root) and not os.path.islink(installed_root):
+    agent_roots.append(installed_root)
 for agent_root in agent_roots:
-    if not os.path.isdir(agent_root):
-        continue
-    for md in glob.glob(os.path.join(agent_root, '**', '*.md'), recursive=True):
+    for rel in owned_paths:
+        md = regular_owned_target(agent_root, rel)
+        if md is None:
+            continue
         try:
             with open(md, encoding='utf-8') as f:
                 text = f.read()

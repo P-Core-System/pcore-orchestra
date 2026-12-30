@@ -96,6 +96,12 @@ OpenCode checks compare the same post-migration, post-token-profile, and
 post-sanitization managed projection that installation writes, including the
 deterministic lazy-skill catalog. Codex health validates Orchestra's core TOML
 strictly; malformed foreign TOML only produces a warning and remains untouched.
+OpenCode agent normalization uses an explicit manifest derived from
+`bundle/opencode/agents`; model removal, hidden/step normalization, doc
+neutralization, and stale managed cleanup never scan or rewrite foreign agents.
+Root and nested foreign agent files remain byte-identical across install,
+reinstall, context-diet, health, uninstall, and repeated check operations;
+foreign `opencode.json` agent model/hidden/steps fields remain user-owned too.
 Every managed source and destination boundary is inspected without following
 symbolic links, including selected-host roots, nested trees, Kiro's staged
 source, generated JSON, and managed-agent manifest. A link is drift even when

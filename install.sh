@@ -560,31 +560,6 @@ install_opencode() {
     cp -rf "$agent_dir"* "$OPENCODE/agents/$dir_name/"
   done
 
-  # Inherit: strip agent frontmatter model: after copy so subagents use global model
-  # (Node, not python3 — Node is already a hard requirement; a missing python3 must
-  # never abort the install under `set -e`.)
-  find "$OPENCODE/agents" -name '*.md' -print0 2>/dev/null | while IFS= read -r -d '' f; do
-    if grep -qE '^model:[[:space:]]*opencode/' "$f" 2>/dev/null; then
-      node - "$f" <<'JS'
-const fs = require('fs');
-const path = process.argv[2];
-let text = fs.readFileSync(path, 'utf8');
-let bom = '';
-if (text.charCodeAt(0) === 0xFEFF) { bom = '﻿'; text = text.slice(1); }
-const m = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
-if (!m) process.exit(0);
-let fm = m[1];
-const rest = m[2];
-let n = 0;
-fm = fm.replace(/^model:[ \t]*opencode\/[A-Za-z0-9_.-]+[ \t]*\n?/gm, () => { n++; return ''; });
-if (n) {
-  fm = fm.replace(/\n{3,}/g, '\n\n');
-  fs.writeFileSync(path, bom + '---\n' + fm + '\n---\n' + rest);
-}
-JS
-    fi
-  done
-
   # Copy all OpenCode skills (orchestra-loop + Cloudflare)
   for skill_dir in "$BUNDLE/opencode/skills"/*/; do
     skill_name=$(basename "$skill_dir")
@@ -1197,9 +1172,10 @@ uninstall_opencode() {
   echo "==> Uninstalling Orchestra from $OPENCODE"
   rm -f "$OPENCODE/hooks/"orchestra-*.js
   rm -rf "$OPENCODE/hooks/lib" "$OPENCODE/hooks/state" "$OPENCODE/state"
-  for a in "$BUNDLE/opencode/agents"/*.md; do [ -f "$a" ] && rm -f "$OPENCODE/agents/$(basename "$a")"; done
-  rm -rf "$OPENCODE/agents/references"
-  _rm_bundle_dirs "$OPENCODE/agents" "$BUNDLE/opencode/agents"
+  # Remove exact trusted-manifest paths only. Foreign files nested beside an
+  # Orchestra category or reference remain user-owned and untouched.
+  node "$ROOT/scripts/lib/opencode-agent-ownership.js" --remove \
+    --repo-root "$ROOT" --agents-root "$OPENCODE/agents"
   _rm_bundle_dirs "$OPENCODE/skills" "$BUNDLE/opencode/skills"
   rm -f "$OPENCODE/plugins/orchestra-"*.js
   # shared ~/.agents/skills is device-level; torn down once by run_uninstall on

@@ -368,11 +368,115 @@ export CLAUDE_CONFIG_DIR="$HOME/.claude"
 export CODEX_HOME="$HOME/.codex"
 export AGENTS_SKILLS="$HOME/.agents/skills"
 export PCORE_STATE_DIR="$HOME/.pcore-state"
+# Foreign OpenCode agents predate Orchestra installation and must remain byte
+# identical through every installer, diet, health, and check path. The nested
+# fixture proves ownership is not inferred from an agents/ directory walk.
+FOREIGN_AGENT="$OPENCODE_CONFIG_DIR/agents/user-custom.md"
+FOREIGN_NESTED="$OPENCODE_CONFIG_DIR/agents/user-space/nested/user-custom.md"
+mkdir -p "$(dirname "$FOREIGN_NESTED")"
+cat > "$OPENCODE_CONFIG_DIR/opencode.json" <<'EOF'
+{
+  "$schema": "https://opencode.ai/config.json",
+  "agents": {
+    "user-custom": {
+      "mode": "subagent",
+      "model": "opencode/user-config-model",
+      "hidden": false,
+      "steps": 999,
+      "x-user-field": { "preserve": true }
+    }
+  },
+  "x-user-root": "preserve"
+}
+EOF
+cat > "$FOREIGN_AGENT" <<'EOF'
+---
+name: user-custom
+description: User-owned agent with deliberate non-Orchestra policy.
+mode: subagent
+model: opencode/user-private-model
+hidden: false
+steps: 777
+x-user-field: keep-exactly
+---
+
+Foreign body. model: opencode/body-text-must-stay
+EOF
+cat > "$FOREIGN_NESTED" <<'EOF'
+---
+name: nested-user-custom
+description: Nested foreign agent.
+model: opencode/nested-private-model
+hidden: false
+steps: 888
+x-nested-field: [one, two]
+---
+
+Nested foreign body must remain byte-identical.
+EOF
+foreign_hash() { sha256sum "$FOREIGN_AGENT" "$FOREIGN_NESTED"; }
+FOREIGN_HASH_BEFORE="$(foreign_hash)"
 if bash "$INSTALL" --all --skip-opencode-upgrade >"$WORK/matrix-install.log" 2>&1; then
-  ok "fresh all-host install succeeds"
+  ok "fresh all-host install with foreign OpenCode agents succeeds"
 else
   bad "fresh all-host install failed: $(cat "$WORK/matrix-install.log")"
 fi
+[[ "$FOREIGN_HASH_BEFORE" == "$(foreign_hash)" ]] \
+  && ok "OpenCode install preserves root and nested foreign agents byte-identically" \
+  || bad "OpenCode install changed a foreign agent"
+if node - "$OPENCODE_CONFIG_DIR/opencode.json" <<'NODE'
+const cfg = require(process.argv[2]);
+const agent = cfg.agents?.["user-custom"];
+process.exit(agent?.model === "opencode/user-config-model"
+  && agent.hidden === false
+  && agent.steps === 999
+  && agent["x-user-field"]?.preserve === true
+  && cfg["x-user-root"] === "preserve" ? 0 : 1);
+NODE
+then
+  ok "OpenCode install preserves foreign config-agent policy"
+else
+  bad "OpenCode install changed foreign config-agent policy"
+fi
+
+# Context diet must repair only manifest-owned agents and remove only explicit
+# legacy managed paths. It must not normalize a foreign model/hidden/steps row.
+MANAGED_PLANNER="$OPENCODE_CONFIG_DIR/agents/orchestra-planner.md"
+node - "$MANAGED_PLANNER" <<'NODE'
+const fs = require("node:fs");
+const file = process.argv[2];
+let text = fs.readFileSync(file, "utf8");
+text = text.replace(/^hidden: true$/m, "hidden: false");
+text = text.replace(/^steps: 40$/m, "steps: 999");
+text = text.replace(/^mode: subagent$/m, "mode: subagent\nmodel: opencode/stale-managed-model");
+fs.writeFileSync(file, text);
+NODE
+mkdir -p "$OPENCODE_CONFIG_DIR/agents/references"
+printf '%s\n' 'stale Orchestra identity mirror' > "$OPENCODE_CONFIG_DIR/agents/references/orchestra-planner-identity.md"
+if OPENCODE_CONFIG_DIR="$OPENCODE_CONFIG_DIR" node "$ROOT/scripts/orchestra-context-diet.js" --apply >"$WORK/context-diet-apply.log" 2>&1; then
+  ok "context diet apply repairs manifest-owned agents"
+else
+  bad "context diet apply failed: $(cat "$WORK/context-diet-apply.log")"
+fi
+if grep -q '^hidden: true$' "$MANAGED_PLANNER" \
+  && grep -q '^steps: 40$' "$MANAGED_PLANNER" \
+  && ! grep -q '^model: opencode/stale-managed-model$' "$MANAGED_PLANNER" \
+  && [[ ! -e "$OPENCODE_CONFIG_DIR/agents/references/orchestra-planner-identity.md" ]]; then
+  ok "managed agent normalization and stale managed deletion remain enforced"
+else
+  bad "managed agent normalization or stale managed deletion failed"
+fi
+[[ "$FOREIGN_HASH_BEFORE" == "$(foreign_hash)" ]] \
+  && ok "context diet apply preserves foreign agents byte-identically" \
+  || bad "context diet apply changed a foreign agent"
+if OPENCODE_CONFIG_DIR="$OPENCODE_CONFIG_DIR" node "$ROOT/scripts/orchestra-context-diet.js" --check >"$WORK/context-diet-check.log" 2>&1; then
+  ok "context diet check passes with foreign agents present"
+else
+  bad "context diet check failed: $(cat "$WORK/context-diet-check.log")"
+fi
+[[ "$FOREIGN_HASH_BEFORE" == "$(foreign_hash)" ]] \
+  && ok "context diet check preserves foreign agents byte-identically" \
+  || bad "context diet check changed a foreign agent"
 for host in cursor opencode qoder kiro claude codex; do
   expect_check "$host" 0 "$host immediate managed-output check"
 done
@@ -393,6 +497,9 @@ health_case qoder "PCORE_HOOK_HOST=qoder node '$QODER_CONFIG_DIR/hooks/orchestra
 health_case kiro "PCORE_HOOK_HOST=kiro node '$KIRO_CONFIG_DIR/hooks/orchestra-health.js'"
 health_case claude "node '$ROOT/scripts/health-claude.js' --check --home '$CLAUDE_CONFIG_DIR'"
 health_case codex "node '$ROOT/scripts/health-codex.js' --check --home '$CODEX_HOME'"
+[[ "$FOREIGN_HASH_BEFORE" == "$(foreign_hash)" ]] \
+  && ok "OpenCode health preserves foreign agents byte-identically" \
+  || bad "OpenCode health changed a foreign agent"
 
 for dir in "$CURSOR_HOME" "$OPENCODE_CONFIG_DIR" "$QODER_CONFIG_DIR" "$KIRO_CONFIG_DIR" "$CLAUDE_CONFIG_DIR" "$CODEX_HOME"; do
   printf 'keep\n' > "$dir/user-owned.txt"
@@ -417,6 +524,9 @@ if bash "$INSTALL" --all --skip-opencode-upgrade >"$WORK/matrix-reinstall.log" 2
 else
   bad "all-host reinstall failed: $(cat "$WORK/matrix-reinstall.log")"
 fi
+[[ "$FOREIGN_HASH_BEFORE" == "$(foreign_hash)" ]] \
+  && ok "all-host reinstall preserves foreign OpenCode agents byte-identically" \
+  || bad "all-host reinstall changed a foreign OpenCode agent"
 if node - "$CURSOR_HOME" "$OPENCODE_CONFIG_DIR" "$QODER_CONFIG_DIR" "$KIRO_CONFIG_DIR" "$CLAUDE_CONFIG_DIR" "$CODEX_HOME" <<'NODE'
 const fs = require("node:fs");
 const path = require("node:path");
@@ -442,7 +552,44 @@ for host in cursor opencode qoder kiro claude codex; do
 done
 matrix_before="$(snapshot_tree)"
 for host in cursor opencode qoder kiro claude codex; do expect_check "$host" 0 "$host repeated read-only check"; done
+if CHECK_OUT="$(timeout 60 bash "$INSTALL" --all --check 2>&1)"; then CHECK_RC=0; else CHECK_RC=$?; fi
+[[ "$CHECK_RC" -eq 0 ]] && ok "repeated all-host aggregate check passes" || bad "repeated all-host aggregate check failed: $CHECK_OUT"
 [[ "$matrix_before" == "$(snapshot_tree)" ]] && ok "host-matrix checks make zero HOME mutations" || bad "host-matrix checks mutated HOME"
+[[ "$FOREIGN_HASH_BEFORE" == "$(foreign_hash)" ]] \
+  && ok "repeated all-host checks preserve foreign agents byte-identically" \
+  || bad "repeated all-host checks changed a foreign OpenCode agent"
+
+# The ownership manifest does not weaken no-follow safety for managed paths.
+OUTSIDE_MANAGED="$WORK/outside-managed-agent.md"
+printf 'outside must not be read or changed\n' > "$OUTSIDE_MANAGED"
+OUTSIDE_HASH="$(sha256sum "$OUTSIDE_MANAGED")"
+rm "$MANAGED_PLANNER"
+ln -s "$OUTSIDE_MANAGED" "$MANAGED_PLANNER"
+if OPENCODE_CONFIG_DIR="$OPENCODE_CONFIG_DIR" node "$ROOT/scripts/orchestra-context-diet.js" --check >"$WORK/context-diet-symlink.log" 2>&1; then
+  bad "context diet accepted a managed agent symlink"
+else
+  ok "context diet rejects managed agent symlinks"
+fi
+[[ "$OUTSIDE_HASH" == "$(sha256sum "$OUTSIDE_MANAGED")" ]] \
+  && ok "context diet rejects managed symlink before outside mutation" \
+  || bad "context diet changed a managed symlink target"
+rm "$MANAGED_PLANNER"
+cp "$ROOT/bundle/opencode/agents/orchestra-planner.md" "$MANAGED_PLANNER"
+[[ "$FOREIGN_HASH_BEFORE" == "$(foreign_hash)" ]] \
+  && ok "managed symlink rejection leaves foreign agents byte-identical" \
+  || bad "managed symlink rejection changed a foreign OpenCode agent"
+
+if bash "$INSTALL" --opencode --uninstall >"$WORK/opencode-uninstall.log" 2>&1; then
+  ok "hermetic OpenCode uninstall succeeds"
+else
+  bad "hermetic OpenCode uninstall failed: $(cat "$WORK/opencode-uninstall.log")"
+fi
+[[ "$FOREIGN_HASH_BEFORE" == "$(foreign_hash)" ]] \
+  && ok "OpenCode uninstall preserves root and nested foreign agents byte-identically" \
+  || bad "OpenCode uninstall changed a foreign agent"
+[[ ! -e "$MANAGED_PLANNER" ]] \
+  && ok "OpenCode uninstall removes manifest-owned agents" \
+  || bad "OpenCode uninstall left a manifest-owned agent"
 
 echo ""
 echo "install.sh --check test: ${GREEN}$PASS passed${NC}, ${RED}$FAIL failed${NC}"
