@@ -14,7 +14,10 @@ quotas, and hard-stop enforcement.
 
 `bundle/hooks/lib/execution-budget.js` enforces hierarchical budgets across six
 levels. Every orchestration run consumes from all applicable levels; a breach at
-any level stops execution.
+any level stops execution. Each consumption uses one advisory-locked
+read → mutate → evaluate → atomic-write transaction, so concurrent hook
+processes cannot overwrite one another's increments. Lock or write failure is
+fail-open and does not block the host.
 
 | Level | Dimensions | Default Limits |
 |-------|-----------|----------------|
@@ -31,8 +34,19 @@ any level stops execution.
 |--------|---------|----------|
 | `continue` | Under 85% of all budgets | Spawn allowed |
 | `warn` | 85%–100% of any budget | Spawn allowed, warning logged |
-| `stop` | At or over 100% of task budget | Spawn blocked, task stops |
-| `hard_stop` | At or over 100% of project/model budget | All spawns blocked, escalate to human |
+| `stop` | At or over 100% of task or per-run agent budget | Spawn blocked, task stops |
+| `hard_stop` | At or over 100% of model-hour, project-day, daily, or monthly budget | All spawns blocked, escalate to human |
+
+Warnings use the same 85% threshold at every level. Task, agent, model, and
+project limits from `project.yaml` are applied to their corresponding records.
+An explicit task limit passed by a caller takes precedence over the project
+task default. Global daily and monthly guards retain their defaults so a single
+project cannot weaken account-wide limits.
+
+Persisted counters use canonical dimension names such as
+`modelCallsThisHour`, `toolCallsToday`, `estCostUsdToday`, and
+`estCostUsdThisMonth`. Legacy `callsThisHour`, `callsToday`, and `costToday`
+fields are loaded and dual-written without deleting existing data.
 
 ### Cost estimation
 
@@ -125,6 +139,8 @@ spawn(agentId, payload, worktreePath, host, state)
 
 Each spawn consumes one model call. If the task, agent, model, project, or
 daily/monthly budget is exceeded, the spawn is blocked before dispatch.
+`checkBudget()` evaluates the same projected hierarchy while holding the same
+read lock, but does not write the state document.
 
 ---
 

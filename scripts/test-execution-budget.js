@@ -1,101 +1,175 @@
 #!/usr/bin/env node
 "use strict";
-/**
- * Self-check for the execution-budget.js module.
- * Temp-dir only; never touches the real state dir.
- */
+
 const fs = require("node:fs");
-const path = require("node:path");
 const os = require("node:os");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
 
-const eb = require("../bundle/hooks/lib/execution-budget.js");
-
-let fails = 0;
-const ok = (name, cond, detail = "") => {
-  if (cond) console.log(`PASS  ${name}`);
-  else {
-    fails++;
-    console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ""}`);
-  }
-};
-
-// Redirect state dir to temp
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "orchestra-budget-test-"));
 process.env.PCORE_STATE_DIR = TMP;
+const eb = require("../bundle/hooks/lib/execution-budget.js");
+const STATE_PATH = path.join(TMP, "execution-budgets.json");
+let fails = 0;
 
-// ---- Defaults ----
-ok("DEFAULT_TASK_BUDGET has maxIterations 8", eb.DEFAULT_TASK_BUDGET.maxIterations === 8);
-ok("DEFAULT_TASK_BUDGET maxEstCostUsd 5", eb.DEFAULT_TASK_BUDGET.maxEstCostUsd === 5.00);
-ok("DEFAULT_AGENT_BUDGET maxModelCalls 20", eb.DEFAULT_AGENT_BUDGET.maxModelCalls === 20);
-ok("DEFAULT_PROJECT_BUDGET maxEstCostUsdPerDay 50", eb.DEFAULT_PROJECT_BUDGET.maxEstCostUsdPerDay === 50.00);
+function ok(name, condition, detail = "") {
+  if (condition) console.log(`PASS  ${name}`);
+  else {
+    fails += 1;
+    console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ""}`);
+  }
+}
 
-// ---- Cost estimation ----
-const rate = eb.getCostRate("grok-4.6");
-ok("grok-4.6 rate input 0.0003", rate.input === 0.0003);
-ok("grok-4.6 rate output 0.0006", rate.output === 0.0006);
+function state(id, project = id, agent = id, model = id) {
+  return { tokens: { run_id: `run-${id}` }, project: { slug: project }, last_subagent: agent, model };
+}
 
-const defRate = eb.getCostRate("unknown/model");
-ok("unknown model falls back to default", defRate === eb.MODEL_COST_RATES.get("default"));
+function clearState() {
+  fs.rmSync(STATE_PATH, { force: true });
+}
 
-const est = eb.estimateCostUsd("grok-4.6", 1000, 500);
-ok("estimateCostUsd returns costUsd", typeof est.costUsd === "number");
-ok("estimateCostUsd estimated flag", est.estimated === true);
-ok("estimateCostUsd 1000in/500out grok ≈ 0.0006", Math.abs(est.costUsd - 0.0006) < 0.00001);
+function writeProject(dir, budget) {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "project.json"), JSON.stringify({ orchestra: { budget } }));
+}
 
-// ---- consume: fresh run, no delta ----
-const state = { tokens: { run_id: "run-abc" }, project: { slug: "proj-x" }, last_subagent: "orchestra-planner", model: "grok-4.6" };
-const r1 = eb.consume(state, {});
-ok("consume fresh returns allowed", r1.allowed === true);
-ok("consume fresh action continue", r1.action === "continue");
-ok("consume fresh has task budget", r1.budgets.task !== undefined);
-ok("consume fresh has project budget", r1.budgets.project !== undefined);
-ok("consume fresh has model budget", r1.budgets.model !== undefined);
+function highLimitsDir(name, extra = {}) {
+  const dir = path.join(TMP, name);
+  writeProject(dir, {
+    task: { max_iterations: 10000, max_tool_calls: 10000, max_model_calls: 10000, max_tokens: 10000000, max_est_cost_usd: 10000 },
+    agent: { max_iterations: 10000, max_tool_calls: 10000, max_model_calls: 10000, max_tokens: 10000000, max_est_cost_usd: 10000 },
+    model: { max_model_calls_per_hour: 10000, max_tokens_per_hour: 10000000, max_est_cost_usd_per_hour: 10000 },
+    project: { max_tool_calls_per_day: 10000, max_model_calls_per_day: 10000, max_est_cost_usd_per_day: 10000, max_est_cost_usd_per_month: 10000 },
+    ...extra,
+  });
+  return dir;
+}
 
-// ---- consume: exceed iteration limit ----
-const state2 = { tokens: { run_id: "run-def" }, project: { slug: "proj-y" }, last_subagent: "orchestra-implementer", model: "composer-2.5" };
-const r2 = eb.consume(state2, { iterations: 8 });
-ok("consume at iteration limit NOT allowed", r2.allowed === false);
-ok("consume at iteration limit action stop", r2.action === "stop");
-ok("consume at iteration limit has reason", typeof r2.reason === "string" && r2.reason.length > 0);
+function assertLevel(name, result, level, action) {
+  ok(`${name} evaluates ${level}`, result.budgets[level] && result.budgets[level].action === action, JSON.stringify(result));
+}
 
-// ---- consume: warning at 85% ----
-const state3 = { tokens: { run_id: "run-ghi" }, project: { slug: "proj-z" }, last_subagent: "orchestra-verifier", model: "opencode/big-pickle" };
-const r3a = eb.consume(state3, { tokens: 180000 }); // 90% of 200k
-ok("consume at 90% tokens warns", r3a.action === "warn");
-const r3b = eb.consume(state3, { tokens: 40000 }); // push over 200k
-ok("consume over token limit stops", r3b.allowed === false);
-ok("consume over token limit action stop", r3b.action === "stop");
+function runWorker(index, count) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [path.join(__dirname, "fixtures", "execution-budget-worker.js"), String(index), String(count)], {
+      env: { ...process.env, PCORE_STATE_DIR: TMP },
+      stdio: "ignore",
+    });
+    child.on("exit", (code) => resolve(code));
+    child.on("error", () => resolve(-1));
+  });
+}
 
-// ---- checkBudget: simulate without consuming ----
-const state4 = { tokens: { run_id: "run-check" }, project: { slug: "proj-check" }, last_subagent: "orchestra-planner", model: "default" };
-const c1 = eb.checkBudget(state4, { modelCalls: 1000 });
-ok("checkBudget over model calls not allowed", c1.allowed === false);
-const c2 = eb.checkBudget(state4, { modelCalls: 1 });
-ok("checkBudget small delta allowed", c2.allowed === true);
+async function main() {
+  ok("default task iterations remain compatible", eb.DEFAULT_TASK_BUDGET.maxIterations === 8);
+  ok("unknown pricing uses fallback", eb.getCostRate("unknown") === eb.MODEL_COST_RATES.get("default"));
+  ok("cost estimate retains source metadata", eb.estimateCostUsd("grok-4.6", 1000, 500).source === "hardcoded-fallback");
 
-// ---- getBudgetSummary ----
-const s = eb.getBudgetSummary(state);
-ok("getBudgetSummary has run", s.run !== null);
-ok("getBudgetSummary has updatedAt", typeof s.updatedAt === "string");
+  clearState();
+  let result = eb.consume(state("task"), { iterations: 2 }, { maxIterations: 2 });
+  assertLevel("task boundary", result, "task", "stop");
+  ok("task boundary blocks with stop", !result.allowed && result.action === "stop");
 
-// ---- resetRunBudget ----
-const resetOk = eb.resetRunBudget(state4);
-ok("resetRunBudget returns true", resetOk === true);
+  clearState();
+  result = eb.consume(state("agent"), { modelCalls: 20 }, { maxModelCalls: 100 });
+  assertLevel("agent boundary", result, "agent", "stop");
+  ok("agent boundary blocks with stop", !result.allowed && result.reason.startsWith("Agent"));
 
-// ---- estimateCostUsd zero cost for free models ----
-const freeEst = eb.estimateCostUsd("composer-2.5", 100000, 50000);
-ok("free model cost is 0", freeEst.costUsd === 0);
+  clearState();
+  const modelDir = highLimitsDir("model-limit", { model: { max_model_calls_per_hour: 2, max_tokens_per_hour: 10000000, max_est_cost_usd_per_hour: 10000 } });
+  result = eb.consume(state("model"), { modelCalls: 2 }, {}, modelDir);
+  assertLevel("model boundary", result, "model", "stop");
+  ok("model boundary is hard stop", !result.allowed && result.action === "hard_stop");
 
-// ---- Fail-open: corrupt state dir ----
-process.env.PCORE_STATE_DIR = "/nonexistent/path/that/does/not/exist/xyz";
-const r4 = eb.consume(state, {});
-ok("fail-open on corrupt state still allowed", r4.allowed === true);
+  clearState();
+  const projectDir = highLimitsDir("project-limit", { project: { max_tool_calls_per_day: 2, max_model_calls_per_day: 10000, max_est_cost_usd_per_day: 10000, max_est_cost_usd_per_month: 10000 } });
+  result = eb.consume(state("project"), { toolCalls: 2 }, {}, projectDir);
+  assertLevel("project boundary", result, "project", "stop");
 
-// Restore
-process.env.PCORE_STATE_DIR = TMP;
+  clearState();
+  const highDir = highLimitsDir("high-limits");
+  eb.consume(state("daily-a", "daily-a"), { toolCalls: 1000 }, {}, highDir);
+  result = eb.consume(state("daily-b", "daily-b"), { toolCalls: 1000 }, {}, highDir);
+  assertLevel("daily boundary", result, "daily", "stop");
 
-// ---- Teardown ----
-try { fs.rmSync(TMP, { recursive: true, force: true }); } catch {}
+  clearState();
+  const month = new Date().toISOString().slice(0, 7);
+  fs.writeFileSync(STATE_PATH, JSON.stringify({ version: 1, runs: {}, agents: {}, models: {}, projects: {}, daily: {}, monthly: { [month]: { day: month, costToday: 499 } } }));
+  result = eb.consume(state("monthly"), { estCostUsd: 1 }, {}, highDir);
+  assertLevel("monthly legacy boundary", result, "monthly", "stop");
+  ok("monthly cost accumulates canonically", JSON.parse(fs.readFileSync(STATE_PATH)).monthly[month].estCostUsdThisMonth === 500);
 
-console.log(fails === 0 ? "\nALL execution-budget tests passed" : `\n${fails} test(s) FAILED`);
-process.exit(fails === 0 ? 0 : 1);
+  clearState();
+  const warningCases = [
+    ["task", { tokens: 170000 }, null],
+    ["agent", { tokens: 42500 }, null],
+    ["model", { modelCalls: 102 }, null],
+    ["project", { toolCalls: 1700 }, null],
+  ];
+  for (const [level, delta] of warningCases) {
+    clearState();
+    result = eb.consume(state(`warn-${level}`), delta, level === "task" ? { maxTokens: 200000 } : { maxTokens: 10000000, maxToolCalls: 10000, maxModelCalls: 10000 });
+    assertLevel(`${level} warning`, result, level, "warn");
+  }
+
+  clearState();
+  eb.consume(state("warn-daily-a", "warn-daily-a"), { toolCalls: 850 }, {}, highDir);
+  result = eb.consume(state("warn-daily-b", "warn-daily-b"), { toolCalls: 850 }, {}, highDir);
+  assertLevel("daily warning", result, "daily", "warn");
+
+  clearState();
+  fs.writeFileSync(STATE_PATH, JSON.stringify({ version: 1, runs: {}, agents: {}, models: {}, projects: {}, daily: {}, monthly: { [month]: { day: month, costToday: 425 } } }));
+  result = eb.checkBudget(state("warn-monthly"), {}, {}, highDir);
+  assertLevel("monthly warning", result, "monthly", "warn");
+
+  clearState();
+  const parityState = state("parity");
+  eb.consume(parityState, { modelCalls: 18 }, { maxModelCalls: 100 });
+  const before = fs.readFileSync(STATE_PATH, "utf8");
+  const checked = eb.checkBudget(parityState, { modelCalls: 2 }, { maxModelCalls: 100 });
+  const after = fs.readFileSync(STATE_PATH, "utf8");
+  const consumed = eb.consume(parityState, { modelCalls: 2 }, { maxModelCalls: 100 });
+  ok("checkBudget is mutation-free", before === after);
+  ok("checkBudget matches consume decision", checked.allowed === consumed.allowed && checked.action === consumed.action && checked.reason === consumed.reason);
+
+  clearState();
+  const day = new Date().toISOString().slice(0, 10);
+  fs.writeFileSync(STATE_PATH, JSON.stringify({
+    version: 1,
+    runs: {},
+    agents: {},
+    models: { legacy: { hour: new Date().toISOString().slice(0, 13), callsThisHour: 3, tokensThisHour: 4, costThisHour: 5 } },
+    projects: { legacy: { day, callsToday: 6, modelCallsToday: 7, costToday: 8 } },
+    daily: { [day]: { day, callsToday: 6, modelCallsToday: 7, costToday: 8 } },
+    monthly: { [month]: { day: month, costToday: 9 } },
+  }));
+  eb.consume(state("legacy", "legacy", "legacy-agent", "legacy"), { toolCalls: 1, modelCalls: 1, tokens: 1, estCostUsd: 1 }, {}, highDir);
+  const legacy = JSON.parse(fs.readFileSync(STATE_PATH));
+  ok("legacy model counters migrate additively", legacy.models.legacy.modelCallsThisHour === 4 && legacy.models.legacy.callsThisHour === 4);
+  ok("legacy project counters migrate additively", legacy.projects.legacy.toolCallsToday === 7 && legacy.projects.legacy.callsToday === 7);
+  ok("legacy monthly counter migrates additively", legacy.monthly[month].estCostUsdThisMonth === 10 && legacy.monthly[month].costToday === 10);
+
+  process.env.PCORE_STATE_DIR = "/proc/pcore-execution-budget-test";
+  result = eb.consume(state("fail-open"), { modelCalls: 1000 });
+  ok("lock/write failure remains fail-open", result.allowed === true && result.action === "continue");
+  process.env.PCORE_STATE_DIR = TMP;
+
+  clearState();
+  const workers = 8;
+  const increments = 25;
+  const exits = await Promise.all(Array.from({ length: workers }, (_, index) => runWorker(index, increments)));
+  const concurrent = JSON.parse(fs.readFileSync(STATE_PATH));
+  const concurrentDay = new Date().toISOString().slice(0, 10);
+  ok("all concurrency workers exit cleanly", exits.every((code) => code === 0), exits.join(","));
+  ok("concurrent increments are not lost", concurrent.projects["concurrency-project"].toolCallsToday === workers * increments);
+  ok("concurrent daily aggregate is exact", concurrent.daily[concurrentDay].toolCallsToday === workers * increments);
+
+  fs.rmSync(TMP, { recursive: true, force: true });
+  console.log(fails === 0 ? "\nALL execution-budget tests passed" : `\n${fails} test(s) FAILED`);
+  process.exit(fails === 0 ? 0 : 1);
+}
+
+main().catch((error) => {
+  console.error(error.message);
+  process.exit(1);
+});

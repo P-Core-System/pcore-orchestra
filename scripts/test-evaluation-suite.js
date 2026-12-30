@@ -303,7 +303,7 @@ test("Budget enforcement — iteration limit stops spawn", () => {
 
 test("Budget enforcement — 85% warns", () => {
   const state = { tokens: { run_id: "run-eval2" }, project: { slug: "proj-eval2" }, last_subagent: "orchestra-verifier", model: "opencode/big-pickle" };
-  const r = eb.consume(state, { tokens: 180000 }); // 90% of 200k
+  const r = eb.consume(state, { tokens: 18000 }, { maxTokens: 20000 }); // 90% of explicit task cap, below agent cap
   assert(r.action === "warn", "90% tokens warns");
 });
 

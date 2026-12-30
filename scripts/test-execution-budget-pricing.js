@@ -59,8 +59,14 @@ fs.writeFileSync(path.join(TMP_PROJ, "project.yaml"), `orchestra:
       max_duration_ms: 600000
       max_iterations: 4
       max_est_cost_usd: 2.50
+    agent:
+      max_iterations: 10
+      max_model_calls: 7
+    model:
+      max_model_calls_per_hour: 9
     project:
       max_est_cost_usd_per_day: 25.00
+      max_tool_calls_per_day: 12
 `);
 
 const overrides = pi.loadProjectBudgetOverrides(TMP_PROJ);
@@ -70,6 +76,8 @@ ok("task max_duration_ms 600000", overrides.task.maxDurationMs === 600000);
 ok("task max_iterations 4", overrides.task.maxIterations === 4);
 ok("task max_est_cost_usd 2.50", overrides.task.maxEstCostUsd === 2.50);
 ok("project max_est_cost_usd_per_day 25.00", overrides.project.maxEstCostUsdPerDay === 25.00);
+ok("agent max_model_calls 7", overrides.agent.maxModelCalls === 7);
+ok("model max_model_calls_per_hour 9", overrides.model.maxModelCallsPerHour === 9);
 
 // ---- No project.yaml returns null ----
 const emptyProj = fs.mkdtempSync(path.join(os.tmpdir(), "orchestra-empty-proj-"));
@@ -82,6 +90,8 @@ ok("getProjectBudgetLimits returns object", limits !== null);
 ok("limits.task.maxDurationMs 600000", limits.task.maxDurationMs === 600000);
 ok("limits.task.maxEstCostUsd 2.50", limits.task.maxEstCostUsd === 2.50);
 ok("limits.project.maxEstCostUsdPerDay 25.00", limits.project.maxEstCostUsdPerDay === 25.00);
+ok("limits.agent.maxModelCalls 7", limits.agent.maxModelCalls === 7);
+ok("limits.model.maxModelCallsPerHour 9", limits.model.maxModelCallsPerHour === 9);
 
 // ---- Defaults preserved when no overrides ----
 const noLimits = eb.getProjectBudgetLimits(emptyProj);
@@ -94,10 +104,48 @@ const r = eb.consume(state, { iterations: 4 }, {}, TMP_PROJ);
 ok("consume at project override limit stops", r.allowed === false);
 ok("consume stop reason mentions iterations", typeof r.reason === "string" && r.reason.includes("iterations"));
 
+// Explicit task limits take precedence over project task defaults. The higher
+// explicit limit is deliberate; the agent override keeps this assertion scoped.
+const explicitState = { tokens: { run_id: "run-explicit" }, project: { slug: "proj-p3" }, last_subagent: "orchestra-implementer", model: "composer-2.5" };
+const explicit = eb.consume(explicitState, { iterations: 4 }, { maxIterations: 6 }, TMP_PROJ);
+ok("explicit task override has precedence", explicit.allowed === true);
+
+const scopedOverrideDir = (name, budget) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `orchestra-${name}-`));
+  fs.writeFileSync(path.join(dir, "project.json"), JSON.stringify({ orchestra: { budget } }));
+  return dir;
+};
+const agentOverrideDir = scopedOverrideDir("agent-override", {
+  agent: { max_model_calls: 7 },
+  model: { max_model_calls_per_hour: 100 },
+});
+const agentState = { tokens: { run_id: "run-agent-override" }, project: { slug: "proj-p3" }, last_subagent: "agent-override", model: "composer-2.5" };
+const agentResult = eb.consume(agentState, { modelCalls: 7 }, { maxModelCalls: 100 }, agentOverrideDir);
+ok("agent override is enforced", agentResult.allowed === false && agentResult.reason.startsWith("Agent"));
+
+const modelOverrideDir = scopedOverrideDir("model-override", {
+  agent: { max_model_calls: 100 },
+  model: { max_model_calls_per_hour: 9 },
+});
+const modelState = { tokens: { run_id: "run-model-override" }, project: { slug: "proj-p3" }, last_subagent: "model-override", model: "override-model" };
+const modelResult = eb.consume(modelState, { modelCalls: 9 }, { maxModelCalls: 100 }, modelOverrideDir);
+ok("model override is enforced", modelResult.allowed === false && modelResult.reason.startsWith("Model"));
+
+const projectOverrideDir = scopedOverrideDir("project-override", {
+  agent: { max_tool_calls: 100 },
+  project: { max_tool_calls_per_day: 12 },
+});
+const projectState = { tokens: { run_id: "run-project-override" }, project: { slug: "project-override" }, last_subagent: "project-override", model: "composer-2.5" };
+const projectResult = eb.consume(projectState, { toolCalls: 12 }, { maxToolCalls: 100 }, projectOverrideDir);
+ok("project override is enforced", projectResult.allowed === false && projectResult.reason.startsWith("Project"));
+
 // Teardown
 try { fs.rmSync(TMP, { recursive: true, force: true }); } catch {}
 try { fs.rmSync(TMP_PROJ, { recursive: true, force: true }); } catch {}
 try { fs.rmSync(emptyProj, { recursive: true, force: true }); } catch {}
+try { fs.rmSync(agentOverrideDir, { recursive: true, force: true }); } catch {}
+try { fs.rmSync(modelOverrideDir, { recursive: true, force: true }); } catch {}
+try { fs.rmSync(projectOverrideDir, { recursive: true, force: true }); } catch {}
 
 console.log(fails === 0 ? "\nALL execution-budget pricing tests passed" : `\n${fails} test(s) FAILED`);
 process.exit(fails === 0 ? 0 : 1);

@@ -30,7 +30,7 @@
  */
 
 const path = require("node:path");
-const { readJsonSafe, writeJson, resolveStatePath } = require("./safe-write.js");
+const { readJsonSafe, writeJson, resolveStatePath, withLock } = require("./safe-write.js");
 const { loadProjectBudgetOverrides } = require("./project-identity.js");
 
 const BUDGET_PATH = path.join(__dirname, "..", "state", "execution-budgets.json");
@@ -349,6 +349,39 @@ function saveState(s) {
 
 // --- Budget consumption record ---
 
+const WARN_RATIO = 0.85;
+const CONSUMPTION_FIELDS = [
+  "iterations", "toolCalls", "modelCalls", "tokens", "estCostUsd",
+  "durationMs", "parallelAgents", "retryAttempts",
+];
+
+const TASK_CHECKS = [
+  ["maxDurationMs", "durationMs", "duration"],
+  ["maxIterations", "iterations", "iterations"],
+  ["maxToolCalls", "toolCalls", "tool calls"],
+  ["maxModelCalls", "modelCalls", "model calls"],
+  ["maxTokens", "tokens", "tokens"],
+  ["maxEstCostUsd", "estCostUsd", "estimated cost"],
+  ["maxParallelAgents", "parallelAgents", "parallel agents"],
+  ["maxRetryAttempts", "retryAttempts", "retry attempts"],
+];
+
+const MODEL_CHECKS = [
+  ["maxModelCallsPerHour", "modelCallsThisHour", "model calls/hour"],
+  ["maxTokensPerHour", "tokensThisHour", "tokens/hour"],
+  ["maxEstCostUsdPerHour", "estCostUsdThisHour", "estimated cost/hour"],
+];
+
+const DAY_CHECKS = [
+  ["maxEstCostUsdPerDay", "estCostUsdToday", "cost/day"],
+  ["maxToolCallsPerDay", "toolCallsToday", "tool calls/day"],
+  ["maxModelCallsPerDay", "modelCallsToday", "model calls/day"],
+];
+
+const MONTH_CHECKS = [
+  ["maxEstCostUsdPerMonth", "estCostUsdThisMonth", "cost/month"],
+];
+
 function newRunBudget(taskBudget) {
   const b = { ...DEFAULT_TASK_BUDGET, ...(taskBudget || {}) };
   return {
@@ -366,6 +399,206 @@ function newRunBudget(taskBudget) {
     reason: null,
     checkedAt: null,
   };
+}
+
+function validLimit(value) {
+  return Number.isFinite(value) && value > 0;
+}
+
+function mergeLimits(defaults, override) {
+  const merged = { ...defaults };
+  for (const [key, value] of Object.entries(override || {})) {
+    if (validLimit(value)) merged[key] = value;
+  }
+  return merged;
+}
+
+function resolveLimits(rootDir, taskBudget) {
+  const project = rootDir ? getProjectBudgetLimits(rootDir) : null;
+  return {
+    task: mergeLimits(project && project.task ? project.task : DEFAULT_TASK_BUDGET, taskBudget),
+    agent: mergeLimits(DEFAULT_AGENT_BUDGET, project && project.agent),
+    model: mergeLimits(DEFAULT_MODEL_BUDGET, project && project.model),
+    project: mergeLimits(DEFAULT_PROJECT_BUDGET, project && project.project),
+    daily: { ...DEFAULT_PROJECT_BUDGET },
+    monthly: { ...DEFAULT_PROJECT_BUDGET },
+  };
+}
+
+function numeric(record, canonical, legacy) {
+  if (Number.isFinite(record && record[canonical])) return record[canonical];
+  return Number.isFinite(record && record[legacy]) ? record[legacy] : 0;
+}
+
+function syncLegacyCounters(record, aliases) {
+  for (const [canonical, legacy] of aliases) {
+    const value = numeric(record, canonical, legacy);
+    record[canonical] = value;
+    record[legacy] = value;
+  }
+}
+
+function add(record, key, value) {
+  if (Number.isFinite(value) && value !== 0) record[key] = (record[key] || 0) + value;
+}
+
+function initializeAgent(state, agentId, runId, limits, now) {
+  const container = state.agents[agentId] || {};
+  if (!container.runs || typeof container.runs !== "object") container.runs = {};
+  if (!container.runs[runId]) {
+    const legacy = Object.keys(container.runs).length === 0 ? container : {};
+    container.runs[runId] = {
+      runId,
+      startAt: legacy.startAt || new Date(now).toISOString(),
+      iterations: numeric(legacy, "iterations", "iterations"),
+      toolCalls: numeric(legacy, "toolCalls", "toolCalls"),
+      modelCalls: numeric(legacy, "modelCalls", "modelCalls"),
+      tokens: numeric(legacy, "tokens", "tokens"),
+      estCostUsd: numeric(legacy, "estCostUsd", "estCostUsd"),
+      parallelAgents: numeric(legacy, "parallelAgents", "parallelAgents"),
+      retryAttempts: numeric(legacy, "retryAttempts", "retryAttempts"),
+      durationMs: numeric(legacy, "durationMs", "durationMs"),
+      limit: mergeLimits(limits, legacy.limit),
+    };
+  }
+  state.agents[agentId] = container;
+  return container.runs[runId];
+}
+
+function initializeModel(state, modelId, limits, hour) {
+  const record = state.models[modelId] || {};
+  syncLegacyCounters(record, [
+    ["modelCallsThisHour", "callsThisHour"],
+    ["tokensThisHour", "tokensThisHour"],
+    ["estCostUsdThisHour", "costThisHour"],
+  ]);
+  if (record.hour !== hour) {
+    record.modelCallsThisHour = 0;
+    record.tokensThisHour = 0;
+    record.estCostUsdThisHour = 0;
+    record.callsThisHour = 0;
+    record.costThisHour = 0;
+  }
+  record.hour = hour;
+  record.limit = mergeLimits(limits, record.limit);
+  state.models[modelId] = record;
+  return record;
+}
+
+function initializeDayRecord(record, limits, day) {
+  const current = record && record.day === day ? record : {};
+  syncLegacyCounters(current, [
+    ["toolCallsToday", "callsToday"],
+    ["modelCallsToday", "modelCallsToday"],
+    ["estCostUsdToday", "costToday"],
+  ]);
+  current.day = day;
+  current.limit = mergeLimits(limits, current.limit);
+  return current;
+}
+
+function initializeMonthRecord(record, limits, month) {
+  const current = record && (record.month === month || record.day === month) ? record : {};
+  syncLegacyCounters(current, [["estCostUsdThisMonth", "costToday"]]);
+  current.month = month;
+  current.day = month;
+  current.limit = mergeLimits(limits, current.limit);
+  return current;
+}
+
+function applyDelta(run, agent, model, project, daily, monthly, delta, now) {
+  for (const field of CONSUMPTION_FIELDS) {
+    const value = Number.isFinite(delta[field]) ? delta[field] : 0;
+    add(run, field, value);
+    add(agent, field, value);
+  }
+  add(model, "modelCallsThisHour", delta.modelCalls);
+  add(model, "tokensThisHour", delta.tokens);
+  add(model, "estCostUsdThisHour", delta.estCostUsd);
+  for (const record of [project, daily]) {
+    add(record, "toolCallsToday", delta.toolCalls);
+    add(record, "modelCallsToday", delta.modelCalls);
+    add(record, "estCostUsdToday", delta.estCostUsd);
+  }
+  add(monthly, "estCostUsdThisMonth", delta.estCostUsd);
+  run.durationMs = now - new Date(run.startAt).getTime();
+  agent.durationMs = now - new Date(agent.startAt).getTime();
+  run.checkedAt = new Date(now).toISOString();
+  agent.checkedAt = run.checkedAt;
+  syncAliases(model, project, daily, monthly);
+}
+
+function syncAliases(model, project, daily, monthly) {
+  model.callsThisHour = model.modelCallsThisHour;
+  model.costThisHour = model.estCostUsdThisHour;
+  for (const record of [project, daily]) {
+    record.callsToday = record.toolCallsToday;
+    record.costToday = record.estCostUsdToday;
+  }
+  monthly.costToday = monthly.estCostUsdThisMonth;
+}
+
+function evaluateChecks(record, limit, checks) {
+  let warning = null;
+  for (const [limitKey, valueKey, label] of checks) {
+    const cap = limit[limitKey];
+    if (!validLimit(cap)) continue;
+    const value = Number.isFinite(record[valueKey]) ? record[valueKey] : 0;
+    const ratio = value / cap;
+    if (ratio >= 1) return { action: "stop", reason: `${label} ${value} >= limit ${cap}` };
+    if (!warning && ratio >= WARN_RATIO) {
+      warning = { action: "warn", reason: `${label} at ${Math.round(ratio * 100)}% of limit ${cap}` };
+    }
+  }
+  return warning || { action: "continue", reason: null };
+}
+
+function evaluateHierarchy(records, limits) {
+  return {
+    task: evaluateChecks(records.run, records.run.limit || limits.task, TASK_CHECKS),
+    agent: evaluateChecks(records.agent, limits.agent, TASK_CHECKS),
+    model: evaluateChecks(records.model, limits.model, MODEL_CHECKS),
+    project: evaluateChecks(records.project, limits.project, DAY_CHECKS),
+    daily: evaluateChecks(records.daily, limits.daily, DAY_CHECKS),
+    monthly: evaluateChecks(records.monthly, limits.monthly, MONTH_CHECKS),
+  };
+}
+
+function hierarchyResult(budgets) {
+  const order = ["task", "agent", "model", "project", "daily", "monthly"];
+  for (const level of order) {
+    if (budgets[level].action !== "stop") continue;
+    const action = level === "task" || level === "agent" ? "stop" : "hard_stop";
+    return { allowed: false, action, reason: `${levelLabel(level)} budget exceeded: ${budgets[level].reason}`, budgets };
+  }
+  for (const level of order) {
+    if (budgets[level].action === "warn") {
+      return { allowed: true, action: "warn", reason: `${levelLabel(level)} budget warning: ${budgets[level].reason}`, budgets };
+    }
+  }
+  return { allowed: true, action: "continue", reason: null, budgets };
+}
+
+function levelLabel(level) {
+  return level.charAt(0).toUpperCase() + level.slice(1);
+}
+
+function prepareRecords(state, orchestraState, limits, now, create) {
+  const runId = getRunId(orchestraState);
+  const projectSlug = getProjectSlug(orchestraState);
+  const agentId = (orchestraState && orchestraState.last_subagent) || "unknown";
+  const modelId = (orchestraState && orchestraState.model) || "default";
+  const day = dayKey(now);
+  const month = monthKey(now);
+  const hour = hourKey(now);
+  if (!state.runs[runId] && create) state.runs[runId] = newRunBudget(limits.task);
+  const run = state.runs[runId] || newRunBudget(limits.task);
+  const agent = initializeAgent(state, agentId, runId, limits.agent, now);
+  const model = initializeModel(state, modelId, limits.model, hour);
+  state.projects[projectSlug] = initializeDayRecord(state.projects[projectSlug], limits.project, day);
+  state.daily[day] = initializeDayRecord(state.daily[day], limits.daily, day);
+  state.monthly[month] = initializeMonthRecord(state.monthly[month], limits.monthly, month);
+  return { run, agent, model, project: state.projects[projectSlug], daily: state.daily[day], monthly: state.monthly[month] };
 }
 
 // --- Consumption tracking ---
@@ -397,201 +630,22 @@ function getProjectBudgetLimits(rootDir) {
 }
 
 function consume(state, delta = {}, taskBudget = {}, rootDir = null) {
-  const result = {
-    allowed: true,
-    action: "continue",
-    reason: null,
-    budgets: {},
-  };
-
+  const failOpen = { allowed: true, action: "continue", reason: null, budgets: {} };
   try {
-    const runId = getRunId(state);
-    const projectSlug = getProjectSlug(state);
-    const now = Date.now();
-    const day = dayKey(now);
-    const month = monthKey(now);
-    const hour = hourKey(now);
-
-    const s = loadState();
-
-    // Initialize run record with project-level budget overrides if available
-    const projectLimits = rootDir ? getProjectBudgetLimits(rootDir) : null;
-    const mergedTaskBudget = projectLimits && projectLimits.task
-      ? { ...taskBudget, ...projectLimits.task }
-      : taskBudget;
-    if (!s.runs[runId]) s.runs[runId] = newRunBudget(mergedTaskBudget);
-    const run = s.runs[runId];
-    const limit = run.limit;
-
-    // Initialize agent record
-    const agentId = (state && state.last_subagent) || "unknown";
-    if (!s.agents[agentId]) s.agents[agentId] = { ...DEFAULT_AGENT_BUDGET, iterations: 0, toolCalls: 0, modelCalls: 0, tokens: 0, estCostUsd: 0, checkedAt: null };
-
-    // Initialize model record
-    const modelId = (state && state.model) || "default";
-    if (!s.models[modelId]) s.models[modelId] = { ...DEFAULT_MODEL_BUDGET, callsThisHour: 0, tokensThisHour: 0, costThisHour: 0, hour };
-
-    // Initialize project record
-    if (!s.projects[projectSlug]) s.projects[projectSlug] = { ...DEFAULT_PROJECT_BUDGET, callsToday: 0, modelCallsToday: 0, costToday: 0, day };
-
-    // Initialize daily/monthly
-    if (!s.daily[day]) s.daily[day] = { ...DEFAULT_PROJECT_BUDGET, callsToday: 0, modelCallsToday: 0, costToday: 0, day };
-    if (!s.monthly[month]) s.monthly[month] = { ...DEFAULT_PROJECT_BUDGET, costToday: 0, day: month };
-
-    // Apply delta
-    const fields = ["iterations", "toolCalls", "modelCalls", "tokens", "estCostUsd", "durationMs", "parallelAgents", "retryAttempts"];
-    for (const f of fields) {
-      const v = Number.isFinite(delta[f]) ? delta[f] : 0;
-      if (v !== 0) {
-        run[f] = (run[f] || 0) + v;
-        s.agents[agentId][f] = (s.agents[agentId][f] || 0) + v;
-        if (f === "modelCalls" || f === "tokens" || f === "estCostUsd") {
-          s.models[modelId][`${f}ThisHour`] = (s.models[modelId][`${f}ThisHour`] || 0) + v;
-        }
-        if (f === "toolCalls" || f === "modelCalls" || f === "estCostUsd") {
-          const key = f === "toolCalls" ? "callsToday" : f === "modelCalls" ? "modelCallsToday" : "costToday";
-          s.projects[projectSlug][key] = (s.projects[projectSlug][key] || 0) + v;
-          s.daily[day][key] = (s.daily[day][key] || 0) + v;
-        }
-      }
-    }
-
-    run.durationMs = now - new Date(run.startAt).getTime();
-    run.checkedAt = new Date().toISOString();
-
-    // --- Evaluate budgets (task first, tightest binding) ---
-
-    const evalTask = evaluateTaskBudget(run, limit);
-    result.budgets.task = evalTask;
-    if (evalTask.action === "hard_stop") {
-      result.allowed = false;
-      result.action = "hard_stop";
-      result.reason = `Task budget hard stop: ${evalTask.reason}`;
-      saveState(s);
+    const filePath = resolveStatePath(BUDGET_PATH);
+    return withLock(filePath, () => {
+      const now = Date.now();
+      const limits = resolveLimits(rootDir, taskBudget);
+      const budgetState = loadState();
+      const records = prepareRecords(budgetState, state, limits, now, true);
+      applyDelta(records.run, records.agent, records.model, records.project, records.daily, records.monthly, delta, now);
+      const result = hierarchyResult(evaluateHierarchy(records, limits));
+      if (!saveState(budgetState)) return failOpen;
       return result;
-    }
-    if (evalTask.action === "stop") {
-      result.allowed = false;
-      result.action = "stop";
-      result.reason = `Task budget exceeded: ${evalTask.reason}`;
-      saveState(s);
-      return result;
-    }
-    if (evalTask.action === "warn" && result.action === "continue") {
-      result.action = "warn";
-      result.reason = `Task budget warning: ${evalTask.reason}`;
-    }
-
-    // Project-level guard (account-level, cannot be overridden per-task)
-    const evalProject = evaluateProjectBudget(s.projects[projectSlug], s.daily[day], s.monthly[month]);
-    result.budgets.project = evalProject;
-    if (evalProject.action === "hard_stop") {
-      result.allowed = false;
-      result.action = "hard_stop";
-      result.reason = `Project budget hard stop: ${evalProject.reason}`;
-      saveState(s);
-      return result;
-    }
-    if (evalProject.action === "stop") {
-      result.allowed = false;
-      result.action = "stop";
-      result.reason = `Project budget exceeded: ${evalProject.reason}`;
-      saveState(s);
-      return result;
-    }
-
-    // Model-level hourly guard
-    const evalModel = evaluateModelBudget(s.models[modelId]);
-    result.budgets.model = evalModel;
-    if (evalModel.action === "hard_stop") {
-      result.allowed = false;
-      result.action = "hard_stop";
-      result.reason = `Model budget hard stop: ${evalModel.reason}`;
-      saveState(s);
-      return result;
-    }
-
-    saveState(s);
-    return result;
+    });
   } catch {
-    // Fail-open: never let budget evaluation block real work
-    result.action = "continue";
-    result.allowed = true;
-    result.reason = null;
-    return result;
+    return failOpen;
   }
-}
-
-function evaluateTaskBudget(run, limit) {
-  const checks = [
-    { key: "maxDurationMs", value: run.durationMs, label: "duration" },
-    { key: "maxIterations", value: run.iterations, label: "iterations" },
-    { key: "maxToolCalls", value: run.toolCalls, label: "tool calls" },
-    { key: "maxModelCalls", value: run.modelCalls, label: "model calls" },
-    { key: "maxTokens", value: run.tokens, label: "tokens" },
-    { key: "maxEstCostUsd", value: run.estCostUsd, label: "estimated cost" },
-    { key: "maxParallelAgents", value: run.parallelAgents, label: "parallel agents" },
-    { key: "maxRetryAttempts", value: run.retryAttempts, label: "retry attempts" },
-  ];
-
-  const warnRatio = 0.85; // warn at 85% of budget
-  for (const c of checks) {
-    const cap = limit[c.key];
-    if (!cap || cap <= 0) continue;
-    const ratio = c.value / cap;
-    if (ratio >= 1.0) {
-      return { action: "stop", reason: `${c.label} ${c.value} >= limit ${cap}` };
-    }
-    if (ratio >= warnRatio) {
-      return { action: "warn", reason: `${c.label} at ${Math.round(ratio * 100)}% of limit ${cap}` };
-    }
-  }
-  return { action: "continue", reason: null };
-}
-
-function evaluateProjectBudget(project, daily, monthly) {
-  const checks = [
-    { key: "maxEstCostUsdPerDay", value: daily.costToday || 0, label: "daily cost" },
-    { key: "maxEstCostUsdPerMonth", value: monthly.costToday || 0, label: "monthly cost" },
-    { key: "maxToolCallsPerDay", value: daily.callsToday || 0, label: "daily tool calls" },
-    { key: "maxModelCallsPerDay", value: daily.modelCallsToday || 0, label: "daily model calls" },
-  ];
-
-  for (const c of checks) {
-    const cap = project[c.key];
-    if (!cap || cap <= 0) continue;
-    if (c.value >= cap) {
-      return { action: "stop", reason: `${c.label} ${c.value} >= limit ${cap}` };
-    }
-  }
-  return { action: "continue", reason: null };
-}
-
-function evaluateModelBudget(model) {
-  const now = Date.now();
-  const hour = hourKey(now);
-  // Reset hourly counters if we've moved to a new hour
-  if (model.hour !== hour) {
-    model.callsThisHour = 0;
-    model.tokensThisHour = 0;
-    model.costThisHour = 0;
-    model.hour = hour;
-  }
-
-  const checks = [
-    { key: "maxModelCallsPerHour", value: model.callsThisHour || 0, label: "model calls/hour" },
-    { key: "maxTokensPerHour", value: model.tokensThisHour || 0, label: "tokens/hour" },
-    { key: "maxEstCostUsdPerHour", value: model.costThisHour || 0, label: "estimated cost/hour" },
-  ];
-
-  for (const c of checks) {
-    const cap = model[c.key];
-    if (!cap || cap <= 0) continue;
-    if (c.value >= cap) {
-      return { action: "stop", reason: `${c.label} ${c.value} >= limit ${cap}` };
-    }
-  }
-  return { action: "continue", reason: null };
 }
 
 // --- Query helpers ---
@@ -600,35 +654,19 @@ function evaluateModelBudget(model) {
  * Check whether a proposed action would exceed any budget, without consuming.
  * @returns {object} { allowed, action, reason }
  */
-function checkBudget(state, delta = {}, taskBudget = {}) {
-  // Simulate by loading and evaluating without saving
+function checkBudget(state, delta = {}, taskBudget = {}, rootDir = null) {
   try {
-    const runId = getRunId(state);
-    const projectSlug = getProjectSlug(state);
-    const now = Date.now();
-    const day = dayKey(now);
-    const month = monthKey(now);
-
-    const s = loadState();
-    const run = s.runs[runId] || newRunBudget(taskBudget);
-    const limit = { ...DEFAULT_TASK_BUDGET, ...(taskBudget || {}) };
-
-    // Projected values
-    const projected = { ...run };
-    for (const f of ["iterations", "toolCalls", "modelCalls", "tokens", "estCostUsd", "durationMs", "parallelAgents", "retryAttempts"]) {
-      const v = Number.isFinite(delta[f]) ? delta[f] : 0;
-      projected[f] = (projected[f] || 0) + v;
-    }
-    projected.durationMs = now - new Date(projected.startAt).getTime();
-
-    const taskEval = evaluateTaskBudget({ ...projected, limit }, limit);
-    if (taskEval.action === "stop" || taskEval.action === "hard_stop") {
-      return { allowed: false, action: "stop", reason: `Task budget would be exceeded: ${taskEval.reason}` };
-    }
-
-    return { allowed: true, action: "continue", reason: null };
+    const filePath = resolveStatePath(BUDGET_PATH);
+    return withLock(filePath, () => {
+      const now = Date.now();
+      const limits = resolveLimits(rootDir, taskBudget);
+      const budgetState = loadState();
+      const records = prepareRecords(budgetState, state, limits, now, false);
+      applyDelta(records.run, records.agent, records.model, records.project, records.daily, records.monthly, delta, now);
+      return hierarchyResult(evaluateHierarchy(records, limits));
+    });
   } catch {
-    return { allowed: true, action: "continue", reason: null };
+    return { allowed: true, action: "continue", reason: null, budgets: {} };
   }
 }
 
@@ -646,7 +684,9 @@ function getBudgetSummary(state) {
 
     return {
       run: run || null,
-      agent: s.agents[agentId] || null,
+      agent: s.agents[agentId] && s.agents[agentId].runs
+        ? s.agents[agentId].runs[runId] || null
+        : s.agents[agentId] || null,
       model: s.models[modelId] || null,
       project: s.projects[projectSlug] || null,
       updatedAt: new Date().toISOString(),
@@ -662,13 +702,16 @@ function getBudgetSummary(state) {
  */
 function resetRunBudget(state) {
   try {
-    const s = loadState();
-    const runId = getRunId(state);
-    if (s.runs[runId]) {
+    const filePath = resolveStatePath(BUDGET_PATH);
+    return withLock(filePath, () => {
+      const s = loadState();
+      const runId = getRunId(state);
       s.runs[runId] = newRunBudget();
-      saveState(s);
-    }
-    return true;
+      for (const container of Object.values(s.agents)) {
+        if (container && container.runs) delete container.runs[runId];
+      }
+      return Boolean(saveState(s));
+    });
   } catch {
     return false;
   }
