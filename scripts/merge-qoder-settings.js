@@ -19,7 +19,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
-const { mergeNestedGroups } = require("./lib/managed-hooks.js");
+const { mergeNestedGroups, parseManagedCommand, serializeManagedHook } = require("./lib/managed-hooks.js");
 
 const ROOT = path.join(__dirname, "..");
 
@@ -47,9 +47,13 @@ function parseArgs(argv) {
   return opts;
 }
 
-/** `node ./hooks/x.js` -> `node <qoderHome>/hooks/x.js`; other commands pass through. */
+/** Convert a source managed hook to a validated, quoted absolute command. */
 function absolutizeCommand(command, qoderHome) {
-  return command.replace(/(\.\/hooks\/)/g, `${qoderHome.replace(/\\/g, "/")}/hooks/`);
+  const parsed = parseManagedCommand(command);
+  if (!parsed || parsed.args.length) return command;
+  const serialized = serializeManagedHook(qoderHome, parsed.script, parsed.launcher);
+  if (!serialized) throw new Error("unsafe managed hook home or command");
+  return serialized;
 }
 
 /** Convert one Cursor hooks.json event array to Qoder matcher-group entries. */

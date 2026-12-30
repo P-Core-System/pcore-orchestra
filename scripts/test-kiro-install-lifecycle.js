@@ -20,6 +20,7 @@ const { spawnSync } = require("node:child_process");
 
 const ROOT = path.join(__dirname, "..");
 const INSTALL = path.join(ROOT, "install.sh");
+const { parseManagedCommand } = require(path.join(ROOT, "scripts", "lib", "managed-hooks.js"));
 
 let passed = 0;
 let failed = 0;
@@ -142,10 +143,7 @@ check("Kiro install has no workspace symlink side effect and uninstall preserves
   const hook = hookDoc.hooks.find((entry) =>
     entry.action.command.includes("orchestra-subagent-stop.js")
   );
-  assert(
-    hook.action.command.startsWith(`node "${kiro.replace(/\\/g, "/")}/hooks/`),
-    hook.action.command
-  );
+  assert(parseManagedCommand(hook.action.command)?.target.startsWith(`${kiro.replace(/\\/g, "/")}/hooks/`), hook.action.command);
 
   // User-owned additions made after install must survive uninstall.
   const settingsPath = path.join(kiro, "settings.json");

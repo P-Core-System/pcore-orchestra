@@ -23,6 +23,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 const { mergeNestedGroups } = require("./lib/managed-hooks.js");
+const { absolutizeCommand } = require("./merge-qoder-settings.js");
 
 const ROOT = path.join(__dirname, "..");
 
@@ -48,17 +49,6 @@ function parseArgs(argv) {
     }
   }
   return opts;
-}
-
-/** `node ./hooks/x.js` -> `node "<kiroHome>/hooks/x.js"`; other commands pass through. */
-function absolutizeCommand(command, kiroHome) {
-  const home = String(kiroHome).replace(/\\/g, "/").replace(/\/+$/, "");
-  return command.replace(/\.\/hooks\/([^\s"']+)/g, (_match, script) => {
-    const absolute = `${home}/hooks/${script}`;
-    // Kiro executes hook commands through a shell. Quote the whole script
-    // argument so profiles such as "/home/user name/.kiro" stay one path.
-    return `"${absolute.replace(/(["$`\\])/g, "\\$1")}"`;
-  });
 }
 
 /** Convert one Cursor hooks.json event array to Kiro matcher-group entries. */

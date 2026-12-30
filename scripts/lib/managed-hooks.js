@@ -4,6 +4,7 @@ const path = require("node:path");
 
 const MANAGED_SCRIPT = /^orchestra-[a-z0-9-]+\.js$/i;
 const SHELL_META = /[;&|<>`\r\n]/;
+const UNSAFE_SERIALIZED_TARGET = /[\x00-\x1f\x7f;&|<>`$'"(){}\[\]*?!]/;
 
 function tokenizeCommand(command) {
   if (typeof command !== "string" || !command.trim()) return null;
@@ -76,6 +77,28 @@ function parseManagedCommand(command) {
   return { launcher: tokens[0], script: script.toLowerCase(), args: tokens.slice(2), ...normalized };
 }
 
+function managedScriptTarget(home, script) {
+  if (typeof home !== "string" || !home || !MANAGED_SCRIPT.test(script)) return null;
+  const windows = /^\\\\/.test(home) || /^[a-z]:[\\/]/i.test(home) || home.includes("\\");
+  const separator = windows ? "\\" : "/";
+  return `${home.replace(/[\\/]+$/, "")}${separator}hooks${separator}${script}`;
+}
+
+/** Serialize only a managed Node target. This validates text and never executes it. */
+function serializeManagedCommand(target, launcher = "node") {
+  if (!/^node(?:\.exe)?$/i.test(launcher) || UNSAFE_SERIALIZED_TARGET.test(target || "")) return null;
+  const normalized = normalizeTarget(target);
+  if (!normalized) return null;
+  const segments = normalized.target.split("/");
+  if (segments.at(-2)?.toLowerCase() !== "hooks" || !MANAGED_SCRIPT.test(segments.at(-1))) return null;
+  return `${launcher} "${target}"`;
+}
+
+function serializeManagedHook(home, script, launcher = "node") {
+  const target = managedScriptTarget(home, script);
+  return target && serializeManagedCommand(target, launcher);
+}
+
 function trustedProjection(incoming, nested) {
   const targets = new Set();
   for (const item of incoming || []) {
@@ -137,6 +160,9 @@ module.exports = {
   tokenizeCommand,
   normalizeTarget,
   parseManagedCommand,
+  managedScriptTarget,
+  serializeManagedCommand,
+  serializeManagedHook,
   trustedProjection,
   isOwnedCommand,
   mergeFlatEntries,

@@ -17,6 +17,7 @@ const { execFileSync, spawnSync } = require("node:child_process");
 
 const ROOT = path.join(__dirname, "..");
 const { normalizeHookInput } = require(path.join(ROOT, "bundle", "hooks", "lib", "io.js"));
+const { parseManagedCommand } = require(path.join(ROOT, "scripts", "lib", "managed-hooks.js"));
 const matrix = require(path.join(ROOT, "bundle", "hooks", "lib", "orchestra-spawn-matrix.js"));
 const { spawn, SUPPORTED_HOSTS } = require(path.join(ROOT, "bundle", "hooks", "lib", "spawn-adapter.js"));
 const {
@@ -206,10 +207,8 @@ check("standalone Kiro V3 global hook document uses v1 triggers and absolute com
     assert(hook.name.length > 0);
     assert.strictEqual(hook.action.type, "command");
     assert(hook.action.command.startsWith("node "), `${hook.name}: node command`);
-    assert(
-      hook.action.command.startsWith(`node "${home.replace(/\\/g, "/")}/hooks/`),
-      `${hook.name}: absolute quoted Kiro home command (${hook.action.command})`
-    );
+    const parsed = parseManagedCommand(hook.action.command);
+    assert(parsed?.target.startsWith(`${home.replace(/\\/g, "/")}/hooks/`), `${hook.name}: absolute quoted Kiro home command (${hook.action.command})`);
     assert(!hook.action.command.includes("./hooks/"), `${hook.name}: no relative command`);
     assert(!("loop_limit" in hook), `${hook.name}: no loop_limit`);
     assert(!("type" in hook), `${hook.name}: no Cursor type field`);
@@ -286,10 +285,7 @@ check("Kiro hook commands quote home directories containing spaces", () => {
       entry.action.command.includes("orchestra-subagent-stop.js")
   );
   assert(hook, "subagent stop hook exists");
-  assert.strictEqual(
-    hook.action.command,
-    `node "${home.replace(/\\/g, "/")}/hooks/orchestra-subagent-stop.js"`
-  );
+  assert.strictEqual(parseManagedCommand(hook.action.command)?.target, `${home.replace(/\\/g, "/")}/hooks/orchestra-subagent-stop.js`);
   assert.strictEqual(hook.name, "orchestra-subagent-stop");
 });
 
@@ -348,10 +344,7 @@ check("merger CLI is idempotent and preserves user settings with a spaced Kiro h
   const quoted = doc.hooks.find((hook) =>
     hook.action.command.includes("orchestra-subagent-stop.js")
   );
-  assert(
-    quoted.action.command.startsWith(`node "${home.replace(/\\/g, "/")}/hooks/`),
-    quoted.action.command
-  );
+  assert(parseManagedCommand(quoted.action.command)?.target.startsWith(`${home.replace(/\\/g, "/")}/hooks/`), quoted.action.command);
 });
 
 check("standalone hook document writes under a temporary Kiro home only", () => {

@@ -8,6 +8,7 @@ const { execFileSync } = require("node:child_process");
 const { buildHooks } = require("./merge-qoder-settings.js");
 const {
   parseManagedCommand,
+  serializeManagedHook,
   mergeFlatEntries,
   mergeNestedGroups,
   partitionNestedGroups,
@@ -93,6 +94,19 @@ function testAdversarialOwnership() {
   assert(parseManagedCommand("node ./hooks/orchestra-stop.js && bad") === null, "shell control operators are rejected");
   assert(parseManagedCommand('node "./hooks/orchestra-stop.js`bad`"') === null, "quoted command substitution is rejected");
   assert(parseManagedCommand('node "./hooks/orchestra-stop.js') === null, "unterminated quoting is rejected");
+
+  for (const [home, label] of [
+    ["/home/user name/.qoder", "POSIX"],
+    ["C:\\Users\\User Name\\.qoder", "Windows drive"],
+    ["\\\\Server Name\\Share\\.qoder", "UNC"],
+  ]) {
+    const command = buildHooks(SOURCE, home).Stop[0].hooks[0].command;
+    const parsed = parseManagedCommand(command);
+    assert(parsed?.args.length === 0 && parsed.script === "orchestra-stop.js", `${label} generator output parses as managed ownership`);
+    assert(mergeNestedGroups([{ hooks: [{ command: `${command} --legacy` }] }], [{ hooks: [{ command }] }]).length === 1, `${label} generated target upgrades stale ownership once`);
+  }
+  assert(serializeManagedHook("/tmp/bad;touch /tmp/x", "orchestra-stop.js") === null, "serializer rejects shell syntax without executing it");
+  assert(serializeManagedHook("/tmp/bad\npath", "orchestra-stop.js") === null, "serializer rejects control characters");
 
   const posixIncoming = [{ hooks: [{ command: 'node "/home/user name/.qoder/hooks/orchestra-stop.js"' }] }];
   const posixStale = [{ hooks: [{ command: 'node "/home/user name/.qoder/hooks/orchestra-stop.js" --legacy' }] }];

@@ -30,7 +30,7 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { execFileSync, spawnSync } = require("node:child_process");
+const { spawnSync } = require("node:child_process");
 const crypto = require("node:crypto");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -45,8 +45,10 @@ const BUNDLE_PLUGIN = path.join(
   "orchestra-ambient.js"
 );
 const ORACLE_CMD = "opencode";
-const ORACLE_RETRIES = 15;
+const ORACLE_RETRIES = 5;
 const ORACLE_SLEEP_MS = 2000;
+const ORACLE_TIMEOUT_MS = 30000;
+const ORACLE_ARTIFACT_ROOT = "/tmp/opencode";
 
 let passed = 0;
 let failed = 0;
@@ -83,49 +85,58 @@ function sleep(ms) {
  */
 function runOracle() {
   let lastErr;
-  const tmpFile = path.join(os.tmpdir(), `opencode-oracle-${process.pid}-${Date.now()}.json`);
+  const diagnostics = [];
+  fs.mkdirSync(ORACLE_ARTIFACT_ROOT, { recursive: true });
+  const artifactDir = fs.mkdtempSync(path.join(ORACLE_ARTIFACT_ROOT, `permission-oracle-${process.pid}-`));
   for (let i = 0; i < ORACLE_RETRIES; i++) {
-    let out;
+    const outFile = path.join(artifactDir, `attempt-${i + 1}.json`);
+    const errFile = path.join(artifactDir, `attempt-${i + 1}.err`);
+    const outFd = fs.openSync(outFile, "w");
+    const errFd = fs.openSync(errFile, "w");
+    const started = Date.now();
+    let result;
     try {
-      // Use shell redirection to a temp file instead of execFileSync's maxBuffer,
-      // which truncates/corrupts the large oracle JSON (~1.3MB, "Unterminated
-      // string at position 984994"). Read back from the file path.
-      execFileSync("bash", ["-c", ORACLE_CMD + " debug agents > " + tmpFile + " 2>/dev/null"], {
-        encoding: "utf8",
-        maxBuffer: 4 * 1024 * 1024,
+      result = spawnSync(ORACLE_CMD, ["debug", "agents"], {
+        stdio: ["ignore", outFd, errFd],
+        timeout: ORACLE_TIMEOUT_MS,
+        killSignal: "SIGKILL",
       });
-      out = fs.readFileSync(tmpFile, "utf8");
-    } catch (err) {
-      lastErr = `exec failed: ${err.message}`;
-      sleep(ORACLE_SLEEP_MS);
+    } finally {
+      fs.closeSync(outFd);
+      fs.closeSync(errFd);
+    }
+    const durationMs = Date.now() - started;
+    const stderrLines = fs.readFileSync(errFile, "utf8").trim().split("\n").filter(Boolean);
+    const stderr = [...stderrLines.slice(0, 3), ...stderrLines.slice(-2)].join(" | ");
+    const stage = result.error ? (result.error.code === "ETIMEDOUT" ? "timeout" : "spawn") : result.status === 0 ? "parse" : "exit";
+    const diagnostic = `attempt=${i + 1} durationMs=${durationMs} status=${result.status} signal=${result.signal || "none"} stage=${stage}`;
+    if (result.error || result.status !== 0) {
+      lastErr = `${diagnostic}${result.error ? ` error=${result.error.message}` : ""}${stderr ? ` stderr=${stderr}` : ""}`;
+      diagnostics.push(lastErr);
+      if (i + 1 < ORACLE_RETRIES) sleep(ORACLE_SLEEP_MS);
       continue;
     }
+    const out = fs.readFileSync(outFile, "utf8");
     let parsed;
     try {
       parsed = JSON.parse(out);
     } catch (err) {
-      lastErr = `parse failed: ${err.message}`;
+      lastErr = `${diagnostic} error=parse failed: ${err.message}`;
+      diagnostics.push(lastErr);
       sleep(ORACLE_SLEEP_MS);
       continue;
     }
     if (Array.isArray(parsed) && parsed.length > 0) {
-      try {
-        fs.unlinkSync(tmpFile);
-      } catch {
-        /* best-effort cleanup */
-      }
+      fs.rmSync(artifactDir, { recursive: true, force: true });
       return parsed;
     }
     lastErr = `oracle returned ${Array.isArray(parsed) ? parsed.length : "non-array"} agents`;
+    diagnostics.push(`${diagnostic} error=${lastErr}`);
     sleep(ORACLE_SLEEP_MS);
   }
-  try {
-    fs.unlinkSync(tmpFile);
-  } catch {
-    /* best-effort cleanup */
-  }
+  fs.rmSync(artifactDir, { recursive: true, force: true });
   throw new Error(
-    `FAIL LOUD (trap 2): oracle returned 0 agents after ${ORACLE_RETRIES} retries (last: ${lastErr})`
+    `FAIL LOUD (trap 2): oracle returned 0 agents after ${ORACLE_RETRIES} retries (${diagnostics.join("; ") || lastErr})`
   );
 }
 
@@ -246,7 +257,7 @@ function requireOracle(label) {
 }
 
 // ───── (i) retry logic + (a) oracle non-zero count (trap 1) ─────
-t("oracle non-zero agent count (retry up to 10x, fail loud if still 0)", () => {
+t("oracle non-zero agent count (retry up to 5x, fail loud if still 0)", () => {
   if (!ORACLE_ENABLED) {
     warn("oracle non-zero agent count", "opencode binary unavailable");
     return;
