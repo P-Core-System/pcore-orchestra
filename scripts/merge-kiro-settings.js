@@ -22,6 +22,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
+const { mergeNestedGroups } = require("./lib/managed-hooks.js");
 
 const ROOT = path.join(__dirname, "..");
 
@@ -71,16 +72,8 @@ function convertEvent(entries, kiroHome) {
   });
 }
 
-function dedupeGroups(existing, incoming) {
-  const seen = new Set();
-  const out = [];
-  for (const group of [...(existing || []), ...incoming]) {
-    const key = JSON.stringify((group.hooks || []).map((h) => h.command).sort());
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(group);
-  }
-  return out;
+function dedupeGroups(existing, incoming, onAmbiguous) {
+  return mergeNestedGroups(existing, incoming, onAmbiguous);
 }
 
 function buildHooks(source, kiroHome) {
@@ -179,7 +172,9 @@ function main() {
 
   const newHooks = buildHooks(source, opts.kiroHome);
   for (const [event, groups] of Object.entries(newHooks)) {
-    settings.hooks[event] = dedupeGroups(settings.hooks[event], groups);
+    settings.hooks[event] = dedupeGroups(settings.hooks[event], groups, () => {
+      console.log(`  WARN: preserved ambiguous ${event} hook group containing managed and foreign commands`);
+    });
   }
 
   const out = JSON.stringify(settings, null, 2) + "\n";

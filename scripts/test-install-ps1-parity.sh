@@ -43,6 +43,7 @@ echo "=== install.ps1 parity test (#17 Qoder references, #22 project target, #18
 # Installer check contract — one shared read-only validator on both platforms
 # ---------------------------------------------------------------------------
 CHECKER="$ROOT/scripts/check-installed-outputs.js"
+HOOK_MERGER="$ROOT/scripts/merge-cursor-hooks.js"
 [[ -f "$CHECKER" ]] \
   && ok "check parity: shared managed-output validator exists" \
   || bad "check parity: shared managed-output validator missing"
@@ -54,6 +55,12 @@ has "$SH" 'node "$ROOT/scripts/check-installed-outputs.js" "${CHECK_ARGS[@]}"' \
 has "$PS1" '& node (Join-Path $Root "scripts\check-installed-outputs.js") @checkArgs' \
   && ok "check parity: PowerShell delegates to the shared validator" \
   || bad "check parity: PowerShell does not delegate to the shared validator"
+
+[[ -f "$HOOK_MERGER" ]] \
+  && has "$SH" 'node "$ROOT/scripts/merge-cursor-hooks.js"' \
+  && has "$PS1" 'node (Join-Path $Root "scripts\merge-cursor-hooks.js")' \
+  && ok "hook upgrade parity: Bash and PowerShell use the shared ownership merger" \
+  || bad "hook upgrade parity: installers do not share the ownership merger"
 
 for tok in '--qoder "$QODER"' '--kiro "$KIRO"'; do
   has "$SH" "$tok" \

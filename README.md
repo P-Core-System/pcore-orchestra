@@ -316,6 +316,11 @@ enterprise, seven-stage, and delivery agents; the quality-gate hook also covers
 compatibility path. Legacy `hooks.json`, `kiro.yaml`, and `crew/` files are not
 the V3 custom-agent discovery or spawn path.
 
+On upgrade, Cursor, Qoder, Kiro, and Claude replace each complete
+Orchestra-owned hook entry or group by command identity. This refreshes managed
+matchers while preserving foreign hooks and unrelated settings. A group that
+mixes managed and foreign commands is preserved and reported as ambiguous.
+
 Prompt/session hooks select Kiro only from explicit `PCORE_HOOK_HOST=kiro`, an
 installed `.kiro` hook path, or `orchestra-hooks.json` beside the hook. A
 process-wide `KIRO_CONFIG_DIR` is installer configuration, not host evidence,

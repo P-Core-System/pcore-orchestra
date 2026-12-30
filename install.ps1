@@ -296,33 +296,8 @@ function Install-Cursor {
     }
   }
 
-  # Merge hooks.json
-  $mergeJs = @'
-const fs = require("fs");
-const path = require("path");
-const cursor = process.argv[2];
-const srcPath = process.argv[3];
-const destPath = path.join(cursor, "hooks.json");
-const src = JSON.parse(fs.readFileSync(srcPath, "utf8"));
-let dest = { version: 1, hooks: {} };
-if (fs.existsSync(destPath)) {
-  try { dest = JSON.parse(fs.readFileSync(destPath, "utf8")); } catch {}
-  dest.hooks = dest.hooks || {};
-}
-for (const [event, entries] of Object.entries(src.hooks || {})) {
-  const existing = dest.hooks[event] || [];
-  const names = new Set(existing.map((e) => e.command));
-  for (const entry of entries) {
-    if (!names.has(entry.command)) existing.push(entry);
-  }
-  dest.hooks[event] = existing;
-}
-fs.writeFileSync(destPath, JSON.stringify(dest, null, 2) + "\n");
-console.log("  Merged hooks.json ->", destPath);
-'@
-  $mergeFile = Join-Path $env:TEMP "orchestra-merge-hooks.js"
-  Set-Content -Path $mergeFile -Value $mergeJs -Encoding UTF8
-  node $mergeFile $CursorDir (Join-Path $Bundle "hooks.json")
+  # Replace complete Orchestra-owned entries while preserving foreign entries.
+  node (Join-Path $Root "scripts\merge-cursor-hooks.js") $CursorDir (Join-Path $Bundle "hooks.json")
 
   # Autonomy: CLI + permissions.json + sandbox.json (preserves auth/model)
   node (Join-Path $Root "scripts\merge-autonomy-config.js") --cursor --cursor-home $CursorDir
@@ -424,33 +399,8 @@ function Install-Kiro {
     }
   }
 
-  # Merge hooks.json
-  $mergeJs = @'
-const fs = require("fs");
-const path = require("path");
-const kiro = process.argv[2];
-const srcPath = process.argv[3];
-const destPath = path.join(kiro, "hooks.json");
-const src = JSON.parse(fs.readFileSync(srcPath, "utf8"));
-let dest = { version: 1, hooks: {} };
-if (fs.existsSync(destPath)) {
-  try { dest = JSON.parse(fs.readFileSync(destPath, "utf8")); } catch {}
-  dest.hooks = dest.hooks || {};
-}
-for (const [event, entries] of Object.entries(src.hooks || {})) {
-  const existing = dest.hooks[event] || [];
-  const names = new Set(existing.map((e) => e.command));
-  for (const entry of entries) {
-    if (!names.has(entry.command)) existing.push(entry);
-  }
-  dest.hooks[event] = existing;
-}
-fs.writeFileSync(destPath, JSON.stringify(dest, null, 2) + "\n");
-console.log("  Merged hooks.json ->", destPath);
-'@
-  $mergeFile = Join-Path $env:TEMP "orchestra-merge-hooks-kiro.js"
-  Set-Content -Path $mergeFile -Value $mergeJs -Encoding UTF8
-  node $mergeFile $KiroDir (Join-Path $Bundle "hooks.json")
+  # Keep the legacy flat surface current without changing its schema.
+  node (Join-Path $Root "scripts\merge-cursor-hooks.js") $KiroDir (Join-Path $Bundle "hooks.json")
 
   # Merge legacy settings.json hooks and write the current Kiro V3 standalone
   # global hook document (~/.kiro/hooks/orchestra-hooks.json).

@@ -14,6 +14,7 @@ const path = require("node:path");
 const { isDeepStrictEqual } = require("node:util");
 const { buildHooks: buildQoderHooks } = require("./merge-qoder-settings.js");
 const { buildHooks: buildKiroHooks, buildStandaloneHooks } = require("./merge-kiro-settings.js");
+const { managedNestedGroups } = require("./lib/managed-hooks.js");
 const { run: checkKiroAgents } = require("./generate-kiro-agent-configs.js");
 const { INDEXED_SKILLS, parseAgentFrontmatter } = require("./lib/context-budget.js");
 const { migrateConfig } = require("./lib/opencode-v2.js");
@@ -223,10 +224,6 @@ function sameMultiset(left, right) {
   return left.map(serialize).sort().join("\n") === right.map(serialize).sort().join("\n");
 }
 
-function groupIsManaged(group) {
-  return Boolean(group && Array.isArray(group.hooks) && group.hooks.some((hook) => managedCommand(hook?.command)));
-}
-
 function checkMergedHooks(state, file, expectedHooks, nested) {
   const document = readJson(state, file);
   if (!document || !document.hooks || typeof document.hooks !== "object") {
@@ -238,7 +235,7 @@ function checkMergedHooks(state, file, expectedHooks, nested) {
     const expected = expectedHooks[event] || [];
     const actual = Array.isArray(document.hooks[event]) ? document.hooks[event] : [];
     const managed = nested
-      ? actual.filter(groupIsManaged)
+      ? managedNestedGroups(actual, expected)
       : actual.filter((entry) => managedCommand(entry?.command));
     if (!sameMultiset(expected, managed)) addDrift(state, file, `managed hook drift: ${quoteReportValue(event)}`);
   }

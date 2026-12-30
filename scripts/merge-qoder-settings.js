@@ -8,7 +8,7 @@
  * Qoder hooks schema (PascalCase events, nested matcher/hooks arrays,
  * absolute commands anchored at the Qoder home). All other settings keys
  * (model, security, permissions, mcpServers, ...) are preserved untouched.
- * Idempotent: hook entries are deduped by command string.
+ * Incoming Orchestra command identities replace their complete managed group.
  *
  * Usage:
  *   node scripts/merge-qoder-settings.js [--qoder-home DIR] [--dry-run]
@@ -19,6 +19,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
+const { mergeNestedGroups } = require("./lib/managed-hooks.js");
 
 const ROOT = path.join(__dirname, "..");
 
@@ -62,16 +63,8 @@ function convertEvent(entries, qoderHome) {
   });
 }
 
-function dedupeGroups(existing, incoming) {
-  const seen = new Set();
-  const out = [];
-  for (const group of [...(existing || []), ...incoming]) {
-    const key = JSON.stringify((group.hooks || []).map((h) => h.command).sort());
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(group);
-  }
-  return out;
+function dedupeGroups(existing, incoming, onAmbiguous) {
+  return mergeNestedGroups(existing, incoming, onAmbiguous);
 }
 
 function buildHooks(source, qoderHome) {
@@ -98,7 +91,9 @@ function main() {
   }
   dest.hooks = dest.hooks || {};
   for (const [event, groups] of Object.entries(converted)) {
-    dest.hooks[event] = dedupeGroups(dest.hooks[event], groups);
+    dest.hooks[event] = dedupeGroups(dest.hooks[event], groups, () => {
+      console.log(`  WARN: preserved ambiguous ${event} hook group containing managed and foreign commands`);
+    });
   }
 
   const serialized = JSON.stringify(dest, null, 2) + "\n";

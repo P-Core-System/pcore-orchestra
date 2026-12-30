@@ -8,7 +8,7 @@
  * `{matcher, hooks:[{type,command,timeout}]}`), so the conversion helpers are
  * shared with scripts/merge-qoder-settings.js. All other settings keys
  * (permissions, model, env, mcpServers, ...) are preserved untouched.
- * Idempotent: hook entries are deduped by command string.
+ * Incoming Orchestra command identities replace their complete managed group.
  *
  * Usage:
  *   node scripts/merge-claude-settings.js [--claude-home DIR] [--dry-run]
@@ -62,7 +62,9 @@ function main() {
   }
   dest.hooks = dest.hooks || {};
   for (const [event, groups] of Object.entries(converted)) {
-    dest.hooks[event] = dedupeGroups(dest.hooks[event], groups);
+    dest.hooks[event] = dedupeGroups(dest.hooks[event], groups, () => {
+      console.log(`  WARN: preserved ambiguous ${event} hook group containing managed and foreign commands`);
+    });
   }
 
   const serialized = JSON.stringify(dest, null, 2) + "\n";

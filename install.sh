@@ -382,30 +382,8 @@ install_cursor() {
     done
   fi
 
-  # Merge hooks.json (dedup by command name)
-  node - "$CURSOR" "$BUNDLE/hooks.json" <<'MERGE'
-const fs = require("fs");
-const path = require("path");
-const cursor = process.argv[2];
-const srcPath = process.argv[3];
-const destPath = path.join(cursor, "hooks.json");
-const src = JSON.parse(fs.readFileSync(srcPath, "utf8"));
-let dest = { version: 1, hooks: {} };
-if (fs.existsSync(destPath)) {
-  try { dest = JSON.parse(fs.readFileSync(destPath, "utf8")); } catch {}
-  dest.hooks = dest.hooks || {};
-}
-for (const [event, entries] of Object.entries(src.hooks || {})) {
-  const existing = dest.hooks[event] || [];
-  const names = new Set(existing.map((e) => e.command));
-  for (const entry of entries) {
-    if (!names.has(entry.command)) existing.push(entry);
-  }
-  dest.hooks[event] = existing;
-}
-fs.writeFileSync(destPath, JSON.stringify(dest, null, 2) + "\n");
-console.log("  Merged hooks.json ->", destPath);
-MERGE
+  # Replace complete Orchestra-owned entries while preserving foreign entries.
+  node "$ROOT/scripts/merge-cursor-hooks.js" "$CURSOR" "$BUNDLE/hooks.json"
 
   # Link skills for external discovery (Agent Skills compat path, host-independent #26)
   populate_agents_skills
@@ -482,30 +460,8 @@ install_kiro() {
   # Link skills for external discovery
   populate_agents_skills
 
-  # Merge hooks.json
-  node - "$KIRO" "$BUNDLE/hooks.json" <<'MERGE'
-const fs = require("fs");
-const path = require("path");
-const kiro = process.argv[2];
-const srcPath = process.argv[3];
-const destPath = path.join(kiro, "hooks.json");
-const src = JSON.parse(fs.readFileSync(srcPath, "utf8"));
-let dest = { version: 1, hooks: {} };
-if (fs.existsSync(destPath)) {
-  try { dest = JSON.parse(fs.readFileSync(destPath, "utf8")); } catch {}
-  dest.hooks = dest.hooks || {};
-}
-for (const [event, entries] of Object.entries(src.hooks || {})) {
-  const existing = dest.hooks[event] || [];
-  const names = new Set(existing.map((e) => e.command));
-  for (const entry of entries) {
-    if (!names.has(entry.command)) existing.push(entry);
-  }
-  dest.hooks[event] = existing;
-}
-fs.writeFileSync(destPath, JSON.stringify(dest, null, 2) + "\n");
-console.log("  Merged hooks.json ->", destPath);
-MERGE
+  # Keep the legacy flat surface current without changing its schema.
+  node "$ROOT/scripts/merge-cursor-hooks.js" "$KIRO" "$BUNDLE/hooks.json"
 
   # Also merge hooks into Kiro settings.json (Qoder-style PascalCase events)
   node "$ROOT/scripts/merge-kiro-settings.js" --kiro-home "$KIRO"
@@ -1333,7 +1289,7 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
   [[ "$INSTALL_STUDIO" -eq 1 ]] && echo "  Studio dashboard: build + dist to ~/.local/share/orchestra-studio/dist"
   echo ""
   echo "DRY RUN: Hook-merge preview (would merge into each host's hooks.json/settings.json):"
-  [[ "$INSTALL_CURSOR" -eq 1 ]] && echo "  - Cursor:   hooks.json (dedup by command name)"
+  [[ "$INSTALL_CURSOR" -eq 1 ]] && echo "  - Cursor:   hooks.json (managed entries refreshed by command identity)"
   [[ "$INSTALL_OPENCODE" -eq 1 ]] && echo "  - OpenCode: opencode.json (permission + agents; MCP secrets preserved)"
   [[ "$INSTALL_QODER" -eq 1 ]] && echo "  - Qoder CLI: settings.json (model/security/mcpServers preserved)"
   [[ "$INSTALL_CLAUDE" -eq 1 ]] && echo "  - Claude Code: settings.json (permissions/model/env/mcpServers preserved)"

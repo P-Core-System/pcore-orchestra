@@ -514,6 +514,18 @@ for (const file of process.argv.slice(2)) {
     value.providers.user = { models: { custom: { name: "keep" } } };
     value.permissions ||= [];
     value.permissions.push({ action: "user.extension", resource: "*", effect: "allow" });
+  } else {
+    const event = file.endsWith("hooks.json") ? "subagentStop" : "SubagentStop";
+    const rows = value.hooks?.[event] || [];
+    rows.reverse();
+    for (const row of rows) {
+      if (typeof row.matcher === "string") row.matcher = row.matcher.replace(/\|uat-agent$/, "");
+    }
+    if (file.endsWith("hooks.json")) {
+      rows.unshift({ command: "node /opt/user/foreign-hook.js", matcher: "foreign" });
+    } else {
+      rows.unshift({ hooks: [{ type: "command", command: "node /opt/user/foreign-hook.js" }] });
+    }
   }
   fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 }
@@ -535,7 +547,15 @@ for (const dir of [cursor, opencode, qoder, kiro, claude, codex]) {
   if (fs.readFileSync(path.join(dir, "user-owned.txt"), "utf8") !== "keep\n") process.exit(1);
 }
 for (const file of [path.join(cursor, "hooks.json"), path.join(opencode, "opencode.json"), path.join(qoder, "settings.json"), path.join(kiro, "settings.json"), path.join(claude, "settings.json")]) {
-  if (JSON.parse(fs.readFileSync(file, "utf8")).userExtension?.keep !== true) process.exit(2);
+  const value = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (value.userExtension?.keep !== true) process.exit(2);
+  if (!file.endsWith("opencode.json")) {
+    const event = file.endsWith("hooks.json") ? "subagentStop" : "SubagentStop";
+    const rows = value.hooks?.[event] || [];
+    if (!rows.some((row) => typeof row.matcher === "string" && row.matcher.includes("uat-agent"))) process.exit(6);
+    const commands = rows.flatMap((row) => row.hooks || [row]).map((hook) => hook.command);
+    if (!commands.includes("node /opt/user/foreign-hook.js")) process.exit(7);
+  }
 }
 const oc = JSON.parse(fs.readFileSync(path.join(opencode, "opencode.json"), "utf8"));
 if (oc.providers?.user?.models?.custom?.name !== "keep") process.exit(3);
@@ -543,7 +563,7 @@ if (!oc.permissions?.some((row) => row.action === "user.extension")) process.exi
 if (fs.readFileSync(path.join(codex, "agents", "user-custom.toml"), "utf8") !== "foreign = true\n") process.exit(5);
 NODE
 then
-  ok "all six hosts preserve unrelated files and config fields on reinstall"
+  ok "all six hosts refresh stale hooks and preserve unrelated data on reinstall"
 else
   bad "all-host reinstall changed user-owned data"
 fi

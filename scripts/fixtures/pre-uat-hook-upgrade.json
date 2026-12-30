@@ -1,0 +1,8 @@
+{
+  "staleMatcherSuffix": "|uat-agent",
+  "foreignCommand": "node /opt/user/foreign-hook.js",
+  "unrelated": {
+    "model": "user-model",
+    "theme": "user-theme"
+  }
+}
