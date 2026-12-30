@@ -32,6 +32,29 @@ function assertEqual(actual, expected, message) {
   console.log(`  ✓ ${message}`);
 }
 
+function writeBudgetProject(root, budget) {
+  fs.mkdirSync(root, { recursive: true });
+  fs.writeFileSync(path.join(root, "project.json"), JSON.stringify({ orchestra: { budget } }));
+}
+
+function budgetState(id, projectSlug = id) {
+  return {
+    tokens: { run_id: `spawn-${id}` },
+    project: { slug: projectSlug },
+    last_subagent: "orchestra-planner",
+    model: `model-${id}`,
+  };
+}
+
+async function expectBudgetBlock(spawnAdapter, root, state, prefix) {
+  try {
+    await spawnAdapter.spawn("orchestra-planner", { goal: "budget probe" }, root, "cursor", state);
+  } catch (error) {
+    return error.message.includes(`budget_exceeded: ${prefix}`);
+  }
+  return false;
+}
+
 async function runTests() {
   console.log("=== test-spawn-adapter-integration.js ===");
   let passed = 0;
@@ -78,10 +101,12 @@ async function runTests() {
     try {
       // Check that the call includes detectedHost (from env or state.host)
       assert(subagentStopSource.includes("detectedHost") || subagentStopSource.includes("state.host") || subagentStopSource.includes("process.env"), "detectedHost logic present");
-      passed++;
+      assert(subagentStopSource.includes("worktreePath, host, state"), "hook forwards state to spawn adapter");
+      assert(subagentStopSource.includes("budget_exceeded|loop_blocked|loop_cancelled"), "governance denial cannot use raw-spawn fallback");
+      passed += 3;
     } catch (e) {
       console.log(`  ✗ detectedHost logic: ${e.message}`);
-      failed++;
+      failed += 3;
     }
   }
 
@@ -236,6 +261,76 @@ async function runTests() {
     } catch (e) {
       console.log(`  ✗ all hosts normalized response: ${e.message}`);
       failed += 4;
+    }
+  }
+
+  // Test 11: the real spawn path loads project budget overrides from its worktree.
+  if (spawnAdapter) {
+    const originalWrite = process.stdout.write;
+    const originalStateDir = process.env.PCORE_STATE_DIR;
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), "spawn-budget-integration-"));
+    const stateDir = path.join(temp, "state");
+    const statePath = path.join(stateDir, "execution-budgets.json");
+    const high = {
+      task: { max_model_calls: 100 },
+      agent: { max_model_calls: 100 },
+      model: { max_model_calls_per_hour: 100 },
+      project: { max_model_calls_per_day: 100, max_est_cost_usd_per_month: 100 },
+    };
+    try {
+      process.stdout.write = () => true;
+      process.env.PCORE_STATE_DIR = stateDir;
+
+      const taskRoot = path.join(temp, "task");
+      writeBudgetProject(taskRoot, { ...high, task: { max_model_calls: 1 } });
+      assert(await expectBudgetBlock(spawnAdapter, taskRoot, budgetState("task"), "Task"), "spawn enforces project task override");
+
+      fs.rmSync(stateDir, { recursive: true, force: true });
+      const agentRoot = path.join(temp, "agent");
+      writeBudgetProject(agentRoot, { ...high, agent: { max_model_calls: 1 } });
+      assert(await expectBudgetBlock(spawnAdapter, agentRoot, budgetState("agent"), "Agent"), "spawn enforces project agent override");
+
+      fs.rmSync(stateDir, { recursive: true, force: true });
+      const modelRoot = path.join(temp, "model");
+      writeBudgetProject(modelRoot, { ...high, model: { max_model_calls_per_hour: 1 } });
+      assert(await expectBudgetBlock(spawnAdapter, modelRoot, budgetState("model"), "Model"), "spawn enforces project model override");
+
+      fs.rmSync(stateDir, { recursive: true, force: true });
+      const projectRoot = path.join(temp, "project-day");
+      writeBudgetProject(projectRoot, { ...high, project: { max_model_calls_per_day: 1, max_est_cost_usd_per_month: 100 } });
+      assert(await expectBudgetBlock(spawnAdapter, projectRoot, budgetState("project-day"), "Project"), "spawn enforces project-day override");
+
+      fs.rmSync(stateDir, { recursive: true, force: true });
+      fs.mkdirSync(stateDir, { recursive: true });
+      const month = new Date().toISOString().slice(0, 7);
+      const monthRoot = path.join(temp, "project-month");
+      writeBudgetProject(monthRoot, { ...high, project: { max_model_calls_per_day: 100, max_est_cost_usd_per_month: 10 } });
+      fs.writeFileSync(statePath, JSON.stringify({ version: 1, runs: {}, agents: {}, models: {}, projects: {}, projectMonthly: { monthly: { month, day: month, costToday: 8.5 } }, daily: {}, monthly: {} }));
+      const warning = await spawnAdapter.spawn("orchestra-planner", { goal: "monthly warning" }, monthRoot, "cursor", budgetState("month-warning", "monthly"));
+      assert(warning.success === true, "spawn allows project-month warning");
+      assert(JSON.parse(fs.readFileSync(statePath)).projectMonthly.monthly.limit.maxEstCostUsdPerMonth === 10, "spawn loads project-month override");
+
+      fs.rmSync(stateDir, { recursive: true, force: true });
+      fs.mkdirSync(stateDir, { recursive: true });
+      fs.writeFileSync(statePath, JSON.stringify({ version: 1, runs: {}, agents: {}, models: {}, projects: {}, projectMonthly: { monthly: { month, day: month, costToday: 10 } }, daily: {}, monthly: {} }));
+      assert(await expectBudgetBlock(spawnAdapter, monthRoot, budgetState("month-stop", "monthly"), "Project"), "spawn enforces project-month override");
+
+      fs.rmSync(stateDir, { recursive: true, force: true });
+      const persistedRoot = path.join(temp, "persisted");
+      writeBudgetProject(persistedRoot, { ...high, task: { max_model_calls: 2 } });
+      const persistedState = budgetState("persisted");
+      const first = await spawnAdapter.spawn("orchestra-planner", { goal: "first" }, persistedRoot, "cursor", persistedState);
+      assert(first.success === true, "first spawn persists worktree task limit");
+      assert(await expectBudgetBlock(spawnAdapter, null, persistedState, "Task"), "later spawn cannot weaken persisted task limit");
+      passed += 9;
+    } catch (e) {
+      console.log(`  ✗ spawn budget integration: ${e.message}`);
+      failed += 9;
+    } finally {
+      process.stdout.write = originalWrite;
+      if (originalStateDir === undefined) delete process.env.PCORE_STATE_DIR;
+      else process.env.PCORE_STATE_DIR = originalStateDir;
+      fs.rmSync(temp, { recursive: true, force: true });
     }
   }
 

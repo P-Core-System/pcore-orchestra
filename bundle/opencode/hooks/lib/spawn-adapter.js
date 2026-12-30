@@ -144,6 +144,21 @@ function deriveRunIdFromWorktree(worktreePath) {
   return base.length > 0 ? base : null;
 }
 
+/** Resolve the project root already carried by the spawn call/state. */
+function resolveBudgetRoot(worktreePath, state, payload) {
+  const identityFile = state && state.project && state.project.identityFile;
+  const candidates = [
+    worktreePath,
+    state && state.worktreePath,
+    state && (state.workspaceRoot || state.rootDir || state.cwd),
+    payload && (payload.workspaceRoot || payload.rootDir || payload.cwd),
+    typeof identityFile === "string" && identityFile ? path.dirname(identityFile) : null,
+    process.cwd(),
+  ];
+  const root = candidates.find((candidate) => typeof candidate === "string" && candidate.length > 0);
+  return root ? path.resolve(root) : null;
+}
+
 /** Emit an observability event — fail-open by contract, never throws. */
 function observeEmission(emitFn, payload) {
   if (typeof emitFn !== "function") return;
@@ -220,7 +235,8 @@ async function spawn(agentId, payload, worktreePath, host, state) {
   // If the task/project/model budget is exceeded, block the spawn.
   // Fail-open: if the budget module failed to load, skip the guard.
   if (executionBudget && state) {
-    const budgetCheck = executionBudget.consume(state, { modelCalls: 1 });
+    const budgetRoot = resolveBudgetRoot(worktreePath, state, payload);
+    const budgetCheck = executionBudget.consume(state, { modelCalls: 1 }, {}, budgetRoot);
     if (!budgetCheck.allowed) {
       const err = new Error(`budget_exceeded: ${budgetCheck.reason}`);
       observeDenial(provenance, host, agentId, err);

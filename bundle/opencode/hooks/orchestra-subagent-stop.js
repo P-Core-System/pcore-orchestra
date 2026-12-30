@@ -106,9 +106,9 @@ function conductorSpawnLine(agentId) {
 }
 
 /** Spawn subagent via adapter with fallback to stdout emission. */
-async function spawnSubagent(agentId, payload, worktreePath, host) {
+async function spawnSubagent(agentId, payload, worktreePath, host, state) {
   try {
-    const result = await spawnAdapter(agentId, payload, worktreePath, host);
+    const result = await spawnAdapter(agentId, payload, worktreePath, host, state);
     // Also emit to stdout for backward compatibility (hosts that don't use adapter)
     const taskCall = result.result?.taskCall;
     if (taskCall) {
@@ -116,6 +116,9 @@ async function spawnSubagent(agentId, payload, worktreePath, host) {
     }
     return result;
   } catch (e) {
+    if (/^(budget_exceeded|loop_blocked|loop_cancelled):/.test(e.message || "")) {
+      return { success: false, result: null, error: e.message, artifacts: [] };
+    }
     // Fallback: emit raw JSON to stdout (original behavior)
     const fallbackCall = host === "cursor"
       ? { tool: "Task", subagent_type: agentId, prompt: JSON.stringify(payload) }
@@ -397,7 +400,7 @@ async function handleFixRequired(state) {
     iteration: state.iteration,
   };
   if (!isConductorDrivenHost(host)) {
-    await spawnSubagent(agentId, payload, state.worktreePath, host);
+    await spawnSubagent(agentId, payload, state.worktreePath, host, state);
   }
 
   const modeLabel = mode === LOOP_MODE_ENTERPRISE ? "Enterprise" : mode === LOOP_MODE_SDLC_7STAGE ? "SDLC 7-stage" : "Core";
@@ -684,8 +687,8 @@ async function handlePhaseComplete(state, chain) {
     if (!isConductorDrivenHost(host)) {
       // Spawn both agents concurrently via adapter
       await Promise.all([
-        spawnSubagent(nextAgentId, payload, state.worktreePath, host),
-        spawnSubagent(parallelPhase.agentId, payload, state.worktreePath, host),
+        spawnSubagent(nextAgentId, payload, state.worktreePath, host, state),
+        spawnSubagent(parallelPhase.agentId, payload, state.worktreePath, host, state),
       ]);
     }
     // Also emit concurrent spawn message for backward compatibility
@@ -704,7 +707,7 @@ async function handlePhaseComplete(state, chain) {
   };
   const spawnResult = isConductorDrivenHost(host)
     ? null
-    : await spawnSubagent(nextAgentId, payload, state.worktreePath, host);
+    : await spawnSubagent(nextAgentId, payload, state.worktreePath, host, state);
   
   // Use normalized response to drive phase outcome evaluation
   if (spawnResult && !spawnResult.success) {

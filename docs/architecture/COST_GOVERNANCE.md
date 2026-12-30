@@ -134,13 +134,18 @@ work, task/agent/cost/retry and loop guards still apply regardless of provider.
 
 ```
 spawn(agentId, payload, worktreePath, host, state)
-  → executionBudget.consume(state, { modelCalls: 1 })
+  → resolve canonical budget root from worktree/state/payload
+  → executionBudget.consume(state, { modelCalls: 1 }, {}, budgetRoot)
   → if !allowed → throw budget_exceeded error
   → proceed with dispatch
 ```
 
 Each spawn consumes one model call. If the task, agent, model, project, or
 daily/monthly budget is exceeded, the spawn is blocked before dispatch.
+The phase hook forwards orchestra state into the adapter and does not use its
+raw-host fallback for budget or loop denials. Therefore `project.yaml`
+task/agent/model/project overrides apply on the runtime spawn path, not only
+through direct library calls.
 `checkBudget()` evaluates the same projected hierarchy while holding the same
 read lock, but does not write the state document.
 
