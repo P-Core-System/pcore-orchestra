@@ -74,6 +74,8 @@ function testAdversarialOwnership() {
     { command: "node ./hooks/orchestra-stop.js; touch /tmp/spoof" },
     { command: "node \"./hooks/orchestra-stop.js$(touch /tmp/spoof)\"" },
     { command: "node ./hooks/user-stop.js" },
+    { command: "node ./HOOKS/orchestra-stop.js" },
+    { command: "node ./hooks/ORCHESTRA-STOP.JS" },
   ];
   const stale = [
     { command: "node ./hooks/orchestra-stop.js --legacy" },
@@ -84,6 +86,7 @@ function testAdversarialOwnership() {
   const merged = mergeFlatEntries([...foreign, ...stale, ...stale], incoming);
   assert(foreign.every((entry) => merged.includes(entry)), "foreign same-basename, launcher, root, and metacharacter spoofs survive");
   assert(stale.every((entry) => !merged.includes(entry)), "trusted relative commands with legacy args, Windows separators/case, and duplicates are replaced");
+  assert(merged.some((entry) => entry.command === "node ./HOOKS/orchestra-stop.js"), "wrong-case slash-based POSIX relative path remains foreign");
   assert(merged.filter((entry) => entry.command === incoming[0].command).length === 1, "managed replacement is singular and deterministic");
   assert(parseManagedCommand("node ./hooks/orchestra-stop.js --legacy")?.args[0] === "--legacy", "safe tokenizer exposes benign trailing arguments without executing them");
   assert(parseManagedCommand("printf ./hooks/orchestra-stop.js") === null, "unknown launcher is foreign");
@@ -98,6 +101,14 @@ function testAdversarialOwnership() {
   const windowsIncoming = [{ hooks: [{ command: "node C:/Users/Test/.qoder/hooks/orchestra-stop.js" }] }];
   const windowsStale = [{ hooks: [{ command: "NODE.EXE c:\\users\\test\\.QODER\\HOOKS\\ORCHESTRA-STOP.JS --legacy" }] }];
   assert(mergeNestedGroups(windowsStale, windowsIncoming).length === 1, "Windows drive, separator, and case variants normalize to the trusted target");
+
+  const uncIncoming = [{ hooks: [{ command: 'node "\\\\Server Name\\Share\\hooks\\orchestra-stop.js"' }] }];
+  const uncStale = [{ hooks: [{ command: 'NODE.EXE "\\\\server name/SHARE/hooks/ORCHESTRA-STOP.JS" --legacy' }] }];
+  assert(mergeNestedGroups(uncStale, uncIncoming).length === 1, "Windows UNC separator and case variants normalize to the trusted target");
+  const posixDoubleSlash = [{ hooks: [{ command: 'node "//server name/Share/hooks/orchestra-stop.js"' }] }];
+  assert(mergeNestedGroups(posixDoubleSlash, uncIncoming).includes(posixDoubleSlash[0]), "POSIX double-slash target cannot collide with UNC identity");
+  assert(parseManagedCommand('node "\\\\?\\C:\\hooks\\orchestra-stop.js"') === null, "unsupported extended Windows prefix remains foreign");
+  assert(parseManagedCommand('node "//?/C:/hooks/orchestra-stop.js"') === null, "forward-slash extended Windows prefix remains foreign");
 
   const mixed = [{ hooks: [
     { command: "node ./hooks/orchestra-stop.js --legacy" },

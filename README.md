@@ -318,9 +318,12 @@ the V3 custom-agent discovery or spawn path.
 
 On upgrade, Cursor, Qoder, Kiro, and Claude replace each complete
 Orchestra-owned hook entry or group whose parsed Node target matches the
-trusted host projection. Path separators, dot segments, Windows path case, and
-benign legacy arguments are normalized. Unknown launchers, arbitrary roots,
-and shell/spoof forms remain foreign. A group that mixes managed and foreign
+trusted host projection. Dot segments are normalized. Drive-qualified,
+backslash-relative, and backslash-UNC Windows paths use Windows separator and
+case semantics; slash-based POSIX paths remain case-sensitive, including `//`
+paths. Extended Windows device prefixes are unsupported and remain foreign.
+Benign legacy arguments are replaced. Unknown launchers, arbitrary roots, and
+shell/spoof forms also remain foreign. A group that mixes managed and foreign
 commands is preserved, reported as ambiguous, and fails check mode until it is
 separated.
 

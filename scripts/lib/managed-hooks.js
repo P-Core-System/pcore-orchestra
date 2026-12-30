@@ -28,7 +28,7 @@ function tokenizeCommand(command) {
     }
     if (char === "\\" && quote === '"') {
       const next = command[index + 1];
-      if (next && /["$`\\]/.test(next)) { token += next; index++; started = true; continue; }
+      if (next && /["$`]/.test(next)) { token += next; index++; started = true; continue; }
     }
     if ((!quote || quote === '"') && char === "$" && command[index - 1] !== "\\") return null;
     if ((!quote || quote === '"') && SHELL_META.test(char)) return null;
@@ -42,18 +42,27 @@ function tokenizeCommand(command) {
 
 function normalizeTarget(target) {
   if (typeof target !== "string" || !target) return null;
-  const slash = target.replace(/\\/g, "/");
-  const windowsAbsolute = slash.match(/^([a-z]):\//i);
-  if (windowsAbsolute) {
-    const normalized = path.posix.normalize(slash);
-    return { key: `win:${normalized.toLowerCase()}`, target: normalized, platform: "windows" };
+  if (/^(?:\\\\|\/\/)[?.][\\/]/.test(target)) return null;
+  if (/^\\\\/.test(target)) {
+    const root = target.match(/^\\\\([^\\/]+)[\\/]+([^\\/]+)(?:[\\/]|$)/);
+    if (!root) return null;
+    const normalized = path.win32.normalize(target).replace(/\\/g, "/");
+    return { key: `unc:${normalized.toLowerCase()}`, target: normalized, platform: "windows-unc" };
   }
-  if (slash.startsWith("/")) {
-    const normalized = path.posix.normalize(slash);
+  if (/^[a-z]:[\\/]/i.test(target)) {
+    const normalized = path.win32.normalize(target).replace(/\\/g, "/");
+    return { key: `drive:${normalized.toLowerCase()}`, target: normalized, platform: "windows-drive" };
+  }
+  if (target.startsWith("/")) {
+    const normalized = path.posix.normalize(target);
     return { key: `posix:${normalized}`, target: normalized, platform: "posix" };
   }
-  const normalized = path.posix.normalize(slash.replace(/^\.\//, ""));
-  return { key: `relative:${normalized.toLowerCase()}`, target: normalized, platform: "relative" };
+  if (target.startsWith("\\") || target.includes("\\")) {
+    const normalized = path.win32.normalize(target).replace(/\\/g, "/").replace(/^\.\//, "");
+    return { key: `win-relative:${normalized.toLowerCase()}`, target: normalized, platform: "windows-relative" };
+  }
+  const normalized = path.posix.normalize(target.replace(/^\.\//, ""));
+  return { key: `relative:${normalized}`, target: normalized, platform: "posix-relative" };
 }
 
 function parseManagedCommand(command) {
@@ -73,7 +82,12 @@ function trustedProjection(incoming, nested) {
     const hooks = nested ? item?.hooks || [] : [item];
     for (const hook of hooks) {
       const parsed = parseManagedCommand(hook?.command);
-      if (parsed && parsed.args.length === 0) targets.add(parsed.key);
+      if (parsed && parsed.args.length === 0) {
+        targets.add(parsed.key);
+        if (parsed.platform === "posix-relative") {
+          targets.add(`win-relative:${parsed.target.toLowerCase()}`);
+        }
+      }
     }
   }
   return targets;
