@@ -36,6 +36,30 @@ function check(name, fn) {
   }
 }
 
+function snapshotTree(root) {
+  const rows = [];
+  function walk(dir, relative = "") {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const rel = path.join(relative, entry.name);
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        rows.push(`d:${rel}`);
+        walk(full, rel);
+      } else if (entry.isSymbolicLink()) {
+        rows.push(`l:${rel}:${fs.readlinkSync(full)}`);
+      } else {
+        rows.push(`f:${rel}:${fs.readFileSync(full).toString("hex")}`);
+      }
+    }
+  }
+  walk(root);
+  return rows;
+}
+
+function writeExecutable(file, body) {
+  fs.writeFileSync(file, `#!/usr/bin/env bash\nset -euo pipefail\n${body}\n`, { mode: 0o755 });
+}
+
 // ---- #20: Node version check ----
 check("#20: real install errors when Node < 18", () => {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "orch-preflight-"));
@@ -101,24 +125,54 @@ check("#21: --dry-run lists all selected hosts", () => {
   fs.rmSync(scratch, { recursive: true, force: true });
 });
 
-check("#21: --dry-run does not write any files to HOME", () => {
+check("#21: all-host --dry-run isolates probe writes and leaves HOME unchanged", () => {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "orch-preflight-"));
   const fakeHome = path.join(scratch, "home");
-  fs.mkdirSync(fakeHome, { recursive: true });
+  const fakeBin = path.join(scratch, "bin");
+  const probeTmp = path.join(scratch, "probe-tmp");
+  fs.mkdirSync(path.join(fakeHome, "seed", "nested"), { recursive: true });
+  fs.writeFileSync(path.join(fakeHome, "seed", "nested", "keep.txt"), "unchanged\n");
+  fs.mkdirSync(fakeBin, { recursive: true });
+  fs.mkdirSync(probeTmp, { recursive: true });
+  writeExecutable(path.join(fakeBin, "opencode"), [
+    'mkdir -p "$HOME/.local/state/opencode" "$XDG_STATE_HOME/opencode" "$OPENCODE_CONFIG_DIR"',
+    'printf probe > "$HOME/.local/state/opencode/version.log"',
+    'printf probe > "$XDG_STATE_HOME/opencode/state.log"',
+    'printf probe > "$OPENCODE_CONFIG_DIR/config.log"',
+    'printf "opencode version 9.9.8\\n"',
+  ].join("\n"));
+  writeExecutable(path.join(fakeBin, "npm"), [
+    'mkdir -p "$HOME/.npm/_logs" "$npm_config_cache/_logs"',
+    'printf probe > "$HOME/.npm/_logs/probe.log"',
+    'printf probe > "$npm_config_cache/_logs/probe.log"',
+    'printf "9.9.9\\n"',
+  ].join("\n"));
 
-  const env = { ...process.env, HOME: fakeHome };
-  const before = new Set(fs.readdirSync(fakeHome));
-  const r = spawnSync("bash", [INSTALL_SH, "--dry-run", "--cursor"], {
+  const env = {
+    ...process.env,
+    HOME: fakeHome,
+    TMPDIR: probeTmp,
+    PATH: `${fakeBin}${path.delimiter}${process.env.PATH}`,
+    XDG_CONFIG_HOME: path.join(fakeHome, ".config"),
+    XDG_CACHE_HOME: path.join(fakeHome, ".cache"),
+    XDG_STATE_HOME: path.join(fakeHome, ".local", "state"),
+    XDG_DATA_HOME: path.join(fakeHome, ".local", "share"),
+    OPENCODE_CONFIG_DIR: path.join(fakeHome, ".config", "opencode"),
+    npm_config_cache: path.join(fakeHome, ".npm"),
+  };
+  const before = snapshotTree(fakeHome);
+  const tmpBefore = snapshotTree(probeTmp);
+  const r = spawnSync("bash", [INSTALL_SH, "--dry-run", "--all"], {
     cwd: ROOT,
     env,
     encoding: "utf8",
     timeout: 30000,
   });
-  assert.strictEqual(r.status, 0, `dry-run exit code: ${r.status}`);
-  const after = new Set(fs.readdirSync(fakeHome));
-  for (const entry of after) {
-    assert(!before.has(entry) === false, `dry-run created unexpected entry: ${entry}`);
-  }
+  assert.strictEqual(r.status, 0, `dry-run exit code: ${r.status} ${r.stderr}`);
+  assert(r.stdout.includes("Current: 9.9.8"), "OpenCode probe did not run");
+  assert(r.stdout.includes("Target:  9.9.9"), "npm registry probe did not run");
+  assert.deepStrictEqual(snapshotTree(fakeHome), before, "all-host dry-run mutated HOME");
+  assert.deepStrictEqual(snapshotTree(probeTmp), tmpBefore, "probe temporary root was not cleaned");
   fs.rmSync(scratch, { recursive: true, force: true });
 });
 

@@ -15,6 +15,8 @@ set -euo pipefail
 CHANNEL="${OPENCODE_CHANNEL:-stable}"
 CHECK_ONLY=0
 ALLOW_REMOTE_SCRIPT=0
+PROBE_ROOT=""
+PROBE_ENV=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -28,7 +30,8 @@ Usage: bash scripts/ensure-opencode-latest.sh [--check] [--channel stable|beta|d
 Upgrades OpenCode CLI before orchestra install. Default channel: stable (npm latest).
 
 Options:
-  --check                 Print current vs target version and exit (no install).
+  --check                 Print current vs target version and exit. Version probes
+                          use an isolated temporary HOME/XDG/npm cache and clean it.
   --allow-remote-script  Permit the https://opencode.ai/install (curl | bash)
                          fallback if both bun and npm upgrade paths fail.
 
@@ -42,8 +45,36 @@ EOF
   esac
 done
 
+cleanup_probe_root() {
+  [[ -z "$PROBE_ROOT" ]] || rm -rf -- "$PROBE_ROOT"
+}
+
+configure_read_only_probe() {
+  [[ "$CHECK_ONLY" -eq 1 ]] || return 0
+  PROBE_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/pcore-opencode-check.XXXXXX")"
+  mkdir -p "$PROBE_ROOT/home" "$PROBE_ROOT/config" "$PROBE_ROOT/cache" \
+    "$PROBE_ROOT/state" "$PROBE_ROOT/data" "$PROBE_ROOT/npm-cache" \
+    "$PROBE_ROOT/opencode"
+  PROBE_ENV=(env
+    "HOME=$PROBE_ROOT/home"
+    "XDG_CONFIG_HOME=$PROBE_ROOT/config"
+    "XDG_CACHE_HOME=$PROBE_ROOT/cache"
+    "XDG_STATE_HOME=$PROBE_ROOT/state"
+    "XDG_DATA_HOME=$PROBE_ROOT/data"
+    "OPENCODE_CONFIG_DIR=$PROBE_ROOT/opencode"
+    "npm_config_cache=$PROBE_ROOT/npm-cache"
+    "npm_config_update_notifier=false"
+    "NPM_CONFIG_USERCONFIG=/dev/null"
+  )
+  trap cleanup_probe_root EXIT HUP INT TERM
+}
+
 parse_version() {
-  opencode --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true
+  "${PROBE_ENV[@]}" opencode --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true
+}
+
+registry_version() {
+  "${PROBE_ENV[@]}" npm view "$1" version 2>/dev/null || true
 }
 
 npm_tag_for_channel() {
@@ -60,9 +91,10 @@ npm_tag_for_channel() {
 # downgrade, so always target the v2 package and never step down a major.
 PKG="@opencode/cli"
 
+configure_read_only_probe
 BEFORE="$(parse_version || true)"
 TAG="$(npm_tag_for_channel)"
-TARGET="$(npm view "${PKG}@${TAG}" version 2>/dev/null || true)"
+TARGET="$(registry_version "${PKG}@${TAG}")"
 
 # Refuse auto-downgrades (e.g. npm `latest` pointing at the v1 line).
 if [[ -n "$BEFORE" && -n "$TARGET" ]]; then

@@ -1,7 +1,7 @@
 # P-Core Orchestra — Final Execution Report
 
-**Version:** 3.10.1 → 3.10.2 (planned)
-**Date:** 2026-12-16
+**Version:** 3.10.2 release candidate
+**Date:** 2026-12-30
 **Scope:** Master Prompt 9-phase engineering intelligence & orchestration upgrade
 **Approach:** Incremental, backward-compatible, test-driven; no rewrites, no new dependencies, no premature microservices
 
@@ -9,10 +9,11 @@
 
 ## 1. Current Architecture Assessment
 
-P-Core Orchestra v3.10.1 is a mature, production-ready multi-agent orchestration platform for Cursor, OpenCode CLI, Qoder CLI, Kiro, Claude Code, and Codex CLI.
+P-Core Orchestra v3.10.2 is a release candidate for the production multi-agent orchestration platform for Cursor, OpenCode CLI, Qoder CLI, Kiro, Claude Code, and Codex CLI. Tagging and publication remain gated on the approved all-host install and a green post-install full E2E run.
 
 **Strengths verified:**
-- 71/72 test suites pass (the one failure, `test-kiro-health.js`, is pre-existing and unrelated to this work)
+- Source E2E is 75/83: 75 pass, seven optional-dependency suites skip, and the
+  installed-Qoder capability check remains the expected pre-install deployment gate
 - Atomic state persistence via `safe-write.js` (tmp+rename, quarantine-on-corruption, advisory locking)
 - Loop detection (delegation depth 5, repeated tool calls 3-in-5min) and stall detection (5-min heartbeat, 2-strike abort)
 - Per-agent token budgets (planner 10K, implementer 30K, verifier 15K, reviewer 8K; cycle 63K)
@@ -150,7 +151,7 @@ From `docs/audit/ORCHESTRA_BASELINE.md` (evidence-based, file-referenced):
 | Loop detector | `scripts/test-loop-detector.js` | 42 PASS |
 | Agent contract | `scripts/test-agent-contract.js` | 50 PASS |
 | Memory governance | `scripts/test-memory-governance.js` | 50 PASS |
-| Existing suites | `scripts/test-e2e-suite.js` | 71/72 PASS (1 pre-existing failure) |
+| Existing suites | `scripts/test-e2e-suite.js` | 75/83 PASS; 7 optional skips; installed Qoder pending approved deployment |
 | Mirror sync | `scripts/test-mirror-sync.js` | PASS (byte-identical libs) |
 
 ---
@@ -196,8 +197,9 @@ From `docs/audit/ORCHESTRA_BASELINE.md` (evidence-based, file-referenced):
 
 ```
 node scripts/test-e2e-suite.js
-71/72 suites passed · total ~89s
-  FAILED: test-kiro-health.js (pre-existing, confirmed via git stash)
+75/83 suites passed · 7 optional-dependency suites skipped
+  PRE-INSTALL GATE: installed ~/.qoder has 3 managed-agent drifts
+  REQUIRED BEFORE RELEASE: install all hosts, then rerun to a green E2E verdict
 
 node scripts/test-execution-budget.js
 ALL execution-budget tests passed (28 checks)
@@ -329,7 +331,9 @@ None. All changes are additive and backward-compatible.
 
 **Total new code:** ~2,000 lines across 6 new lib modules + 4 test suites + 6 architecture documents + 1 baseline audit + 1 final report.
 
-**Test results:** All new tests pass; all existing tests continue to pass (71/72, 1 pre-existing Kiro failure unrelated to this work).
+**Test results:** All new tests pass. Source E2E is 75/83 with seven disclosed
+optional-dependency skips and one expected installed-Qoder pre-install failure. Tag,
+push, and publication require the approved all-host install followed by a green E2E run.
 
 **Backward compatibility:** Fully preserved — existing agents, hooks, phase chains, end tokens, and frontmatter format unchanged. All new modules are additive with fail-open behavior.
 
@@ -470,7 +474,7 @@ Functions: `startRun`, `updateRun`, `completeRun`, `getRun`, `queryRuns`, `getSu
 | P3 | test-execution-budget-pricing.js | 24 PASS |
 | P4 | test-execution-records.js | 40 PASS |
 | P4 | test-evaluation-suite.js | 40 PASS |
-| Existing | test-e2e-suite.js | 73/75 PASS (2 pre-existing failures) |
+| Existing | test-e2e-suite.js | 75/83 PASS; 7 optional skips; installed-Qoder deployment gate |
 | Existing | test-mirror-sync.js | PASS (byte-identical libs) |
 | Existing | test-security-scanner.js | PASS |
 | Existing | test-agent-registry.js | PASS (180/180 spawnable) |
@@ -493,5 +497,6 @@ Functions: `startRun`, `updateRun`, `completeRun`, `getRun`, `queryRuns`, `getSu
 | P4 — Observability and evaluation | ✅ Complete + Verified |
 | P5 — Developer experience (documentation sync) | ✅ Complete |
 | P5 — Consolidation (analyzed, not refactored) | 📋 Documented as future opportunity |
+| v3.10.2 release gate | ⏳ All-host install + green post-install E2E required before tag/push/publication |
 
 All changes are backward-compatible, test-driven, introduce no new dependencies, and all lib files remain byte-identical mirrored between Cursor and OpenCode (invariant 18).

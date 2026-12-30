@@ -29,7 +29,7 @@ git clone --branch v3.10.2 --depth 1 https://github.com/P-Core-System/pcore-orch
 cd pcore-orchestra
 bash install.sh
 # One host only: bash install.sh --cursor | --opencode | --qoder | --kiro | --claude | --codex
-# Preview changes: bash install.sh --dry-run
+# Preview changes without writing host config/state/cache: bash install.sh --dry-run
 # Read-only drift audit: bash install.sh --qoder --check  # scope with any host flag
 # Skip CLI upgrade: bash install.sh --skip-opencode-upgrade
 # Track latest (unstable) instead of a pinned tag: drop `--branch v3.10.2` to clone main
