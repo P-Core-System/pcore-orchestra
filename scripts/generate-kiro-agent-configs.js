@@ -21,9 +21,15 @@ const path = require("node:path");
 const {
   splitFrontmatter,
   parseFmFields,
-  walkMarkdown,
 } = require("./lib/agent-frontmatter.js");
 const { dedupeFlat } = require("./lib/context-budget.js");
+const {
+  ManagedPathError,
+  inspectManagedPath,
+  quoteReportValue,
+  requireManagedPath,
+  statusKind,
+} = require("./lib/safe-managed-path.js");
 
 const DEFAULT_SOURCE = path.join(__dirname, "..", "bundle", "agents");
 const MANIFEST_NAME = ".orchestra-managed-agents.json";
@@ -358,9 +364,11 @@ function parseTaskPolicy(fm) {
 
 function safeAgentName(name, fallback) {
   const value = String(name || "").trim();
-  if (!value || value === "." || value === "..") return fallback;
-  if (/[\u0000/\\]/.test(value)) return fallback;
-  return value;
+  const fallbackValue = String(fallback || "").trim();
+  const valid = (candidate) => /^(?!\.\.?$)[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(candidate);
+  if (valid(value)) return value;
+  if (valid(fallbackValue)) return fallbackValue;
+  throw new Error(`unsafe Kiro agent name: ${quoteReportValue(value || fallbackValue)}`);
 }
 
 function isReference(rel) {
@@ -1056,22 +1064,49 @@ function buildAgentConfig(agent, agentNames, existing) {
   return config;
 }
 
-function readJson(file) {
+function readJson(file, anchor = path.dirname(file)) {
   try {
+    requireManagedPath(anchor, file, "file");
     return JSON.parse(fs.readFileSync(file, "utf8"));
   } catch {
     return {};
   }
 }
 
+function walkSourceMarkdown(sourceDir) {
+  requireManagedPath(sourceDir, sourceDir, "directory");
+  const files = [];
+  const visit = (dir) => {
+    requireManagedPath(sourceDir, dir, "directory");
+    const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+    );
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        requireManagedPath(sourceDir, full, "directory");
+        visit(full);
+      } else if (entry.isSymbolicLink()) {
+        throw new ManagedPathError(inspectManagedPath(sourceDir, full, "file"));
+      } else if (entry.name.endsWith(".md")) {
+        requireManagedPath(sourceDir, full, "file");
+        files.push(full);
+      }
+    }
+  };
+  visit(sourceDir);
+  return files;
+}
+
 function readSourceAgents(sourceDir) {
-  const files = walkMarkdown(sourceDir)
+  const files = walkSourceMarkdown(sourceDir)
     .map((file) => ({ file, rel: path.relative(sourceDir, file) }))
     .sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
 
   const entries = [];
   for (const item of files) {
     if (isReference(item.rel)) continue;
+    requireManagedPath(sourceDir, item.file, "file");
     const raw = fs.readFileSync(item.file, "utf8");
     const { fm, body } = splitFrontmatter(raw);
     const fields = fm ? parseFmFields(fm) : {};
@@ -1118,12 +1153,17 @@ function readSourceAgents(sourceDir) {
   };
 }
 
-function expectedOutputs(source, agentsDir) {
+function expectedOutputs(source, agentsDir, kiroHome, unsafePaths, readExisting) {
   const agentNames = source.agents.map((agent) => agent.name);
   const outputs = new Map();
   for (const agent of source.agents) {
     const file = path.join(agentsDir, `${agent.name}.json`);
-    const existing = fs.existsSync(file) ? readJson(file) : {};
+    let existing = {};
+    if (readExisting) {
+      const status = inspectManagedPath(kiroHome, file, "file");
+      if (status.ok) existing = readJson(file, kiroHome);
+      else if (status.code !== "missing") unsafePaths.push(status);
+    }
     const config = buildAgentConfig(agent, agentNames, existing);
     outputs.set(agent.name, `${JSON.stringify(config, null, 2)}\n`);
   }
@@ -1139,17 +1179,18 @@ function manifestDocument(outputs) {
 }
 
 function readManagedNames(kiroHome) {
-  const document = readJson(manifestPath(kiroHome));
+  const document = readJson(manifestPath(kiroHome), kiroHome);
   if (!document || document.version !== 1 || !Array.isArray(document.agents)) return [];
   return document.agents
     .filter((name) => typeof name === "string" && /^[A-Za-z0-9_.-]+$/.test(name))
     .sort();
 }
 
-function managedConfigMatches(file, expectedContent) {
+function managedConfigMatches(file, expectedContent, kiroHome = path.dirname(path.dirname(file))) {
   let actual;
   let expected;
   try {
+    requireManagedPath(kiroHome, file, "file");
     actual = JSON.parse(fs.readFileSync(file, "utf8"));
     expected = JSON.parse(expectedContent);
   } catch {
@@ -1199,48 +1240,93 @@ function removeFileIfPresent(file) {
   return false;
 }
 
+function relativeManagedLabel(root, file, prefix = "") {
+  const relative = path.relative(root, file).split(path.sep).join("/") || ".";
+  return quoteReportValue(prefix ? `${prefix}/${relative}` : relative);
+}
+
+function unsafePathDrift(root, status, prefix = "") {
+  return `${statusKind(status)}: ${relativeManagedLabel(root, status.path, prefix)}`;
+}
+
+function inspectOptional(root, file, expectedType, unsafePaths) {
+  const status = inspectManagedPath(root, file, expectedType);
+  if (!status.ok && status.code !== "missing") unsafePaths.push(status);
+  return status;
+}
+
 function run(options) {
   const kiroHome = path.resolve(options.kiroHome);
   const sourceDir = path.resolve(options.sourceDir || DEFAULT_SOURCE);
   const agentsDir = path.join(kiroHome, "agents");
-  const source = readSourceAgents(sourceDir);
-  const outputs = expectedOutputs(source, agentsDir);
-  const oldManaged = readManagedNames(kiroHome);
-  const expectedManifest = `${JSON.stringify(manifestDocument(outputs), null, 2)}\n`;
+  let source;
+  try {
+    source = readSourceAgents(sourceDir);
+  } catch (error) {
+    if (!options.check || !(error instanceof ManagedPathError)) throw error;
+    return {
+      source: { files: [], agents: [], conflicts: [] },
+      outputs: new Map(),
+      drift: [unsafePathDrift(sourceDir, error.status, "source")],
+      written: 0,
+      unchanged: 0,
+      removed: 0,
+    };
+  }
+
+  const unsafePaths = [];
+  const homeStatus = inspectManagedPath(kiroHome, kiroHome, "directory");
+  if (!homeStatus.ok && homeStatus.code !== "missing") unsafePaths.push(homeStatus);
+  const agentsStatus = inspectManagedPath(kiroHome, agentsDir, "directory");
+  if (!agentsStatus.ok && agentsStatus.code !== "missing") unsafePaths.push(agentsStatus);
   const managedManifest = manifestPath(kiroHome);
+  const manifestStatus = inspectOptional(kiroHome, managedManifest, "file", unsafePaths);
+  const oldManaged = manifestStatus.ok ? readManagedNames(kiroHome) : [];
+  const outputs = expectedOutputs(source, agentsDir, kiroHome, unsafePaths, agentsStatus.ok);
+  const expectedManifest = `${JSON.stringify(manifestDocument(outputs), null, 2)}\n`;
   const legacyJson = legacyNestedJsonPaths(source, agentsDir);
   const rootMarkdown = rootMarkdownPaths(source, agentsDir);
 
   if (options.check) {
-    const drift = [];
+    const drift = unsafePaths.map((status) => unsafePathDrift(kiroHome, status));
     for (const [name, content] of outputs) {
       const file = path.join(agentsDir, `${name}.json`);
-      if (!fs.existsSync(file)) drift.push(`missing: agents/${name}.json`);
-      else if (!managedConfigMatches(file, content)) {
-        drift.push(`differs: agents/${name}.json`);
+      const status = inspectManagedPath(kiroHome, file, "file");
+      if (status.code === "missing") drift.push(`missing: ${relativeManagedLabel(kiroHome, file)}`);
+      else if (status.ok && !managedConfigMatches(file, content, kiroHome)) {
+        drift.push(`differs: ${relativeManagedLabel(kiroHome, file)}`);
       }
     }
-    if (!fs.existsSync(managedManifest)) drift.push(`missing: ${MANIFEST_NAME}`);
-    else if (normalizeEol(fs.readFileSync(managedManifest, "utf8")) !== normalizeEol(expectedManifest)) {
-      drift.push(`differs: ${MANIFEST_NAME}`);
+    if (manifestStatus.code === "missing") drift.push(`missing: ${relativeManagedLabel(kiroHome, managedManifest)}`);
+    else if (manifestStatus.ok && normalizeEol(fs.readFileSync(managedManifest, "utf8")) !== normalizeEol(expectedManifest)) {
+      drift.push(`differs: ${relativeManagedLabel(kiroHome, managedManifest)}`);
     }
     for (const name of oldManaged) {
-      if (!outputs.has(name) && fs.existsSync(path.join(agentsDir, `${name}.json`))) {
-        drift.push(`stale generated agent: agents/${name}.json`);
+      const file = path.join(agentsDir, `${name}.json`);
+      const status = inspectManagedPath(kiroHome, file, "file");
+      if (!outputs.has(name) && status.ok) {
+        drift.push(`stale generated agent: ${relativeManagedLabel(kiroHome, file)}`);
+      } else if (!outputs.has(name) && !status.ok && status.code !== "missing") {
+        drift.push(unsafePathDrift(kiroHome, status));
       }
     }
     for (const file of legacyJson) {
-      if (fs.existsSync(file)) {
-        drift.push(`stale legacy nested JSON: ${path.relative(kiroHome, file)}`);
-      }
+      const status = inspectManagedPath(kiroHome, file, "file");
+      if (status.ok) drift.push(`stale legacy nested JSON: ${relativeManagedLabel(kiroHome, file)}`);
+      else if (status.code !== "missing") drift.push(unsafePathDrift(kiroHome, status));
     }
     for (const file of rootMarkdown) {
-      if (fs.existsSync(file)) {
-        drift.push(`stale duplicate Markdown: ${path.relative(kiroHome, file)}`);
-      }
+      const status = inspectManagedPath(kiroHome, file, "file");
+      if (status.ok) drift.push(`stale duplicate Markdown: ${relativeManagedLabel(kiroHome, file)}`);
+      else if (status.code !== "missing") drift.push(unsafePathDrift(kiroHome, status));
     }
-    return { source, outputs, drift, written: 0, unchanged: 0, removed: 0 };
+    return { source, outputs, drift: [...new Set(drift)].sort(), written: 0, unchanged: 0, removed: 0 };
   }
+
+  for (const name of oldManaged) inspectOptional(kiroHome, path.join(agentsDir, `${name}.json`), "file", unsafePaths);
+  for (const file of legacyJson) inspectOptional(kiroHome, file, "file", unsafePaths);
+  for (const file of rootMarkdown) inspectOptional(kiroHome, file, "file", unsafePaths);
+  if (unsafePaths.length) throw new ManagedPathError(unsafePaths[0]);
 
   fs.mkdirSync(agentsDir, { recursive: true });
   let written = 0;
@@ -1253,7 +1339,8 @@ function run(options) {
 
   for (const [name, content] of outputs) {
     const file = path.join(agentsDir, `${name}.json`);
-    if (fs.existsSync(file) && fs.readFileSync(file, "utf8") === content) {
+    const status = inspectManagedPath(kiroHome, file, "file");
+    if (status.ok && fs.readFileSync(file, "utf8") === content) {
       unchanged++;
     } else {
       fs.writeFileSync(file, content);
@@ -1268,7 +1355,8 @@ function run(options) {
     if (removeFileIfPresent(file)) removed++;
   }
 
-  if (!fs.existsSync(managedManifest) || fs.readFileSync(managedManifest, "utf8") !== expectedManifest) {
+  const finalManifestStatus = inspectManagedPath(kiroHome, managedManifest, "file");
+  if (!finalManifestStatus.ok || fs.readFileSync(managedManifest, "utf8") !== expectedManifest) {
     fs.writeFileSync(managedManifest, expectedManifest);
     written++;
   } else {
@@ -1322,7 +1410,8 @@ function main(argv) {
   const result = run(args);
   for (const conflict of result.source.conflicts) {
     console.warn(
-      `note: flat Kiro name conflict: ${conflict.fileName}: ${conflict.winner} wins over ${conflict.loser}`
+      `note: flat Kiro name conflict: ${quoteReportValue(conflict.fileName)}: ` +
+      `${quoteReportValue(conflict.winner)} wins over ${quoteReportValue(conflict.loser)}`
     );
   }
 
@@ -1348,7 +1437,7 @@ function main(argv) {
   if (dropped.size) {
     const summary = [...dropped.entries()]
       .sort((a, b) => (a[0] < b[0] ? -1 : 1))
-      .map(([name, count]) => `${name} (${count})`)
+      .map(([name, count]) => `${quoteReportValue(name)} (${count})`)
       .join(", ");
     console.warn(`note: dropped unsupported Cursor-only tool(s): ${summary}`);
   }
@@ -1364,7 +1453,7 @@ if (require.main === module) {
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (error) {
-    console.error(`generate-kiro-agent-configs: ${error.message}`);
+    console.error(`generate-kiro-agent-configs: ${quoteReportValue(error && error.message ? error.message : error)}`);
     process.exitCode = 1;
   }
 }

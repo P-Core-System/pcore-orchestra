@@ -197,6 +197,23 @@ if [[ "$CHECK_MODE" -eq 1 ]]; then
   DRIFT=0
   echo "==> install.sh --check (read-only managed-output verification)"
 
+  CHECK_ARGS=(--root "$ROOT" --user-home "$HOME")
+  [[ "$INSTALL_CURSOR" -eq 1 ]] && CHECK_ARGS+=(--cursor "$CURSOR")
+  [[ "$INSTALL_OPENCODE" -eq 1 ]] && CHECK_ARGS+=(--opencode "$OPENCODE")
+  [[ "$INSTALL_QODER" -eq 1 ]] && CHECK_ARGS+=(--qoder "$QODER")
+  [[ "$INSTALL_CLAUDE" -eq 1 ]] && CHECK_ARGS+=(--claude "$CLAUDE")
+  [[ "$INSTALL_CODEX" -eq 1 ]] && CHECK_ARGS+=(--codex "$CODEX")
+  [[ "$INSTALL_KIRO" -eq 1 ]] && CHECK_ARGS+=(--kiro "$KIRO")
+
+  # Validate no-follow managed boundaries before source guards read generated
+  # trees. A failed boundary check short-circuits the remaining read-only work.
+  if node "$ROOT/scripts/check-installed-outputs.js" "${CHECK_ARGS[@]}"; then
+    VALIDATOR_CLEAN=1
+  else
+    VALIDATOR_CLEAN=0
+    DRIFT=1
+  fi
+
   # Generated mirrors are host-scoped. Do not let drift for an unselected host
   # affect this check, and never regenerate from check mode.
   _check_guard() {
@@ -208,21 +225,16 @@ if [[ "$CHECK_MODE" -eq 1 ]]; then
       DRIFT=1
     fi
   }
-  _check_guard "scripts/enrich-agent-capabilities.js"
-  _check_guard "scripts/gen-agent-registry.js"
-  [[ "$INSTALL_OPENCODE" -eq 1 ]] && _check_guard "scripts/sync-opencode-agents.js"
-  [[ "$INSTALL_QODER" -eq 1 ]] && _check_guard "scripts/sync-qoder-agents.js"
-  [[ "$INSTALL_CLAUDE" -eq 1 ]] && _check_guard "scripts/sync-claude-agents.js"
-  [[ "$INSTALL_CODEX" -eq 1 ]] && _check_guard "scripts/sync-codex-agents.js"
-
-  CHECK_ARGS=(--root "$ROOT" --user-home "$HOME")
-  [[ "$INSTALL_CURSOR" -eq 1 ]] && CHECK_ARGS+=(--cursor "$CURSOR")
-  [[ "$INSTALL_OPENCODE" -eq 1 ]] && CHECK_ARGS+=(--opencode "$OPENCODE")
-  [[ "$INSTALL_QODER" -eq 1 ]] && CHECK_ARGS+=(--qoder "$QODER")
-  [[ "$INSTALL_CLAUDE" -eq 1 ]] && CHECK_ARGS+=(--claude "$CLAUDE")
-  [[ "$INSTALL_CODEX" -eq 1 ]] && CHECK_ARGS+=(--codex "$CODEX")
-  [[ "$INSTALL_KIRO" -eq 1 ]] && CHECK_ARGS+=(--kiro "$KIRO")
-  node "$ROOT/scripts/check-installed-outputs.js" "${CHECK_ARGS[@]}" || DRIFT=1
+  if [[ "$VALIDATOR_CLEAN" -eq 1 ]]; then
+    _check_guard "scripts/enrich-agent-capabilities.js"
+    _check_guard "scripts/gen-agent-registry.js"
+    [[ "$INSTALL_OPENCODE" -eq 1 ]] && _check_guard "scripts/sync-opencode-agents.js"
+    [[ "$INSTALL_QODER" -eq 1 ]] && _check_guard "scripts/sync-qoder-agents.js"
+    [[ "$INSTALL_CLAUDE" -eq 1 ]] && _check_guard "scripts/sync-claude-agents.js"
+    [[ "$INSTALL_CODEX" -eq 1 ]] && _check_guard "scripts/sync-codex-agents.js"
+  else
+    echo "  source guards: skipped after unsafe or drifting managed boundary"
+  fi
 
   echo ""
   if [[ "$DRIFT" -eq 1 ]]; then

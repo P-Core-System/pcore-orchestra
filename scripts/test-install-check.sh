@@ -9,6 +9,7 @@ bad() { echo "${RED}FAIL${NC}: $1"; FAIL=$((FAIL+1)); }
 
 command -v bash >/dev/null 2>&1 || { echo "SKIP: bash not available"; exit 0; }
 command -v node >/dev/null 2>&1 || { echo "SKIP: node not available"; exit 0; }
+command -v timeout >/dev/null 2>&1 || { echo "SKIP: timeout not available for no-follow fixtures"; exit 0; }
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -24,7 +25,7 @@ mkdir -p "$HOME"
 
 run_check() {
   local host="$1"
-  if CHECK_OUT="$(bash "$INSTALL" "--$host" --check 2>&1)"; then
+  if CHECK_OUT="$(timeout 30 bash "$INSTALL" "--$host" --check 2>&1)"; then
     CHECK_RC=0
   else
     CHECK_RC=$?
@@ -49,7 +50,8 @@ expect_check() {
 }
 
 snapshot_tree() {
-  node - "$HOME" <<'NODE'
+  local root="${1:-$HOME}"
+  node - "$root" <<'NODE'
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -70,6 +72,19 @@ function visit(dir, prefix = "") {
 visit(root);
 process.stdout.write(hash.digest("hex"));
 NODE
+}
+
+expect_readonly_check() {
+  local host="$1" label="$2" path_text="$3"
+  local before after
+  before="$(snapshot_tree)"
+  expect_check "$host" 1 "$label" "$path_text"
+  after="$(snapshot_tree)"
+  if [[ "$before" == "$after" ]]; then
+    ok "$label makes zero HOME mutations"
+  else
+    bad "$label mutated the fixture HOME"
+  fi
 }
 
 echo "=== install.sh --check managed-output test ==="
@@ -200,6 +215,120 @@ echo '{"name":"retired-orchestra-agent"}' > "$KIRO_CONFIG_DIR/agents/retired-orc
 expect_check kiro 1 "extra Kiro generated file" "agents/retired-orchestra-agent.json"
 cp "$WORK/kiro-manifest.json" "$KIRO_CONFIG_DIR/.orchestra-managed-agents.json"
 rm "$KIRO_CONFIG_DIR/agents/retired-orchestra-agent.json"
+
+# No-follow safety: managed files, directories, selected-host roots, the Kiro
+# source staging tree, its generated-agent manifest, and source payloads reject
+# links before any read/traversal. FIFO targets would block if followed.
+mkfifo "$WORK/outside-file.fifo"
+cp "$QODER_CONFIG_DIR/agents/architect.md" "$WORK/qoder-architect-link-backup.md"
+rm "$QODER_CONFIG_DIR/agents/architect.md"
+ln -s "$WORK/outside-file.fifo" "$QODER_CONFIG_DIR/agents/architect.md"
+expect_readonly_check qoder "Qoder managed file symlink" "agents/architect.md"
+if [[ "$CHECK_RC" -ne 124 && "$CHECK_OUT" == *"symbolic link"* ]]; then
+  ok "Qoder managed file symlink is rejected before outside FIFO read"
+else
+  bad "Qoder managed file symlink followed or omitted link reason: $CHECK_OUT"
+fi
+rm "$QODER_CONFIG_DIR/agents/architect.md"
+cp "$WORK/qoder-architect-link-backup.md" "$QODER_CONFIG_DIR/agents/architect.md"
+
+mkdir -p "$WORK/outside-skill"
+mkfifo "$WORK/outside-skill/SKILL.md"
+mv "$QODER_CONFIG_DIR/skills/orchestra-loop" "$WORK/qoder-loop-original"
+ln -s "$WORK/outside-skill" "$QODER_CONFIG_DIR/skills/orchestra-loop"
+expect_readonly_check qoder "Qoder managed directory symlink" "skills/orchestra-loop"
+if [[ "$CHECK_RC" -ne 124 && "$CHECK_OUT" == *"symbolic link"* ]]; then
+  ok "Qoder managed directory symlink is rejected before traversal"
+else
+  bad "Qoder managed directory symlink followed or omitted link reason: $CHECK_OUT"
+fi
+rm "$QODER_CONFIG_DIR/skills/orchestra-loop"
+mv "$WORK/qoder-loop-original" "$QODER_CONFIG_DIR/skills/orchestra-loop"
+
+mv "$QODER_CONFIG_DIR" "$WORK/qoder-root-original"
+ln -s "$WORK/qoder-root-original" "$QODER_CONFIG_DIR"
+expect_readonly_check qoder "Qoder selected-host root symlink" 'qoder: "."'
+rm "$QODER_CONFIG_DIR"
+mv "$WORK/qoder-root-original" "$QODER_CONFIG_DIR"
+
+rm "$KIRO_CONFIG_DIR/.orchestra-managed-agents.json"
+ln -s "$WORK/outside-file.fifo" "$KIRO_CONFIG_DIR/.orchestra-managed-agents.json"
+expect_readonly_check kiro "Kiro manifest symlink" ".orchestra-managed-agents.json"
+if [[ "$CHECK_RC" -ne 124 && "$CHECK_OUT" == *"symbolic link"* ]]; then
+  ok "Kiro manifest symlink is rejected before outside FIFO read"
+else
+  bad "Kiro manifest symlink followed or omitted link reason: $CHECK_OUT"
+fi
+rm "$KIRO_CONFIG_DIR/.orchestra-managed-agents.json"
+cp "$WORK/kiro-manifest.json" "$KIRO_CONFIG_DIR/.orchestra-managed-agents.json"
+
+mv "$KIRO_CONFIG_DIR/orchestra-agent-src" "$WORK/kiro-source-original"
+ln -s "$WORK/kiro-source-original" "$KIRO_CONFIG_DIR/orchestra-agent-src"
+expect_readonly_check kiro "Kiro orchestra-agent-src symlink" "orchestra-agent-src"
+rm "$KIRO_CONFIG_DIR/orchestra-agent-src"
+mv "$WORK/kiro-source-original" "$KIRO_CONFIG_DIR/orchestra-agent-src"
+
+SOURCE_FIXTURE="$WORK/source-fixture"
+mkdir -p "$SOURCE_FIXTURE"
+cp -a "$ROOT/bundle" "$SOURCE_FIXTURE/bundle"
+rm "$SOURCE_FIXTURE/bundle/qoder/agents/architect.md"
+ln -s "$WORK/outside-file.fifo" "$SOURCE_FIXTURE/bundle/qoder/agents/architect.md"
+source_fixture_before="$(snapshot_tree "$SOURCE_FIXTURE")"
+home_before="$(snapshot_tree)"
+if CHECK_OUT="$(timeout 30 node "$ROOT/scripts/check-installed-outputs.js" \
+    --root "$SOURCE_FIXTURE" --user-home "$HOME" --qoder "$QODER_CONFIG_DIR" 2>&1)"; then
+  CHECK_RC=0
+else
+  CHECK_RC=$?
+fi
+if [[ "$CHECK_RC" -eq 1 && "$CHECK_OUT" == *"source/bundle/qoder/agents/architect.md"* \
+    && "$CHECK_OUT" == *"symbolic link"* ]]; then
+  ok "managed source symlink exits 1 with a safe source path"
+else
+  bad "managed source symlink was followed or misreported: rc=$CHECK_RC $CHECK_OUT"
+fi
+if [[ "$CHECK_RC" -ne 124 ]]; then
+  ok "managed source symlink is rejected before outside FIFO read"
+else
+  bad "managed source symlink followed the outside FIFO"
+fi
+if [[ "$source_fixture_before" == "$(snapshot_tree "$SOURCE_FIXTURE")" \
+    && "$home_before" == "$(snapshot_tree)" ]]; then
+  ok "source symlink check makes zero source and HOME mutations"
+else
+  bad "source symlink check mutated source or HOME"
+fi
+rm -rf "$SOURCE_FIXTURE"
+
+# Hostile managed filenames remain one escaped report line. They cannot inject
+# terminal control sequences, fake drift lines, or ambiguous backslash escapes.
+hostile_name=$'retired\nline\rpart\t\033[31m"\\\u202e.md'
+printf 'hostile filename only\n' > "$QODER_CONFIG_DIR/agents/$hostile_name"
+before_hostile="$(snapshot_tree)"
+expect_check qoder 1 "hostile managed filename" "retired\\nline\\rpart\\t\\x1b"
+after_hostile="$(snapshot_tree)"
+printf '%s\n' "$CHECK_OUT" > "$WORK/hostile-output.txt"
+if node - "$WORK/hostile-output.txt" <<'NODE'
+const fs = require("node:fs");
+const output = fs.readFileSync(process.argv[2], "utf8");
+const drift = output.split("\n").filter((line) => line.includes("DRIFT qoder:"));
+if (drift.length !== 1) process.exit(1);
+if (/[\r\t\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u2029]/u.test(drift[0])) process.exit(2);
+for (const token of ["\\n", "\\r", "\\t", "\\x1b", "\\\\", '\\"', "\\u{202e}"]) {
+  if (!drift[0].includes(token)) process.exit(3);
+}
+NODE
+then
+  ok "hostile filename output is one terminal-safe escaped drift line"
+else
+  bad "hostile filename output is unsafe or multiline: $CHECK_OUT"
+fi
+if [[ "$before_hostile" == "$after_hostile" ]]; then
+  ok "hostile filename check makes zero HOME mutations"
+else
+  bad "hostile filename check mutated HOME"
+fi
+rm "$QODER_CONFIG_DIR/agents/$hostile_name"
 
 # Check mode is byte/name read-only across the complete fixture HOME and source.
 before="$(snapshot_tree)"

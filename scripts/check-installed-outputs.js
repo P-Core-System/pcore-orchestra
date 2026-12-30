@@ -17,8 +17,14 @@ const { buildHooks: buildKiroHooks, buildStandaloneHooks } = require("./merge-ki
 const { run: checkKiroAgents } = require("./generate-kiro-agent-configs.js");
 const { INDEXED_SKILLS } = require("./lib/context-budget.js");
 const { migrateConfig, permissionReplaceActions } = require("./lib/opencode-v2.js");
+const {
+  inspectManagedPath,
+  quoteReportValue,
+  statusKind,
+} = require("./lib/safe-managed-path.js");
 
 const HOSTS = new Set(["cursor", "opencode", "qoder", "claude", "codex", "kiro"]);
+const byName = (left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0);
 
 function parseArgs(argv) {
   const options = { root: path.resolve(__dirname, ".."), hosts: new Map() };
@@ -28,13 +34,37 @@ function parseArgs(argv) {
     else if (arg === "--user-home" && argv[i + 1]) options.userHome = path.resolve(argv[++i]);
     else if (arg.startsWith("--") && HOSTS.has(arg.slice(2)) && argv[i + 1]) {
       options.hosts.set(arg.slice(2), path.resolve(argv[++i]));
-    } else throw new Error(`unknown or incomplete option: ${arg}`);
+    } else throw new Error(`unknown or incomplete option: ${quoteReportValue(arg)}`);
   }
   if (!options.hosts.size) throw new Error("at least one selected host is required");
   return options;
 }
 
-function readJson(file) {
+function relativeLabel(state, target, source = false) {
+  const root = source ? state.root : state.home;
+  const relative = path.relative(root, target).split(path.sep).join("/") || ".";
+  const label = source ? `source/${relative}` : relative;
+  return `${state.host}: ${quoteReportValue(label)}`;
+}
+
+function addDrift(state, target, kind, source = false) {
+  state.drift.push(`${relativeLabel(state, target, source)} (${quoteReportValue(kind)})`);
+}
+
+function addUnsafePath(state, status, source = false) {
+  addDrift(state, status.path, statusKind(status), source);
+}
+
+function inspectFor(state, target, expectedType, source = false) {
+  return inspectManagedPath(source ? state.root : state.targetRoot, target, expectedType);
+}
+
+function readJson(state, file, source = false) {
+  const status = inspectFor(state, file, "file", source);
+  if (!status.ok) {
+    addUnsafePath(state, status, source);
+    return null;
+  }
   try {
     return JSON.parse(fs.readFileSync(file, "utf8"));
   } catch {
@@ -42,17 +72,31 @@ function readJson(file) {
   }
 }
 
-function listFiles(root) {
+function listFiles(state, root, source = false) {
   const files = [];
-  if (!fs.existsSync(root)) return files;
+  const rootStatus = inspectFor(state, root, "directory", source);
+  if (!rootStatus.ok) {
+    if (source || rootStatus.code !== "missing") addUnsafePath(state, rootStatus, source);
+    return files;
+  }
   const visit = (dir, prefix) => {
-    const entries = fs.readdirSync(dir, { withFileTypes: true })
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const beforeRead = inspectFor(state, dir, "directory", source);
+    if (!beforeRead.ok) {
+      addUnsafePath(state, beforeRead, source);
+      return;
+    }
+    const entries = fs.readdirSync(dir, { withFileTypes: true }).sort(byName);
     for (const entry of entries) {
       const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
       const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) visit(full, rel);
-      else files.push(rel);
+      const status = inspectFor(state, full, entry.isDirectory() ? "directory" : "file", source);
+      if (!status.ok) {
+        addUnsafePath(state, status, source);
+      } else if (entry.isDirectory()) {
+        visit(full, rel);
+      } else {
+        files.push(rel);
+      }
     }
   };
   visit(root, "");
@@ -61,39 +105,37 @@ function listFiles(root) {
 
 function sameFile(source, target) {
   try {
-    const sourceStat = fs.lstatSync(source);
-    const targetStat = fs.lstatSync(target);
-    if (!sourceStat.isFile() || !targetStat.isFile()) return false;
     return fs.readFileSync(source).equals(fs.readFileSync(target));
   } catch {
     return false;
   }
 }
 
-function relativeLabel(host, hostHome, target) {
-  const rel = path.relative(hostHome, target).split(path.sep).join("/");
-  return `${host}: ${rel || "."}`;
-}
-
-function addDrift(state, target, kind) {
-  state.drift.push(`${relativeLabel(state.host, state.home, target)} (${kind})`);
-}
-
 function compareFile(state, source, target) {
-  if (!fs.existsSync(target)) addDrift(state, target, "missing");
-  else if (!sameFile(source, target)) addDrift(state, target, "differs");
+  const sourceStatus = inspectFor(state, source, "file", true);
+  if (!sourceStatus.ok) {
+    addUnsafePath(state, sourceStatus, true);
+    return;
+  }
+  const targetStatus = inspectFor(state, target, "file");
+  if (!targetStatus.ok) {
+    if (targetStatus.code === "missing") addDrift(state, target, "missing");
+    else addUnsafePath(state, targetStatus);
+    return;
+  }
+  if (!sameFile(source, target)) addDrift(state, target, "differs");
 }
 
 function compareTree(state, sourceRoot, targetRoot, options = {}) {
   const include = options.include || (() => true);
-  const sourceFiles = listFiles(sourceRoot).filter(include);
+  const sourceFiles = listFiles(state, sourceRoot, true).filter(include);
   const expected = new Set(sourceFiles);
   for (const rel of sourceFiles) {
     compareFile(state, path.join(sourceRoot, rel), path.join(targetRoot, rel));
   }
-  if (!options.exact || !fs.existsSync(targetRoot)) return;
+  if (!options.exact) return;
   const allowedExtra = options.allowedExtra || new Set();
-  for (const rel of listFiles(targetRoot)) {
+  for (const rel of listFiles(state, targetRoot)) {
     if (!expected.has(rel) && !allowedExtra.has(rel)) {
       addDrift(state, path.join(targetRoot, rel), "extra managed output");
     }
@@ -101,27 +143,48 @@ function compareTree(state, sourceRoot, targetRoot, options = {}) {
 }
 
 function compareRootFiles(state, sourceRoot, targetRoot, predicate, options = {}) {
-  const names = fs.existsSync(sourceRoot)
-    ? fs.readdirSync(sourceRoot, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && predicate(entry.name))
-      .map((entry) => entry.name)
-      .sort()
-    : [];
+  const sourceStatus = inspectFor(state, sourceRoot, "directory", true);
+  if (!sourceStatus.ok) {
+    addUnsafePath(state, sourceStatus, true);
+    return;
+  }
+  const names = [];
+  for (const entry of fs.readdirSync(sourceRoot, { withFileTypes: true }).sort(byName)) {
+    if (!predicate(entry.name)) continue;
+    const status = inspectFor(state, path.join(sourceRoot, entry.name), "file", true);
+    if (!status.ok) addUnsafePath(state, status, true);
+    else names.push(entry.name);
+  }
   const expected = new Set(names);
   for (const name of names) compareFile(state, path.join(sourceRoot, name), path.join(targetRoot, name));
-  if (options.exact === false || !fs.existsSync(targetRoot)) return;
-  for (const entry of fs.readdirSync(targetRoot, { withFileTypes: true })) {
-    if (entry.isFile() && predicate(entry.name) && !expected.has(entry.name)) {
-      addDrift(state, path.join(targetRoot, entry.name), "extra managed output");
-    }
+  if (options.exact === false) return;
+  const targetStatus = inspectFor(state, targetRoot, "directory");
+  if (!targetStatus.ok) {
+    if (targetStatus.code !== "missing") addUnsafePath(state, targetStatus);
+    return;
+  }
+  for (const entry of fs.readdirSync(targetRoot, { withFileTypes: true }).sort(byName)) {
+    if (!predicate(entry.name) || expected.has(entry.name)) continue;
+    const target = path.join(targetRoot, entry.name);
+    const status = inspectFor(state, target, "file");
+    if (!status.ok) addUnsafePath(state, status);
+    else addDrift(state, target, "extra managed output");
   }
 }
 
 function compareNamedTrees(state, sourceRoot, targetRoot, options = {}) {
-  if (!fs.existsSync(sourceRoot)) return;
-  const dirs = fs.readdirSync(sourceRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const sourceStatus = inspectFor(state, sourceRoot, "directory", true);
+  if (!sourceStatus.ok) {
+    addUnsafePath(state, sourceStatus, true);
+    return;
+  }
+  const dirs = [];
+  for (const entry of fs.readdirSync(sourceRoot, { withFileTypes: true }).sort(byName)) {
+    if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
+    const status = inspectFor(state, path.join(sourceRoot, entry.name), "directory", true);
+    if (!status.ok) addUnsafePath(state, status, true);
+    else dirs.push(entry);
+  }
   for (const entry of dirs) {
     compareTree(state, path.join(sourceRoot, entry.name), path.join(targetRoot, entry.name), {
       exact: options.exact !== false,
@@ -149,7 +212,7 @@ function groupIsManaged(group) {
 }
 
 function checkMergedHooks(state, file, expectedHooks, nested) {
-  const document = readJson(file);
+  const document = readJson(state, file);
   if (!document || !document.hooks || typeof document.hooks !== "object") {
     addDrift(state, file, "missing managed hooks");
     return;
@@ -161,7 +224,7 @@ function checkMergedHooks(state, file, expectedHooks, nested) {
     const managed = nested
       ? actual.filter(groupIsManaged)
       : actual.filter((entry) => managedCommand(entry?.command));
-    if (!sameMultiset(expected, managed)) addDrift(state, file, `managed hook drift: ${event}`);
+    if (!sameMultiset(expected, managed)) addDrift(state, file, `managed hook drift: ${quoteReportValue(event)}`);
   }
 }
 
@@ -180,12 +243,12 @@ function commonSkills(state, bundle, sourceKind = "cursor") {
   compareNamedTrees(state, source, path.join(state.home, "skills"));
 }
 
-function sourceHooks(bundle) {
-  return readJson(path.join(bundle, "hooks.json")) || { hooks: {} };
+function sourceHooks(state, bundle) {
+  return readJson(state, path.join(bundle, "hooks.json"), true) || { hooks: {} };
 }
 
 function checkCursorConfig(state, bundle) {
-  checkMergedHooks(state, path.join(state.home, "hooks.json"), sourceHooks(bundle).hooks || {}, false);
+  checkMergedHooks(state, path.join(state.home, "hooks.json"), sourceHooks(state, bundle).hooks || {}, false);
   const configRoot = path.join(bundle, "config", "cursor");
   checkJsonSubset(state, path.join(configRoot, "cli-autonomy.json"), path.join(state.home, "cli-config.json"));
   checkJsonSubset(state, path.join(configRoot, "permissions.json"), path.join(state.home, "permissions.json"));
@@ -214,9 +277,9 @@ function expandHome(value, home) {
 }
 
 function checkJsonSubset(state, source, target, expand = false) {
-  const expectedRaw = readJson(source);
+  const expectedRaw = readJson(state, source, true);
   const expected = expand ? expandHome(expectedRaw, state.userHome) : expectedRaw;
-  const actual = readJson(target);
+  const actual = readJson(state, target);
   if (!expected || !actual || !subsetMatches(expected, actual, true)) addDrift(state, target, "managed config drift");
 }
 
@@ -239,7 +302,7 @@ function checkQoder(state, bundle) {
   });
   commonSkills(state, bundle);
   compareFile(state, path.join(bundle, "ORCHESTRA.md"), path.join(state.home, "ORCHESTRA.md"));
-  const expected = buildQoderHooks(sourceHooks(bundle), state.home);
+  const expected = buildQoderHooks(sourceHooks(state, bundle), state.home);
   checkMergedHooks(state, path.join(state.home, "settings.json"), expected, true);
 }
 
@@ -250,11 +313,11 @@ function checkKiro(state, bundle) {
   compareNamedTrees(state, path.join(bundle, "skills-cursor"), path.join(state.home, "skills-cursor"));
   compareRootFiles(state, path.join(bundle, "rules"), path.join(state.home, "rules"), (name) => /^orchestra-.*\.mdc$/.test(name));
   compareFile(state, path.join(bundle, "ORCHESTRA.md"), path.join(state.home, "ORCHESTRA.md"));
-  checkMergedHooks(state, path.join(state.home, "hooks.json"), sourceHooks(bundle).hooks || {}, false);
-  checkMergedHooks(state, path.join(state.home, "settings.json"), buildKiroHooks(sourceHooks(bundle), state.home), true);
+  checkMergedHooks(state, path.join(state.home, "hooks.json"), sourceHooks(state, bundle).hooks || {}, false);
+  checkMergedHooks(state, path.join(state.home, "settings.json"), buildKiroHooks(sourceHooks(state, bundle), state.home), true);
   const standaloneFile = path.join(state.home, "hooks", "orchestra-hooks.json");
-  const standalone = readJson(standaloneFile);
-  if (!isDeepStrictEqual(canonical(standalone), canonical(buildStandaloneHooks(sourceHooks(bundle), state.home)))) {
+  const standalone = readJson(state, standaloneFile);
+  if (!isDeepStrictEqual(canonical(standalone), canonical(buildStandaloneHooks(sourceHooks(state, bundle), state.home)))) {
     addDrift(state, standaloneFile, "managed config drift");
   }
   const result = checkKiroAgents({ kiroHome: state.home, sourceDir: path.join(bundle, "agents"), check: true });
@@ -266,7 +329,7 @@ function checkClaude(state, bundle) {
   compareRootFiles(state, path.join(bundle, "claude", "agents"), path.join(state.home, "agents"), (name) => name.endsWith(".md"), { exact: false });
   commonSkills(state, bundle);
   compareFile(state, path.join(bundle, "ORCHESTRA.md"), path.join(state.home, "ORCHESTRA.md"));
-  const expected = buildQoderHooks(sourceHooks(bundle), state.home);
+  const expected = buildQoderHooks(sourceHooks(state, bundle), state.home);
   checkMergedHooks(state, path.join(state.home, "settings.json"), expected, true);
 }
 
@@ -283,26 +346,36 @@ function lazyRootKey(state) {
 function checkOpenCodeSkills(state, bundle) {
   const sourceRoot = path.join(bundle, "opencode", "skills");
   const lazyRoot = path.join(state.home, "lazy", "skills", lazyRootKey(state));
-  const names = fs.readdirSync(sourceRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort();
+  const sourceStatus = inspectFor(state, sourceRoot, "directory", true);
+  if (!sourceStatus.ok) {
+    addUnsafePath(state, sourceStatus, true);
+    return;
+  }
+  const names = [];
+  for (const entry of fs.readdirSync(sourceRoot, { withFileTypes: true }).sort(byName)) {
+    if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
+    const status = inspectFor(state, path.join(sourceRoot, entry.name), "directory", true);
+    if (!status.ok) addUnsafePath(state, status, true);
+    else names.push(entry.name);
+  }
   for (const name of names) {
     const targetRoot = INDEXED_SKILLS.has(name) ? path.join(state.home, "skills", name) : path.join(lazyRoot, name);
     compareTree(state, path.join(sourceRoot, name), targetRoot, { exact: true });
     const wrongRoot = INDEXED_SKILLS.has(name) ? path.join(lazyRoot, name) : path.join(state.home, "skills", name);
-    if (fs.existsSync(wrongRoot)) addDrift(state, wrongRoot, "extra managed output");
+    const wrongStatus = inspectFor(state, wrongRoot, "directory");
+    if (wrongStatus.ok) addDrift(state, wrongRoot, "extra managed output");
+    else if (wrongStatus.code !== "missing") addUnsafePath(state, wrongStatus);
   }
   const catalogFile = path.join(state.home, "lazy", "skill-index.json");
-  const catalog = readJson(catalogFile);
+  const catalog = readJson(state, catalogFile);
   const expectedLazy = names.filter((name) => !INDEXED_SKILLS.has(name));
   const actualLazy = Array.isArray(catalog?.skills) ? catalog.skills.map((item) => item.name).sort() : [];
   if (!isDeepStrictEqual(expectedLazy, actualLazy)) addDrift(state, catalogFile, "managed catalog drift");
 }
 
 function checkOpenCodeConfig(state, bundle) {
-  const source = migrateConfig(readJson(path.join(bundle, "config", "opencode", "autonomy.json")) || {});
-  const actual = migrateConfig(readJson(path.join(state.home, "opencode.json")) || {});
+  const source = migrateConfig(readJson(state, path.join(bundle, "config", "opencode", "autonomy.json"), true) || {});
+  const actual = migrateConfig(readJson(state, path.join(state.home, "opencode.json")) || {});
   const stable = ["default_agent", "compaction", "watcher", "snapshots", "instructions", "providers"];
   for (const key of stable) {
     if (source[key] !== undefined && !subsetMatches(source[key], actual[key], true)) {
@@ -317,7 +390,7 @@ function checkOpenCodeConfig(state, bundle) {
     if (name !== "orchestra" && !name.startsWith("orchestra-")) continue;
     const { model: _model, ...expected } = config;
     if (!subsetMatches(expected, actual.agents?.[name], true)) {
-      addDrift(state, path.join(state.home, "opencode.json"), `managed config drift: agents.${name}`);
+      addDrift(state, path.join(state.home, "opencode.json"), `managed config drift: agents.${quoteReportValue(name)}`);
     }
   }
 }
@@ -336,14 +409,30 @@ function checkOpenCode(state, bundle) {
 
 const CHECKERS = { cursor: checkCursor, opencode: checkOpenCode, qoder: checkQoder, claude: checkClaude, codex: checkCodex, kiro: checkKiro };
 
-function installationStarted(host, home) {
+function installationStarted(state) {
+  const { host, home } = state;
+  const homeStatus = inspectFor(state, home, "directory");
+  if (!homeStatus.ok) {
+    if (homeStatus.code === "missing") return false;
+    addUnsafePath(state, homeStatus);
+    return true;
+  }
   const agentAnchor = host === "codex"
     ? path.join(home, "agents", "orchestra.toml")
     : path.join(home, "agents", host === "kiro" ? "orchestra.json" : "orchestra.md");
   const anchors = host === "codex"
     ? [path.join(home, "ORCHESTRA.md"), agentAnchor]
     : [path.join(home, "ORCHESTRA.md"), path.join(home, "hooks", "orchestra-prompt.js"), agentAnchor];
-  return anchors.some((anchor) => fs.existsSync(anchor));
+  let started = false;
+  for (const anchor of anchors) {
+    const status = inspectFor(state, anchor, "file");
+    if (status.ok) started = true;
+    else if (status.code !== "missing") {
+      addUnsafePath(state, status);
+      started = true;
+    }
+  }
+  return started;
 }
 
 function run(options) {
@@ -351,11 +440,38 @@ function run(options) {
   const drift = [];
   const clean = [];
   for (const [host, home] of [...options.hosts].sort(([a], [b]) => a.localeCompare(b))) {
-    if (!installationStarted(host, home)) {
+    const userHome = options.userHome || path.dirname(home);
+    const homeRelative = path.relative(userHome, home);
+    const homeUnderUserRoot = homeRelative === "" || (!homeRelative.startsWith("..") && !path.isAbsolute(homeRelative));
+    const state = {
+      host,
+      home,
+      root: options.root,
+      targetRoot: homeUnderUserRoot ? userHome : home,
+      userHome,
+      drift,
+    };
+    const sourceRoot = inspectFor(state, options.root, "directory", true);
+    if (!sourceRoot.ok) {
+      addUnsafePath(state, sourceRoot, true);
+      continue;
+    }
+    const sourceDriftStart = drift.length;
+    listFiles(state, bundle, true);
+    for (const relative of [
+      "scripts/enrich-agent-capabilities.js",
+      "scripts/gen-agent-registry.js",
+      `scripts/sync-${host}-agents.js`,
+    ]) {
+      const file = path.join(options.root, relative);
+      const status = inspectFor(state, file, "file", true);
+      if (!status.ok && status.code !== "missing") addUnsafePath(state, status, true);
+    }
+    if (drift.length !== sourceDriftStart) continue;
+    if (!installationStarted(state)) {
       clean.push(`${host}: not installed (clean)`);
       continue;
     }
-    const state = { host, home, root: options.root, userHome: options.userHome || path.dirname(home), drift };
     CHECKERS[host](state, bundle);
     if (!drift.some((item) => item.startsWith(`${host}:`))) clean.push(`${host}: managed outputs in sync`);
   }
@@ -373,7 +489,7 @@ if (require.main === module) {
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (error) {
-    console.error(`check-installed-outputs: ${error.message}`);
+    console.error(`check-installed-outputs: ${quoteReportValue(error && error.message ? error.message : error)}`);
     process.exitCode = 1;
   }
 }

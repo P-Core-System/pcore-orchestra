@@ -72,6 +72,23 @@ has "$SH" '&& "$INSTALL_KIRO" -eq 0' \
   && ok "check parity: Kiro-only selection does not expand to all hosts" \
   || bad "check parity: one installer still expands Kiro-only selection to all hosts"
 
+sh_validator_line="$(grep -nF 'if node "$ROOT/scripts/check-installed-outputs.js" "${CHECK_ARGS[@]}"; then' "$SH" | head -1 | cut -d: -f1)"
+sh_guard_line="$(grep -nF '_check_guard "scripts/enrich-agent-capabilities.js"' "$SH" | head -1 | cut -d: -f1)"
+[[ -n "$sh_validator_line" && -n "$sh_guard_line" && "$sh_validator_line" -lt "$sh_guard_line" ]] \
+  && ok "check safety: Bash validator rejects links before source guards" \
+  || bad "check safety: Bash source guards can run before no-follow validation"
+
+ps_validator_line="$(grep -nF '& node (Join-Path $Root "scripts\check-installed-outputs.js") @checkArgs' "$PS1" | head -1 | cut -d: -f1)"
+ps_guard_line="$(grep -nF 'foreach ($guard in $guards)' "$PS1" | head -1 | cut -d: -f1)"
+[[ -n "$ps_validator_line" && -n "$ps_guard_line" && "$ps_validator_line" -lt "$ps_guard_line" ]] \
+  && ok "check safety: PowerShell validator rejects links before source guards" \
+  || bad "check safety: PowerShell source guards can run before no-follow validation"
+
+has "$CHECKER" 'quoteReportValue' \
+  && has "$CHECKER" 'inspectManagedPath' \
+  && ok "check safety: shared validator escapes reports and inspects no-follow paths" \
+  || bad "check safety: shared validator lost path escaping or no-follow inspection"
+
 # ---------------------------------------------------------------------------
 # #17 — Qoder agents/references stripped after copy
 # ---------------------------------------------------------------------------

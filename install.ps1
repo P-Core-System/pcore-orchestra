@@ -946,27 +946,6 @@ if ($Check) {
   Write-Host "==> install.ps1 -Check (read-only managed-output verification)"
   $Drift = $false
 
-  # Generated mirrors are checked only for selected hosts. Check mode never
-  # regenerates the source tree.
-  $guards = @(
-    "scripts\enrich-agent-capabilities.js",
-    "scripts\gen-agent-registry.js"
-  )
-  if ($OpenCode) { $guards += "scripts\sync-opencode-agents.js" }
-  if ($Qoder) { $guards += "scripts\sync-qoder-agents.js" }
-  if ($Claude) { $guards += "scripts\sync-claude-agents.js" }
-  if ($Codex) { $guards += "scripts\sync-codex-agents.js" }
-  foreach ($guard in $guards) {
-    $guardPath = Join-Path $Root $guard
-    $result = & node $guardPath --check 2>$null
-    if ($LASTEXITCODE -eq 0) {
-      Write-Host "  $guard: in sync"
-    } else {
-      Write-Host "  $guard: DRIFT (run the guard to regenerate)"
-      $Drift = $true
-    }
-  }
-
   $checkArgs = @("--root", $Root, "--user-home", $env:USERPROFILE)
   if ($Cursor) { $checkArgs += @("--cursor", $CursorDir) }
   if ($OpenCode) { $checkArgs += @("--opencode", $OpenCodeDir) }
@@ -975,7 +954,34 @@ if ($Check) {
   if ($Codex) { $checkArgs += @("--codex", $CodexDir) }
   if ($Kiro) { $checkArgs += @("--kiro", $KiroDir) }
   & node (Join-Path $Root "scripts\check-installed-outputs.js") @checkArgs
-  if ($LASTEXITCODE -ne 0) { $Drift = $true }
+  $validatorClean = $LASTEXITCODE -eq 0
+  if (-not $validatorClean) { $Drift = $true }
+
+  # Generated mirrors are checked only for selected hosts. Check mode never
+  # regenerates the source tree. The validator runs first so a link boundary
+  # failure prevents these guards from reading any linked source path.
+  $guards = @(
+    "scripts\enrich-agent-capabilities.js",
+    "scripts\gen-agent-registry.js"
+  )
+  if ($OpenCode) { $guards += "scripts\sync-opencode-agents.js" }
+  if ($Qoder) { $guards += "scripts\sync-qoder-agents.js" }
+  if ($Claude) { $guards += "scripts\sync-claude-agents.js" }
+  if ($Codex) { $guards += "scripts\sync-codex-agents.js" }
+  if ($validatorClean) {
+    foreach ($guard in $guards) {
+      $guardPath = Join-Path $Root $guard
+      $result = & node $guardPath --check 2>$null
+      if ($LASTEXITCODE -eq 0) {
+        Write-Host "  $guard: in sync"
+      } else {
+        Write-Host "  $guard: DRIFT (run the guard to regenerate)"
+        $Drift = $true
+      }
+    }
+  } else {
+    Write-Host "  source guards: skipped after unsafe or drifting managed boundary"
+  }
 
   Write-Host ""
   if ($Drift) {

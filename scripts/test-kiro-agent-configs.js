@@ -682,7 +682,7 @@ check("--check reports missing/stale/drifted files without writing", () => {
   fs.writeFileSync(target, `${original}\n// drift\n`);
   const drifted = runCheck(kiroHome, null);
   assert.strictEqual(drifted.status, 1, "content drift exits nonzero");
-  assert(drifted.stderr.includes("differs: agents/orchestra.json"));
+  assert(drifted.stderr.includes('differs: "agents/orchestra.json"'));
   assert.strictEqual(fs.readFileSync(target, "utf8"), `${original}\n// drift\n`, "check does not rewrite drift");
   fs.writeFileSync(target, original);
 
@@ -691,14 +691,14 @@ check("--check reports missing/stale/drifted files without writing", () => {
   fs.rmSync(missing);
   const missingResult = runCheck(kiroHome, null);
   assert.strictEqual(missingResult.status, 1, "missing config exits nonzero");
-  assert(missingResult.stderr.includes("missing: agents/orchestra-planner.json"));
+  assert(missingResult.stderr.includes('missing: "agents/orchestra-planner.json"'));
   assert(!fs.existsSync(missing), "check does not create missing configs");
   fs.writeFileSync(missing, missingContent);
 
   fs.writeFileSync(path.join(agentsDir, "orchestra.md"), "# stale duplicate");
   const staleMarkdown = runCheck(kiroHome, null);
   assert.strictEqual(staleMarkdown.status, 1, "duplicate Markdown exits nonzero");
-  assert(staleMarkdown.stderr.includes("stale duplicate Markdown: agents/orchestra.md"));
+  assert(staleMarkdown.stderr.includes('stale duplicate Markdown: "agents/orchestra.md"'));
   assert(fs.existsSync(path.join(agentsDir, "orchestra.md")), "check leaves cleanup to generation");
   fs.rmSync(path.join(agentsDir, "orchestra.md"));
 
@@ -713,6 +713,63 @@ check("--check reports missing/stale/drifted files without writing", () => {
   assert(staleNested.stderr.includes("stale legacy nested JSON"));
   assert(fs.existsSync(legacyPath), "check does not delete nested JSON");
   fs.rmSync(path.dirname(legacyPath), { recursive: true, force: true });
+});
+
+check("Kiro check and generation reject links without reading or mutating targets", () => {
+  const kiroHome = tempDir("kiro-link-check-");
+  runGenerator(kiroHome, null);
+  const generated = path.join(kiroHome, "agents", "orchestra.json");
+  const generatedContent = fs.readFileSync(generated, "utf8");
+  const outside = path.join(tempDir("kiro-link-outside-"), "outside.json");
+  const marker = "OUTSIDE_SECRET_MUST_NOT_APPEAR";
+  fs.writeFileSync(outside, marker);
+  fs.rmSync(generated);
+  fs.symlinkSync(outside, generated);
+
+  const linkedConfig = runCheck(kiroHome, null);
+  assert.strictEqual(linkedConfig.status, 1, "linked generated config exits nonzero");
+  assert(linkedConfig.stderr.includes('symbolic link: "agents/orchestra.json"'));
+  assert(!linkedConfig.stderr.includes(marker), "outside content is not disclosed");
+  assert.strictEqual(fs.readlinkSync(generated), outside, "check leaves generated link unchanged");
+  assert.strictEqual(fs.readFileSync(outside, "utf8"), marker, "check leaves outside target unchanged");
+  assert.throws(() => runGenerator(kiroHome, null), "generation rejects linked generated config");
+  assert.strictEqual(fs.readlinkSync(generated), outside, "generation leaves generated link unchanged");
+  fs.rmSync(generated);
+  fs.writeFileSync(generated, generatedContent);
+
+  const manifest = path.join(kiroHome, ".orchestra-managed-agents.json");
+  const manifestContent = fs.readFileSync(manifest, "utf8");
+  fs.rmSync(manifest);
+  fs.symlinkSync(outside, manifest);
+  const linkedManifest = runCheck(kiroHome, null);
+  assert.strictEqual(linkedManifest.status, 1, "linked manifest exits nonzero");
+  assert(linkedManifest.stderr.includes('symbolic link: ".orchestra-managed-agents.json"'));
+  assert(!linkedManifest.stderr.includes(marker), "linked manifest content is not disclosed");
+  assert.throws(() => runGenerator(kiroHome, null), "generation rejects linked manifest");
+  assert.strictEqual(fs.readFileSync(outside, "utf8"), marker, "manifest target remains unchanged");
+  fs.rmSync(manifest);
+  fs.writeFileSync(manifest, manifestContent);
+
+  const sourceDir = tempDir("kiro-hostile-source-");
+  const sourceOutside = path.join(tempDir("kiro-source-outside-"), "agent.md");
+  fs.writeFileSync(sourceOutside, marker);
+  const hostileName = "agent\nline\rpart\t\x1b[31m\\\"\u202e.md";
+  fs.symlinkSync(sourceOutside, path.join(sourceDir, hostileName));
+  const emptyHome = tempDir("kiro-hostile-home-");
+  const linkedSource = runCheck(emptyHome, sourceDir);
+  assert.strictEqual(linkedSource.status, 1, "linked source exits nonzero");
+  assert(!linkedSource.stderr.includes(marker), "linked source content is not disclosed");
+  assert(linkedSource.stderr.includes("\\n"));
+  assert(linkedSource.stderr.includes("\\r"));
+  assert(linkedSource.stderr.includes("\\t"));
+  assert(linkedSource.stderr.includes("\\x1b"));
+  assert(linkedSource.stderr.includes("\\\\"));
+  assert(linkedSource.stderr.includes('\\"'));
+  assert(linkedSource.stderr.includes("\\u{202e}"));
+  for (const line of linkedSource.stderr.split("\n")) {
+    assert(!/[\r\t\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u2029]/u.test(line), "report lines contain no raw controls");
+  }
+  assert.strictEqual(fs.readdirSync(emptyHome).length, 0, "source check writes nothing");
 });
 
 for (const dir of tmpDirs) {

@@ -92,6 +92,11 @@ It exits `0` when the selected hosts are clean or not yet installed and `1` with
 concise managed paths when files are missing, stale, different, or unexpectedly
 left over. Runtime state, unrelated custom agents/skills, and user-owned config
 fields are not compared. Check mode never writes the repository or host config.
+Every managed source and destination boundary is inspected without following
+symbolic links, including selected-host roots, nested trees, Kiro's staged
+source, generated JSON, and managed-agent manifest. A link is drift even when
+its target is byte-identical. Reported paths are quoted and control-escaped so
+one hostile filename cannot inject terminal sequences or additional lines.
 
 ```bash
 bash install.sh --qoder --check
