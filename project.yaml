@@ -7,14 +7,14 @@ project:
   owner: maintainer
   description: Global orchestra harness for Cursor, OpenCode CLI, and Qoder CLI
 version:
-  current: 3.10.1
+  current: 3.10.2
   channel: stable
-  build_number: 4
+  build_number: 5
 lifecycle:
   stage: production
   status: active
   started: 2026-01-01
-  updated: '2026-12-22'
+  updated: '2026-12-30'
 repository:
   url: https://github.com/P-Core-System/pcore-orchestra
   branch: main
@@ -295,6 +295,14 @@ _pcore:
   initialized: 2026-07-22 00:00:00+00:00
   orchestration_count: 0
   version_history:
+  - version: 3.10.2
+    date: '2026-12-30'
+    tag: v3.10.2
+    note: 'Governance and reliability patch: Kiro V3 integration, Design First and
+      seven-stage workflow guardrails, atomic state and execution accounting,
+      project-scoped memory, bounded request and execution budgets, safer selected-host
+      installer checks, team activation and repository-scoped Studio recovery, agent
+      mirror/registry consistency, and dependency security updates.'
   - version: 3.10.1
     date: '2026-11-16'
     tag: v3.10.1

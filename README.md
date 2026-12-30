@@ -12,12 +12,12 @@
 [![Claude Code](https://img.shields.io/badge/Claude_Code-CLI-D97757.svg)](https://claude.com/claude-code)
 [![Codex CLI](https://img.shields.io/badge/Codex-CLI-10A37F.svg)](https://developers.openai.com/codex/)
 [![Kiro IDE](https://img.shields.io/badge/Kiro-IDE-000000.svg)](https://www.kiro.dev)
-[![Release](https://img.shields.io/github/v/release/P-Core-System/pcore-orchestra?label=release&color=6C5CE7)](https://github.com/P-Core-System/pcore-orchestra/releases/tag/v3.10.1)
+[![Release](https://img.shields.io/github/v/release/P-Core-System/pcore-orchestra?label=release&color=6C5CE7)](https://github.com/P-Core-System/pcore-orchestra/releases/tag/v3.10.2)
 
 **Repository:** [github.com/P-Core-System/pcore-orchestra](https://github.com/P-Core-System/pcore-orchestra)
 **Docs map:** [docs/index.md](docs/index.md)
 
-**Status:** Production-ready (lifecycle stage: `production`, channel: `stable`) | **Version:** 3.10.1 | **Last updated:** 2026-11-16
+**Status:** Production-ready (lifecycle stage: `production`, channel: `stable`) | **Version:** 3.10.2 | **Last updated:** 2026-12-30
 
 ---
 
@@ -25,14 +25,14 @@
 
 ```bash
 # 1. Clone the stable release tag and install (all six hosts; hooks + skills + agents + settings merge)
-git clone --branch v3.10.1 --depth 1 https://github.com/P-Core-System/pcore-orchestra.git
+git clone --branch v3.10.2 --depth 1 https://github.com/P-Core-System/pcore-orchestra.git
 cd pcore-orchestra
 bash install.sh
 # One host only: bash install.sh --cursor | --opencode | --qoder | --kiro | --claude | --codex
 # Preview changes: bash install.sh --dry-run
 # Read-only drift audit: bash install.sh --qoder --check  # scope with any host flag
 # Skip CLI upgrade: bash install.sh --skip-opencode-upgrade
-# Track latest (unstable) instead of a pinned tag: drop `--branch v3.10.1` to clone main
+# Track latest (unstable) instead of a pinned tag: drop `--branch v3.10.2` to clone main
 # Remove later: bash install.sh --uninstall  (scope with --cursor etc.; add --studio to tear down Studio)
 # Windows: powershell -ExecutionPolicy Bypass -File install.ps1
 # Windows audit parity: powershell -ExecutionPolicy Bypass -File install.ps1 -Qoder -Check

@@ -1,3 +1,11 @@
+- 2026-12-30 — Prepared v3.10.2 release metadata after reconciling the approved
+  post-v3.10.1 commits onto fetched `origin/main`. Version, build date/history,
+  stable install references, supported versions, and complete release notes now
+  agree; no install, tag, push, publish, or host mutation was performed. Files:
+  `package.json`, `package-lock.json`, `project.yaml`, `README.md`, `SECURITY.md`,
+  `CHANGELOG.md`, `context/progress-tracker.md`. Impact: the isolated release branch
+  is ready for verification and a later explicitly approved release operation.
+
 - 2026-12-30 — Serialized execution-record start and update transactions with the existing advisory safe-write lock, preserving atomic writes, public contracts, indexes, and ring limits. A bounded six-process fixture proves concurrent starts and updates retain every record and valid task, agent, and status indexes. Files: `bundle/{hooks,opencode/hooks}/lib/execution-records.js`, `scripts/test-execution-records.js`, `scripts/fixtures/execution-records-worker.js`, `context/progress-tracker.md`. Impact: concurrent hook processes no longer overwrite execution-record changes.
 
 - 2026-12-30 — Made explicit-ID governed-memory retrieval linear by normalizing membership to one `Set` per query while retaining duplicate candidate rows, post-selection predicate intersection, stale/foreign-ID rejection, project isolation, and ordering. A deterministic 4K-ID operation-count regression rejects per-record array scans without wall-clock timing. Files: `bundle/{hooks,opencode/hooks}/lib/memory-governance.js`, `scripts/test-memory-governance.js`, `context/progress-tracker.md`. Impact: large explicit-ID retrieval no longer performs quadratic membership work.

@@ -12,8 +12,65 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.10.2] - 2026-12-30
+
+### Added
+- **Kiro V3 host integration** — flat discoverable agent JSON, standalone PascalCase
+  hooks, native subagent continuation, scoped permission rules, health and lifecycle
+  checks, and source-mapped uninstall behavior now cover Kiro without installing its
+  retired YAML, CLI, crew, or Cursor autonomy formats.
+- **Governance and evaluation controls** — execution budgets and records, loop
+  detection, governed project-scoped memory, agent contracts, strategic domain
+  entities/events, security and observability evidence, UAT/post-deploy stages, and
+  the OpenBot P-Core agents and local operational skills extend the harness.
+- **Request-budget and context-diet tooling** — per-day free-pool accounting,
+  duplicate-work checks, canonical OpenCode database reconciliation, bounded agent
+  step ceilings, lazy specialist indexing, startup diagnostics, and DeepAI Code host
+  parity reduce request and prompt-index waste.
+- **Team and Studio reliability features** — recipient session auto-activation,
+  SQLite session storage, WebSocket listener recovery, and repository-scoped Studio
+  state/service handling improve multi-session coordination.
+- **Design First workflow** — UI work now requires an approved PRD, a rendered draft,
+  visual and flow confirmation, and defined tokens/components before BUILD begins.
+
 ### Changed
-- **Kiro V3 autonomy now uses the supported permission surface** — both installers generate flat `~/.kiro/agents/<name>.json` files with scoped `permissions.rules` and standalone `hooks/orchestra-hooks.json`, and no longer install legacy Kiro YAML, `cli-config.json`, `permissions.json`, `sandbox.json`, or crew config. Generated rules no longer start with `all`/`allow` or inject `evaluate`: workspace reads/writes, local shell, web research, MCP, and subagent delegation are explicit; installs, network, push, deploy, and system changes are approval-gated; secret and destructive commands are denied. Existing uninstall paths still remove legacy Orchestra-owned files while preserving user config. Kiro's **Approve for me** mode remains account/Region/service controlled and cannot be unlocked by Orchestra; the docs now describe the supported **Accept file changes** (formerly Autopilot) and **Supervised** choices without weakening generated read-only agent restrictions.
+- **Seven-stage and five-step workflow guidance** — host mirrors, agent registries,
+  stage agents, approval gates, ordered requirement/deletion/simplification/
+  acceleration/automation evidence, model-neutral prompts, and on-demand context
+  loading are synchronized across supported hosts while the core loop remains
+  compatible.
+- **Atomic state and accounting paths** — shared state, execution records, and
+  hierarchical task/agent/model/project/global budgets use advisory locks plus
+  atomic writes; project limits persist across resumed dispatches and concurrent
+  writers retain their updates.
+- **Dependencies and release security** — transitive `cross-spawn` and `ws` security
+  updates, corrected scanner allowances, and health/sync coverage keep required
+  security and generated-output gates aligned.
+
+### Fixed
+- **Installer checks are complete and read-only** — selected-host `--check` validates
+  managed outputs for Cursor, OpenCode, Qoder, Claude, Codex, and Kiro, rejects linked
+  managed paths before traversal, escapes hostile filenames, and preserves unrelated
+  user files. Bash dry-run now reports real file/directory and hook-merge previews.
+- **Budget enforcement cannot be bypassed by aliases or variants** — free-pool
+  classification, model normalization, empty-database truth, deterministic row caps,
+  account latches, and canonical reconciliation now agree across status, check,
+  verify, sync, and runtime spawn paths without capping paid providers.
+- **Memory and records preserve isolation under load** — every supplied memory filter
+  is intersected, explicit-ID lookup is linear, and concurrent execution-record
+  transactions preserve records and indexes.
+- **Host and generated-tree drift** — Kiro stage coverage, OpenCode spawn/permission
+  routing, Claude/Codex/Qoder mirrors, registry allowlists, health paths, and
+  host-neutral skill instructions now match their source contracts.
+- **Team activation and Studio scoping regressions** — sender sessions are excluded,
+  activation deduplication and secret scanning are corrected, listeners recover, and
+  state no longer crosses repository scope.
+
+### Security
+- **State, scanner, and installer boundaries were tightened** — safe-write corruption
+  quarantine, critical/high secret scanning, scoped Kiro permissions, linked-path
+  rejection, and dependency advisory fixes close the post-3.10.1 findings without
+  weakening fail-open hook behavior.
 
 ## [3.10.1] - 2026-11-16
 
@@ -118,6 +175,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Ambient Cursor hooks chain (plan → implement → verify → review), OpenCode conductor + ambient plugin, memory (short/long-term, hybrid recall via `node:sqlite` FTS5), token budgets, greenfield scaffolding, project bridges, Windows installer (`install.ps1`)
 
 [Unreleased]: https://github.com/P-Core-System/pcore-orchestra/commits/main
+[3.10.2]: https://github.com/P-Core-System/pcore-orchestra/releases/tag/v3.10.2
+[3.10.1]: https://github.com/P-Core-System/pcore-orchestra/releases/tag/v3.10.1
 [3.10.0]: https://github.com/P-Core-System/pcore-orchestra/releases/tag/v3.10.0
 [3.9.0]: https://github.com/P-Core-System/pcore-orchestra/releases/tag/v3.9.0
 [3.8.0]: https://github.com/P-Core-System/pcore-orchestra/releases/tag/v3.8.0
