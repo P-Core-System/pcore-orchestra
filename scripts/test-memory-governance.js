@@ -87,13 +87,44 @@ ok("getMemory returns memory", byId.memory !== null);
 ok("getMemory id matches", byId.memory.id === approved.memoryId);
 
 // ---- Project filter ----
+const betaCandidate = mg.createCandidate({
+  content: "The billing endpoint uses signed requests",
+  category: mg.CAT_SEMANTIC,
+  source: mg.SRC_AGENT,
+  projectSlug: "proj-beta",
+});
+const betaApproved = mg.approveMemory(state, betaCandidate, {
+  validatedBy: mg.SRC_SYSTEM,
+  evidenceCount: 3,
+  corroborated: true,
+});
+ok("second project memory approved", betaApproved.ok === true);
+
 const projMem = mg.getProjectMemories("proj-alpha");
 ok("getProjectMemories ok", projMem.ok === true);
 ok("getProjectMemories has our memory", projMem.memories.some((m) => m.id === approved.memoryId));
+ok("getProjectMemories excludes foreign project", !projMem.memories.some((m) => m.id === betaApproved.memoryId));
 
 // ---- Semantic filter ----
 const semMem = mg.getSemanticMemories("proj-alpha");
 ok("getSemanticMemories ok", semMem.ok === true);
+ok("getSemanticMemories has project semantic memory", semMem.memories.some((m) => m.id === approved.memoryId));
+ok("getSemanticMemories excludes foreign project", !semMem.memories.some((m) => m.id === betaApproved.memoryId));
+
+// ---- Combined filters preserve project boundary ----
+const combined = mg.retrieveMemories({
+  ids: [approved.memoryId, betaApproved.memoryId],
+  projectSlug: "proj-alpha",
+  category: mg.CAT_SEMANTIC,
+  source: mg.SRC_AGENT,
+});
+ok("combined filters retain matching project memory", combined.memories.some((m) => m.id === approved.memoryId));
+ok("combined filters reject explicit foreign ID", !combined.memories.some((m) => m.id === betaApproved.memoryId));
+
+const categoryOnly = mg.retrieveMemories({ category: mg.CAT_SEMANTIC });
+ok("category-only retrieval remains cross-project", [approved.memoryId, betaApproved.memoryId].every((id) => categoryOnly.memories.some((m) => m.id === id)));
+const unscoped = mg.retrieveMemories();
+ok("unscoped retrieval remains cross-project", [approved.memoryId, betaApproved.memoryId].every((id) => unscoped.memories.some((m) => m.id === id)));
 
 // ---- Invalidation ----
 const invalidated = mg.invalidateMemory(state, approved.memoryId, "superseded by new info", "mem-replacement");

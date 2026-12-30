@@ -49,6 +49,7 @@
 | `bundle/hooks/lib/lifecycle-recorder.js` | Lifecycle events and phase timers |
 | `bundle/hooks/lib/heartbeat-monitor.js` | Stall detection and heartbeat |
 | `bundle/hooks/lib/memory-manager.js` | Short-term and long-term memory |
+| `bundle/hooks/lib/memory-governance.js` | Governed memory lifecycle and retrieval; supplied project/category/source/ID predicates are intersected so project-scoped queries cannot return another project's records; unscoped queries remain supported |
 | `bundle/hooks/lib/history-recorder.js` | Orchestration run history |
 | `bundle/hooks/lib/checkpoint-manager.js` | Resumable tasks and crash recovery |
 | `bundle/hooks/lib/context-detector.js` | Six-file workspace context detection |

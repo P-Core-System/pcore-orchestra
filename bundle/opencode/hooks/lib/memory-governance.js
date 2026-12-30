@@ -339,6 +339,16 @@ function storeMemory(state, memoryId) {
 
 // --- Retrieval ---
 
+function matchesRetrievalPredicates(memory, opts, includeInvalid) {
+  if (opts.category != null && memory.category !== opts.category) return false;
+  if (opts.projectSlug != null && memory.project !== opts.projectSlug) return false;
+  if (opts.source != null && memory.source !== opts.source) return false;
+  if (Array.isArray(opts.ids) && !opts.ids.includes(memory.id)) return false;
+  if (!includeInvalid && (memory.validityStatus === VALIDITY_INVALIDATED || memory.validityStatus === VALIDITY_RETRACTED)) return false;
+  if (opts.minConfidence != null && (memory.confidence || 0) < opts.minConfidence) return false;
+  return true;
+}
+
 /**
  * Stage 7: RETRIEVAL — retrieve memories by category, project, source, or ID.
  * @param {object} opts { category?, projectSlug?, source?, ids?, limit?, minConfidence? }
@@ -366,11 +376,7 @@ function retrieveMemories(opts = {}) {
     const memories = ids
       .map((id) => s.memories[id])
       .filter(Boolean)
-      .filter((m) => {
-        if (!includeInvalid && (m.validityStatus === VALIDITY_INVALIDATED || m.validityStatus === VALIDITY_RETRACTED)) return false;
-        if (opts.minConfidence != null && (m.confidence || 0) < opts.minConfidence) return false;
-        return true;
-      })
+      .filter((memory) => matchesRetrievalPredicates(memory, opts, includeInvalid))
       .sort((a, b) => (b.confidence || 0) - (a.confidence || 0))
       .slice(0, opts.limit || 50);
 
