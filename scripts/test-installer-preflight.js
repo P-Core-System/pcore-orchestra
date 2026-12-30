@@ -60,6 +60,77 @@ function writeExecutable(file, body) {
   fs.writeFileSync(file, `#!/usr/bin/env bash\nset -euo pipefail\n${body}\n`, { mode: 0o755 });
 }
 
+function dryRunFixture(probeFailure = false) {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "orch-preflight-"));
+  const roots = {
+    home: path.join(scratch, "caller-home"),
+    tmp: path.join(scratch, "caller-tmp"),
+    config: path.join(scratch, "caller-xdg-config"),
+    cache: path.join(scratch, "caller-xdg-cache"),
+    state: path.join(scratch, "caller-xdg-state"),
+    data: path.join(scratch, "caller-xdg-data"),
+    opencode: path.join(scratch, "caller-opencode"),
+    npm: path.join(scratch, "caller-npm-cache"),
+  };
+  for (const [name, root] of Object.entries(roots)) {
+    fs.mkdirSync(path.join(root, "seed"), { recursive: true });
+    fs.writeFileSync(path.join(root, "seed", `${name}.txt`), `keep-${name}\n`);
+  }
+  const fakeBin = path.join(scratch, "bin");
+  const observation = path.join(scratch, "probe-observation");
+  fs.mkdirSync(fakeBin, { recursive: true });
+  writeExecutable(path.join(fakeBin, "opencode"), [
+    'mkdir -p "$HOME/.local/state/opencode" "$XDG_CONFIG_HOME/opencode" "$XDG_CACHE_HOME/opencode"',
+    'mkdir -p "$XDG_STATE_HOME/opencode" "$XDG_DATA_HOME/opencode" "$OPENCODE_CONFIG_DIR" "$TMPDIR/opencode-direct"',
+    'printf probe > "$HOME/.local/state/opencode/version.log"',
+    'printf probe > "$XDG_CONFIG_HOME/opencode/config.log"',
+    'printf probe > "$XDG_CACHE_HOME/opencode/cache.log"',
+    'printf probe > "$XDG_STATE_HOME/opencode/state.log"',
+    'printf probe > "$XDG_DATA_HOME/opencode/data.log"',
+    'printf probe > "$OPENCODE_CONFIG_DIR/config.log"',
+    'printf probe > "$TMPDIR/opencode-direct/probe.log"',
+    '[[ "${STUB_PROBE_FAIL:-0}" == 1 ]] && exit 7',
+    'printf "opencode version 9.9.8\\n"',
+  ].join("\n"));
+  writeExecutable(path.join(fakeBin, "npm"), [
+    'mkdir -p "$HOME/.npm/_logs" "$npm_config_cache/_logs" "$TMPDIR/npm-direct"',
+    'printf probe > "$HOME/.npm/_logs/probe.log"',
+    'printf probe > "$npm_config_cache/_logs/probe.log"',
+    'printf probe > "$TMPDIR/npm-direct/probe.log"',
+    'test -f "$TMPDIR/opencode-direct/probe.log"',
+    'printf "%s\\n" "$TMPDIR" > "$STUB_OBSERVATION_FILE"',
+    'printf confined > "$STUB_OBSERVATION_FILE.status"',
+    '[[ "${STUB_PROBE_FAIL:-0}" == 1 ]] && exit 8',
+    'printf "9.9.9\\n"',
+  ].join("\n"));
+  const before = Object.fromEntries(Object.entries(roots).map(([name, root]) => [name, snapshotTree(root)]));
+  const env = {
+    ...process.env,
+    HOME: roots.home,
+    TMPDIR: roots.tmp,
+    PATH: `${fakeBin}${path.delimiter}${process.env.PATH}`,
+    XDG_CONFIG_HOME: roots.config,
+    XDG_CACHE_HOME: roots.cache,
+    XDG_STATE_HOME: roots.state,
+    XDG_DATA_HOME: roots.data,
+    OPENCODE_CONFIG_DIR: roots.opencode,
+    npm_config_cache: roots.npm,
+    STUB_OBSERVATION_FILE: observation,
+    STUB_PROBE_FAIL: probeFailure ? "1" : "0",
+  };
+  return { scratch, roots, before, observation, env };
+}
+
+function assertFixtureUnchanged(fixture) {
+  for (const [name, root] of Object.entries(fixture.roots)) {
+    assert.deepStrictEqual(snapshotTree(root), fixture.before[name], `dry-run mutated caller ${name}`);
+  }
+  assert.strictEqual(fs.readFileSync(`${fixture.observation}.status`, "utf8"), "confined", "probe artifacts were not observed while confined");
+  const isolatedTmp = fs.readFileSync(fixture.observation, "utf8").trim();
+  assert.notStrictEqual(isolatedTmp, fixture.roots.tmp, "probe inherited caller TMPDIR");
+  assert(!fs.existsSync(path.dirname(isolatedTmp)), "disposable probe root was not removed");
+}
+
 // ---- #20: Node version check ----
 check("#20: real install errors when Node < 18", () => {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "orch-preflight-"));
@@ -125,55 +196,33 @@ check("#21: --dry-run lists all selected hosts", () => {
   fs.rmSync(scratch, { recursive: true, force: true });
 });
 
-check("#21: all-host --dry-run isolates probe writes and leaves HOME unchanged", () => {
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "orch-preflight-"));
-  const fakeHome = path.join(scratch, "home");
-  const fakeBin = path.join(scratch, "bin");
-  const probeTmp = path.join(scratch, "probe-tmp");
-  fs.mkdirSync(path.join(fakeHome, "seed", "nested"), { recursive: true });
-  fs.writeFileSync(path.join(fakeHome, "seed", "nested", "keep.txt"), "unchanged\n");
-  fs.mkdirSync(fakeBin, { recursive: true });
-  fs.mkdirSync(probeTmp, { recursive: true });
-  writeExecutable(path.join(fakeBin, "opencode"), [
-    'mkdir -p "$HOME/.local/state/opencode" "$XDG_STATE_HOME/opencode" "$OPENCODE_CONFIG_DIR"',
-    'printf probe > "$HOME/.local/state/opencode/version.log"',
-    'printf probe > "$XDG_STATE_HOME/opencode/state.log"',
-    'printf probe > "$OPENCODE_CONFIG_DIR/config.log"',
-    'printf "opencode version 9.9.8\\n"',
-  ].join("\n"));
-  writeExecutable(path.join(fakeBin, "npm"), [
-    'mkdir -p "$HOME/.npm/_logs" "$npm_config_cache/_logs"',
-    'printf probe > "$HOME/.npm/_logs/probe.log"',
-    'printf probe > "$npm_config_cache/_logs/probe.log"',
-    'printf "9.9.9\\n"',
-  ].join("\n"));
-
-  const env = {
-    ...process.env,
-    HOME: fakeHome,
-    TMPDIR: probeTmp,
-    PATH: `${fakeBin}${path.delimiter}${process.env.PATH}`,
-    XDG_CONFIG_HOME: path.join(fakeHome, ".config"),
-    XDG_CACHE_HOME: path.join(fakeHome, ".cache"),
-    XDG_STATE_HOME: path.join(fakeHome, ".local", "state"),
-    XDG_DATA_HOME: path.join(fakeHome, ".local", "share"),
-    OPENCODE_CONFIG_DIR: path.join(fakeHome, ".config", "opencode"),
-    npm_config_cache: path.join(fakeHome, ".npm"),
-  };
-  const before = snapshotTree(fakeHome);
-  const tmpBefore = snapshotTree(probeTmp);
+check("#21: successful all-host dry-run leaves caller HOME/TMPDIR/XDG unchanged", () => {
+  const fixture = dryRunFixture(false);
   const r = spawnSync("bash", [INSTALL_SH, "--dry-run", "--all"], {
     cwd: ROOT,
-    env,
+    env: fixture.env,
     encoding: "utf8",
     timeout: 30000,
   });
   assert.strictEqual(r.status, 0, `dry-run exit code: ${r.status} ${r.stderr}`);
   assert(r.stdout.includes("Current: 9.9.8"), "OpenCode probe did not run");
   assert(r.stdout.includes("Target:  9.9.9"), "npm registry probe did not run");
-  assert.deepStrictEqual(snapshotTree(fakeHome), before, "all-host dry-run mutated HOME");
-  assert.deepStrictEqual(snapshotTree(probeTmp), tmpBefore, "probe temporary root was not cleaned");
-  fs.rmSync(scratch, { recursive: true, force: true });
+  assertFixtureUnchanged(fixture);
+  fs.rmSync(fixture.scratch, { recursive: true, force: true });
+});
+
+check("#21: failed probes remain confined and are cleaned", () => {
+  const fixture = dryRunFixture(true);
+  const r = spawnSync("bash", [INSTALL_SH, "--dry-run", "--all"], {
+    cwd: ROOT,
+    env: fixture.env,
+    encoding: "utf8",
+    timeout: 30000,
+  });
+  assert.strictEqual(r.status, 0, `dry-run failure preview exit code: ${r.status} ${r.stderr}`);
+  assert(r.stdout.includes("could not preview"), "failed helper was not reported");
+  assertFixtureUnchanged(fixture);
+  fs.rmSync(fixture.scratch, { recursive: true, force: true });
 });
 
 console.log(`\nInstaller preflight tests: ${passed} passed, ${failed} failed`);

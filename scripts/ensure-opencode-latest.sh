@@ -31,7 +31,7 @@ Upgrades OpenCode CLI before orchestra install. Default channel: stable (npm lat
 
 Options:
   --check                 Print current vs target version and exit. Version probes
-                          use an isolated temporary HOME/XDG/npm cache and clean it.
+                          use an isolated HOME/TMPDIR/XDG/npm cache and clean it.
   --allow-remote-script  Permit the https://opencode.ai/install (curl | bash)
                          fallback if both bun and npm upgrade paths fail.
 
@@ -46,17 +46,37 @@ EOF
 done
 
 cleanup_probe_root() {
+  local status=$?
+  trap - EXIT HUP INT TERM
   [[ -z "$PROBE_ROOT" ]] || rm -rf -- "$PROBE_ROOT"
+  return "$status"
+}
+
+cleanup_probe_signal() {
+  local signal="$1" status="$2"
+  cleanup_probe_root
+  trap - "$signal"
+  exit "$status"
 }
 
 configure_read_only_probe() {
   [[ "$CHECK_ONLY" -eq 1 ]] || return 0
   PROBE_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/pcore-opencode-check.XXXXXX")"
+  trap cleanup_probe_root EXIT
+  trap 'cleanup_probe_signal HUP 129' HUP
+  trap 'cleanup_probe_signal INT 130' INT
+  trap 'cleanup_probe_signal TERM 143' TERM
   mkdir -p "$PROBE_ROOT/home" "$PROBE_ROOT/config" "$PROBE_ROOT/cache" \
     "$PROBE_ROOT/state" "$PROBE_ROOT/data" "$PROBE_ROOT/npm-cache" \
-    "$PROBE_ROOT/opencode"
+    "$PROBE_ROOT/opencode" "$PROBE_ROOT/tmp"
+  chmod 700 "$PROBE_ROOT" "$PROBE_ROOT/home" "$PROBE_ROOT/config" \
+    "$PROBE_ROOT/cache" "$PROBE_ROOT/state" "$PROBE_ROOT/data" \
+    "$PROBE_ROOT/npm-cache" "$PROBE_ROOT/opencode" "$PROBE_ROOT/tmp"
   PROBE_ENV=(env
     "HOME=$PROBE_ROOT/home"
+    "TMPDIR=$PROBE_ROOT/tmp"
+    "TMP=$PROBE_ROOT/tmp"
+    "TEMP=$PROBE_ROOT/tmp"
     "XDG_CONFIG_HOME=$PROBE_ROOT/config"
     "XDG_CACHE_HOME=$PROBE_ROOT/cache"
     "XDG_STATE_HOME=$PROBE_ROOT/state"
@@ -66,7 +86,6 @@ configure_read_only_probe() {
     "npm_config_update_notifier=false"
     "NPM_CONFIG_USERCONFIG=/dev/null"
   )
-  trap cleanup_probe_root EXIT HUP INT TERM
 }
 
 parse_version() {

@@ -1363,8 +1363,8 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
   [[ "$INSTALL_CLAUDE" -eq 1 ]] && echo "  - Claude Code: settings.json (permissions/model/env/mcpServers preserved)"
   [[ "$INSTALL_KIRO" -eq 1 ]] && echo "  - Kiro IDE: hooks.json + settings.json (V3 PascalCase events)"
   # #23: preview the OpenCode CLI upgrade without installing. The helper's
-  # --check contract isolates OpenCode/npm HOME, XDG, config, state, and cache
-  # writes under a temporary root that it removes before returning.
+  # --check contract isolates OpenCode/npm HOME, TMPDIR, XDG, config, state,
+  # and cache writes under a temporary root that it removes before returning.
   if [[ "$INSTALL_OPENCODE" -eq 1 && "$SKIP_OPENCODE_UPGRADE" -eq 0 ]]; then
     echo ""
     echo "DRY RUN: OpenCode CLI upgrade preview:"

@@ -1,12 +1,14 @@
-- 2026-12-30 — Release-candidate fix loop 1 made `bash install.sh --all --dry-run`
-  non-mutating even when OpenCode and npm version probes create state by default.
-  Check-mode probes now receive disposable HOME, XDG, OpenCode config, and npm cache
-  paths that are removed on exit; a deterministic fake-probe regression snapshots an
-  isolated HOME and TMPDIR before/after. Updated the final execution report to identify
-  v3.10.2 as a release candidate. The installed-Qoder E2E failure remains an intentional
-  pre-install deployment gate: release-agent must run the approved all-host install and
-  then obtain a green full E2E result before tag, push, or publication. Files:
-  `install.sh`, `scripts/{ensure-opencode-latest.sh,test-installer-preflight.js}`,
+- 2026-12-30 — Release-candidate fix loops 1–2 made `bash install.sh --all
+  --dry-run` non-mutating even when OpenCode and npm probes create state by default.
+  Check-mode probes receive one mode-700 disposable root for HOME, TMPDIR/TMP/TEMP,
+  every XDG root, OpenCode config, and npm cache. Deterministic fake probes write to
+  every boundary; success, helper-failure, TERM, and INT checks prove cleanup and
+  independently snapshot caller roots before/after. Updated the final execution report
+  to identify v3.10.2 as a release candidate. The installed-Qoder E2E failure remains
+  an intentional pre-install deployment gate: release-agent must run the approved
+  all-host install and then obtain a green full E2E result before tag, push, or
+  publication. Files: `install.sh`,
+  `scripts/{ensure-opencode-latest.sh,test-ensure-opencode-latest.sh,test-installer-preflight.js}`,
   `FINAL_EXECUTION_REPORT.md`, `README.md`, `CHANGELOG.md`,
   `context/{architecture,progress-tracker}.md`. Impact: preview mode no longer writes
   host logs/state/cache, while normal installation and installed-tree enforcement stay

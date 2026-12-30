@@ -52,8 +52,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   managed outputs for Cursor, OpenCode, Qoder, Claude, Codex, and Kiro, rejects linked
   managed paths before traversal, escapes hostile filenames, and preserves unrelated
   user files. Bash dry-run now reports real file/directory and hook-merge previews;
-  OpenCode and npm version probes run with isolated temporary HOME/XDG/cache paths
-  that are removed before return, so all-host dry-run leaves host state unchanged.
+  OpenCode and npm version probes run with isolated temporary HOME, TMPDIR, XDG,
+  config, and cache paths. Success, helper failure, TERM, and INT tests prove the
+  full disposable root is removed and caller roots stay unchanged.
 - **Budget enforcement cannot be bypassed by aliases or variants** — free-pool
   classification, model normalization, empty-database truth, deterministic row caps,
   account latches, and canonical reconciliation now agree across status, check,

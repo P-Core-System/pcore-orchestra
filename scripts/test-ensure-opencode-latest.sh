@@ -57,6 +57,60 @@ run() { # args...
   PATH="$STUBDIR:$PATH" OPENCODE_CHANNEL=stable bash "$TARGET_SCRIPT" "$@"
 }
 
+snapshot_roots() { # roots...
+  local root
+  for root in "$@"; do
+    printf 'ROOT %s\n' "$root"
+    (cd "$root" && {
+      find . -type d -print
+      find . -type f -exec cksum {} \;
+    }) | sort
+  done
+}
+
+signal_cleanup_case() { # TERM|INT expected_exit
+  local signal="$1" expected="$2" case_dir
+  case_dir="$WORK/signal-${signal,,}"
+  local home="$case_dir/home" tmp="$case_dir/tmp" config="$case_dir/config"
+  local cache="$case_dir/cache" state="$case_dir/state" data="$case_dir/data"
+  local opencode_dir="$case_dir/opencode" npm_cache="$case_dir/npm-cache"
+  local observation="$case_dir/observation" output="$case_dir/output"
+  local before after isolated_tmp probe_root rc
+  mkdir -p "$home/seed" "$tmp/seed" "$config/seed" "$cache/seed" \
+    "$state/seed" "$data/seed" "$opencode_dir/seed" "$npm_cache/seed"
+  printf keep > "$home/seed/home"; printf keep > "$tmp/seed/tmp"
+  printf keep > "$config/seed/config"; printf keep > "$cache/seed/cache"
+  printf keep > "$state/seed/state"; printf keep > "$data/seed/data"
+  printf keep > "$opencode_dir/seed/opencode"; printf keep > "$npm_cache/seed/npm"
+  before="$(snapshot_roots "$home" "$tmp" "$config" "$cache" "$state" "$data" "$opencode_dir" "$npm_cache")"
+
+  new_stubdir
+  make_stub opencode '
+    mkdir -p "$TMPDIR/opencode-signal" "$HOME/.local/state/opencode" "$XDG_STATE_HOME/opencode"
+    printf probe > "$TMPDIR/opencode-signal/probe"
+    printf "%s\n" "$TMPDIR" > "$STUB_OBSERVATION_FILE"
+    kill -s "$STUB_SIGNAL" "$STUB_TARGET_PID"
+    sleep 1
+    printf "9.9.8\n"'
+  make_stub npm 'printf "9.9.9\n"'
+
+  set +e
+  HOME="$home" TMPDIR="$tmp" XDG_CONFIG_HOME="$config" XDG_CACHE_HOME="$cache" \
+    XDG_STATE_HOME="$state" XDG_DATA_HOME="$data" OPENCODE_CONFIG_DIR="$opencode_dir" \
+    npm_config_cache="$npm_cache" STUB_OBSERVATION_FILE="$observation" STUB_SIGNAL="$signal" \
+    PATH="$STUBDIR:$PATH" bash -c 'export STUB_TARGET_PID=$$; exec bash "$1" --check' _ "$TARGET_SCRIPT" \
+    >"$output" 2>&1
+  rc=$?
+  set -e
+
+  [[ -f "$observation" ]] || { bad "$signal cleanup probe did not start"; return; }
+  isolated_tmp="$(cat "$observation")"; probe_root="${isolated_tmp%/tmp}"
+  after="$(snapshot_roots "$home" "$tmp" "$config" "$cache" "$state" "$data" "$opencode_dir" "$npm_cache")"
+  [[ "$rc" -eq "$expected" ]] && ok "$signal exits with $expected" || bad "$signal exit $rc (expected $expected): $(cat "$output")"
+  [[ ! -e "$probe_root" ]] && ok "$signal removes disposable probe root" || bad "$signal left probe root $probe_root"
+  [[ "$before" == "$after" ]] && ok "$signal leaves caller HOME/TMPDIR/XDG unchanged" || bad "$signal mutated caller roots"
+}
+
 echo "=== ensure-opencode-latest.sh test suite ==="
 
 # Test 1: --check prints current vs target, exit 0
@@ -95,6 +149,11 @@ grep -q "WARN expected 2.1.0 but got 2.0.9" <<<"$out" && ok "version-mismatch af
 new_stubdir; setup_stubs "2.1.0" "1.9.0" 0 0 0
 out="$( { run; } 2>&1 || true )"
 grep -q "refusing downgrade" <<<"$out" && ok "downgrade still refused" || bad "downgrade guard broken: $out"
+
+# Test 7: TERM and INT both clean the full disposable probe root and preserve
+# independently rooted caller HOME/TMPDIR/XDG/config/cache paths.
+signal_cleanup_case TERM 143
+signal_cleanup_case INT 130
 
 echo ""
 echo "ensure-opencode-latest.sh: ${GREEN}$PASS passed${NC}, ${RED}$FAIL failed${NC}"
