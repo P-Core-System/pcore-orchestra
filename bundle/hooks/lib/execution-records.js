@@ -22,8 +22,9 @@
  */
 
 const path = require("node:path");
+const fs = require("node:fs");
 const crypto = require("node:crypto");
-const { readJsonSafe, writeJson, resolveStatePath } = require("./safe-write.js");
+const { readJsonSafe, writeJson, resolveStatePath, withLock } = require("./safe-write.js");
 
 const RECORDS_PATH = path.join(__dirname, "..", "state", "execution-records.json");
 
@@ -87,6 +88,20 @@ function saveState(s) {
   }
 }
 
+function recordsPath() {
+  return resolveStatePath(RECORDS_PATH);
+}
+
+function withRecordsLock(fn) {
+  const file = recordsPath();
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+  } catch {
+    return fn(); // preserve the legacy fail-open result when persistence is unavailable
+  }
+  return withLock(file, fn);
+}
+
 function ensureIndexes(s) {
   if (!s.byTask) s.byTask = {};
   if (!s.byAgent) s.byAgent = {};
@@ -114,9 +129,10 @@ function startRun(opts = {}) {
   } = opts;
 
   try {
-    const s = ensureIndexes(loadState());
-    const runId = genRunId();
-    const now = nowISO();
+    return withRecordsLock(() => {
+      const s = ensureIndexes(loadState());
+      const runId = genRunId();
+      const now = nowISO();
 
     const record = {
       runId,
@@ -168,8 +184,9 @@ function startRun(opts = {}) {
       }
     }
 
-    saveState(s);
-    return { ok: true, runId, record };
+      saveState(s);
+      return { ok: true, runId, record };
+    });
   } catch {
     return { ok: false, runId: null, record: null };
   }
@@ -184,9 +201,10 @@ function startRun(opts = {}) {
  */
 function updateRun(runId, patch = {}) {
   try {
-    const s = loadState();
-    const record = s.runs[runId];
-    if (!record) return { ok: false, error: "not_found" };
+    return withRecordsLock(() => {
+      const s = ensureIndexes(loadState());
+      const record = s.runs[runId];
+      if (!record) return { ok: false, error: "not_found" };
 
     // Move from old status index to new
     if (patch.status && patch.status !== record.status) {
@@ -271,8 +289,9 @@ function updateRun(runId, patch = {}) {
       }
     }
 
-    saveState(s);
-    return { ok: true, record };
+      saveState(s);
+      return { ok: true, record };
+    });
   } catch {
     return { ok: false, error: "update_failed" };
   }

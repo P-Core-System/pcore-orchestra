@@ -7,6 +7,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
+const { spawn } = require("node:child_process");
 
 const er = require("../bundle/hooks/lib/execution-records.js");
 
@@ -136,18 +137,67 @@ ok("getSummary avgDurationMs >= 0", summary.avgDurationMs >= 0);
 ok("getSummary totalCostUsd >= 0", summary.totalCostUsd >= 0);
 ok("getSummary totalTokens >= 0", summary.totalTokens >= 0);
 
-// ---- fail-safe: null state ----
-// All functions use loadState() which fail-opens, so they should work even with corrupt state
-process.env.PCORE_STATE_DIR = "/nonexistent/path/that/does/not/exist/xyz";
-const failSafe = er.startRun({ agentId: "test" });
-ok("fail-open startRun ok", failSafe.ok === true);
-ok("fail-open startRun has runId", typeof failSafe.runId === "string");
+function runWorker(operation, worker, count, stateDir) {
+  return new Promise((resolve) => {
+    const fixture = path.join(__dirname, "fixtures", "execution-records-worker.js");
+    const child = spawn(process.execPath, [fixture, operation, String(worker), String(count)], {
+      env: { ...process.env, PCORE_STATE_DIR: stateDir },
+      stdio: "ignore",
+    });
+    child.on("exit", (code) => resolve(code));
+    child.on("error", () => resolve(-1));
+  });
+}
 
-// Restore state dir
-process.env.PCORE_STATE_DIR = TMP;
+function sameIds(actual, expected) {
+  return actual.length === expected.length && expected.every((id) => actual.includes(id));
+}
 
-// Teardown
-try { fs.rmSync(TMP, { recursive: true, force: true }); } catch {}
+async function testConcurrentTransactions() {
+  const stateDir = path.join(TMP, "concurrent");
+  const workers = 6;
+  const count = 8;
+  const workerIds = Array.from({ length: workers }, (_, index) => index);
 
-console.log(fails === 0 ? "\nALL execution-records tests passed" : `\n${fails} test(s) FAILED`);
-process.exit(fails === 0 ? 0 : 1);
+  let codes = await Promise.all(workerIds.map((worker) => runWorker("start", worker, count, stateDir)));
+  ok("concurrent start workers exit successfully", codes.every((code) => code === 0), JSON.stringify(codes));
+
+  process.env.PCORE_STATE_DIR = stateDir;
+  let state = er.loadState();
+  const runIds = Object.keys(state.runs);
+  ok("concurrent starts retain every record", runIds.length === workers * count, `found ${runIds.length}`);
+  ok("concurrent starts retain task indexes", Object.keys(state.byTask).length === workers * count);
+  ok("concurrent starts retain agent indexes", workerIds.every((worker) => (state.byAgent[`concurrent-agent-${worker}`] || []).length === count));
+  ok("started index contains every run", sameIds(state.byStatus.started || [], runIds));
+
+  codes = await Promise.all(workerIds.map((worker) => runWorker("update", worker, count, stateDir)));
+  ok("concurrent update workers exit successfully", codes.every((code) => code === 0), JSON.stringify(codes));
+
+  state = er.loadState();
+  const finalIds = Object.keys(state.runs);
+  ok("concurrent updates retain every record", sameIds(finalIds, runIds));
+  ok("completed index contains every run", sameIds(state.byStatus.completed || [], runIds));
+  ok("started index is empty after updates", (state.byStatus.started || []).length === 0);
+  ok("concurrent updates retain record data", Object.values(state.runs).every((run) => run.tokens.total === 1 && run.metadata.updatedBy !== undefined));
+  ok("task indexes remain valid after updates", Object.values(state.byTask).every((ids) => ids.length === 1 && state.runs[ids[0]]));
+  ok("agent indexes remain valid after updates", Object.entries(state.byAgent).every(([agent, ids]) => ids.length === count && ids.every((id) => state.runs[id].agentId === agent)));
+}
+
+async function finish() {
+  await testConcurrentTransactions();
+
+  // All functions fail open when persistence is unavailable.
+  process.env.PCORE_STATE_DIR = "/nonexistent/path/that/does/not/exist/xyz";
+  const failSafe = er.startRun({ agentId: "test" });
+  ok("fail-open startRun ok", failSafe.ok === true);
+  ok("fail-open startRun has runId", typeof failSafe.runId === "string");
+
+  try { fs.rmSync(TMP, { recursive: true, force: true }); } catch {}
+  console.log(fails === 0 ? "\nALL execution-records tests passed" : `\n${fails} test(s) FAILED`);
+  process.exit(fails === 0 ? 0 : 1);
+}
+
+finish().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
