@@ -121,6 +121,41 @@ const combined = mg.retrieveMemories({
 ok("combined filters retain matching project memory", combined.memories.some((m) => m.id === approved.memoryId));
 ok("combined filters reject explicit foreign ID", !combined.memories.some((m) => m.id === betaApproved.memoryId));
 
+// Explicit-ID membership stays bounded and preserves duplicate candidates.
+const largeIds = Array.from({ length: 4096 }, (_, index) => `stale-${index}`);
+largeIds.splice(1024, 0, approved.memoryId);
+largeIds.splice(2048, 0, betaApproved.memoryId);
+largeIds.splice(3072, 0, approved.memoryId);
+const originalArrayIncludes = Array.prototype.includes;
+const originalSetHas = Set.prototype.has;
+let arrayIncludesCalls = 0;
+let setHasCalls = 0;
+let largeExplicit;
+try {
+  Array.prototype.includes = function countedIncludes(...args) {
+    arrayIncludesCalls++;
+    return Reflect.apply(originalArrayIncludes, this, args);
+  };
+  Set.prototype.has = function countedHas(...args) {
+    setHasCalls++;
+    return Reflect.apply(originalSetHas, this, args);
+  };
+  largeExplicit = mg.retrieveMemories({
+    ids: largeIds,
+    projectSlug: "proj-alpha",
+    category: mg.CAT_SEMANTIC,
+    source: mg.SRC_AGENT,
+    limit: largeIds.length,
+  });
+} finally {
+  Array.prototype.includes = originalArrayIncludes;
+  Set.prototype.has = originalSetHas;
+}
+ok("large explicit-ID retrieval avoids linear array membership scans", arrayIncludesCalls === 0, `includes calls: ${arrayIncludesCalls}`);
+ok("large explicit-ID membership work is bounded by candidate count", setHasCalls <= largeIds.length, `Set.has calls: ${setHasCalls}`);
+ok("large explicit-ID retrieval preserves duplicate candidates", largeExplicit.memories.filter((m) => m.id === approved.memoryId).length === 2);
+ok("large explicit-ID retrieval rejects stale and foreign IDs", largeExplicit.memories.length === 2);
+
 const categoryOnly = mg.retrieveMemories({ category: mg.CAT_SEMANTIC });
 ok("category-only retrieval remains cross-project", [approved.memoryId, betaApproved.memoryId].every((id) => categoryOnly.memories.some((m) => m.id === id)));
 const unscoped = mg.retrieveMemories();

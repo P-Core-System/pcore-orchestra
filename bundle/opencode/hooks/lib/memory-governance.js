@@ -339,11 +339,11 @@ function storeMemory(state, memoryId) {
 
 // --- Retrieval ---
 
-function matchesRetrievalPredicates(memory, opts, includeInvalid) {
+function matchesRetrievalPredicates(memory, opts, includeInvalid, explicitIds) {
   if (opts.category != null && memory.category !== opts.category) return false;
   if (opts.projectSlug != null && memory.project !== opts.projectSlug) return false;
   if (opts.source != null && memory.source !== opts.source) return false;
-  if (Array.isArray(opts.ids) && !opts.ids.includes(memory.id)) return false;
+  if (explicitIds && !explicitIds.has(memory.id)) return false;
   if (!includeInvalid && (memory.validityStatus === VALIDITY_INVALIDATED || memory.validityStatus === VALIDITY_RETRACTED)) return false;
   if (opts.minConfidence != null && (memory.confidence || 0) < opts.minConfidence) return false;
   return true;
@@ -373,10 +373,11 @@ function retrieveMemories(opts = {}) {
 
     // Filter out invalidated/retracted unless explicitly requested
     const includeInvalid = Boolean(opts.includeInvalid);
+    const explicitIds = Array.isArray(opts.ids) ? new Set(opts.ids) : null;
     const memories = ids
       .map((id) => s.memories[id])
       .filter(Boolean)
-      .filter((memory) => matchesRetrievalPredicates(memory, opts, includeInvalid))
+      .filter((memory) => matchesRetrievalPredicates(memory, opts, includeInvalid, explicitIds))
       .sort((a, b) => (b.confidence || 0) - (a.confidence || 0))
       .slice(0, opts.limit || 50);
 
