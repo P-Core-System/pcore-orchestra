@@ -348,6 +348,102 @@ else
   bad "check mode mutated the source tree"
 fi
 
+# Complete host matrix: a fresh all-host install must immediately pass each
+# selected-host projection and the available host health entry point. External
+# scheduler/network commands are hermetic stubs; no live host is touched.
+MATRIX_HOME="$WORK/matrix-home"
+FAKE_BIN="$WORK/fake-bin"
+mkdir -p "$MATRIX_HOME" "$FAKE_BIN"
+for tool in systemctl crontab curl; do
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$FAKE_BIN/$tool"
+  chmod +x "$FAKE_BIN/$tool"
+done
+export PATH="$FAKE_BIN:/usr/bin:/bin"
+export HOME="$MATRIX_HOME"
+export CURSOR_HOME="$HOME/.cursor"
+export OPENCODE_CONFIG_DIR="$HOME/.config/opencode"
+export QODER_CONFIG_DIR="$HOME/.qoder"
+export KIRO_CONFIG_DIR="$HOME/.kiro"
+export CLAUDE_CONFIG_DIR="$HOME/.claude"
+export CODEX_HOME="$HOME/.codex"
+export AGENTS_SKILLS="$HOME/.agents/skills"
+export PCORE_STATE_DIR="$HOME/.pcore-state"
+if bash "$INSTALL" --all --skip-opencode-upgrade >"$WORK/matrix-install.log" 2>&1; then
+  ok "fresh all-host install succeeds"
+else
+  bad "fresh all-host install failed: $(cat "$WORK/matrix-install.log")"
+fi
+for host in cursor opencode qoder kiro claude codex; do
+  expect_check "$host" 0 "$host immediate managed-output check"
+done
+if CHECK_OUT="$(timeout 60 bash "$INSTALL" --all --check 2>&1)"; then CHECK_RC=0; else CHECK_RC=$?; fi
+[[ "$CHECK_RC" -eq 0 ]] && ok "all-host aggregate check passes" || bad "all-host aggregate check failed: $CHECK_OUT"
+
+health_case() {
+  local host="$1" command="$2"
+  if eval "$command" >"$WORK/health-$host.log" 2>&1; then
+    ok "$host health passes"
+  else
+    bad "$host health failed: $(cat "$WORK/health-$host.log")"
+  fi
+}
+health_case cursor "PCORE_HOOK_HOST=cursor node '$CURSOR_HOME/hooks/orchestra-health.js'"
+health_case opencode "PCORE_HOOK_HOST=opencode node '$OPENCODE_CONFIG_DIR/hooks/orchestra-health-opencode.js'"
+health_case qoder "PCORE_HOOK_HOST=qoder node '$QODER_CONFIG_DIR/hooks/orchestra-health.js'"
+health_case kiro "PCORE_HOOK_HOST=kiro node '$KIRO_CONFIG_DIR/hooks/orchestra-health.js'"
+health_case claude "node '$ROOT/scripts/health-claude.js' --check --home '$CLAUDE_CONFIG_DIR'"
+health_case codex "node '$ROOT/scripts/health-codex.js' --check --home '$CODEX_HOME'"
+
+for dir in "$CURSOR_HOME" "$OPENCODE_CONFIG_DIR" "$QODER_CONFIG_DIR" "$KIRO_CONFIG_DIR" "$CLAUDE_CONFIG_DIR" "$CODEX_HOME"; do
+  printf 'keep\n' > "$dir/user-owned.txt"
+done
+node - "$CURSOR_HOME/hooks.json" "$OPENCODE_CONFIG_DIR/opencode.json" "$QODER_CONFIG_DIR/settings.json" "$KIRO_CONFIG_DIR/settings.json" "$CLAUDE_CONFIG_DIR/settings.json" <<'NODE'
+const fs = require("node:fs");
+for (const file of process.argv.slice(2)) {
+  const value = JSON.parse(fs.readFileSync(file, "utf8"));
+  value.userExtension = { keep: true };
+  if (file.endsWith("opencode.json")) {
+    value.providers ||= {};
+    value.providers.user = { models: { custom: { name: "keep" } } };
+    value.permissions ||= [];
+    value.permissions.push({ action: "user.extension", resource: "*", effect: "allow" });
+  }
+  fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+}
+NODE
+printf 'foreign = true\n' > "$CODEX_HOME/agents/user-custom.toml"
+if bash "$INSTALL" --all --skip-opencode-upgrade >"$WORK/matrix-reinstall.log" 2>&1; then
+  ok "all-host reinstall preserves user-owned data"
+else
+  bad "all-host reinstall failed: $(cat "$WORK/matrix-reinstall.log")"
+fi
+if node - "$CURSOR_HOME" "$OPENCODE_CONFIG_DIR" "$QODER_CONFIG_DIR" "$KIRO_CONFIG_DIR" "$CLAUDE_CONFIG_DIR" "$CODEX_HOME" <<'NODE'
+const fs = require("node:fs");
+const path = require("node:path");
+const [cursor, opencode, qoder, kiro, claude, codex] = process.argv.slice(2);
+for (const dir of [cursor, opencode, qoder, kiro, claude, codex]) {
+  if (fs.readFileSync(path.join(dir, "user-owned.txt"), "utf8") !== "keep\n") process.exit(1);
+}
+for (const file of [path.join(cursor, "hooks.json"), path.join(opencode, "opencode.json"), path.join(qoder, "settings.json"), path.join(kiro, "settings.json"), path.join(claude, "settings.json")]) {
+  if (JSON.parse(fs.readFileSync(file, "utf8")).userExtension?.keep !== true) process.exit(2);
+}
+const oc = JSON.parse(fs.readFileSync(path.join(opencode, "opencode.json"), "utf8"));
+if (oc.providers?.user?.models?.custom?.name !== "keep") process.exit(3);
+if (!oc.permissions?.some((row) => row.action === "user.extension")) process.exit(4);
+if (fs.readFileSync(path.join(codex, "agents", "user-custom.toml"), "utf8") !== "foreign = true\n") process.exit(5);
+NODE
+then
+  ok "all six hosts preserve unrelated files and config fields on reinstall"
+else
+  bad "all-host reinstall changed user-owned data"
+fi
+for host in cursor opencode qoder kiro claude codex; do
+  expect_check "$host" 0 "$host preserves unrelated user file"
+done
+matrix_before="$(snapshot_tree)"
+for host in cursor opencode qoder kiro claude codex; do expect_check "$host" 0 "$host repeated read-only check"; done
+[[ "$matrix_before" == "$(snapshot_tree)" ]] && ok "host-matrix checks make zero HOME mutations" || bad "host-matrix checks mutated HOME"
+
 echo ""
 echo "install.sh --check test: ${GREEN}$PASS passed${NC}, ${RED}$FAIL failed${NC}"
 [[ "$FAIL" -eq 0 ]] || exit 1

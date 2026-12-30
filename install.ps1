@@ -600,6 +600,25 @@ function Install-OpenCode {
   # Autonomy: merge permission/agent into opencode.json (preserves mcp secrets)
   node (Join-Path $Root "scripts\merge-autonomy-config.js") --opencode --opencode-home $OpenCodeDir
 
+  # Match install.sh: apply the shared indexed-skill policy to the selected
+  # OpenCode config directory, not the caller's default profile.
+  $previousOpenCodeConfigDir = $env:OPENCODE_CONFIG_DIR
+  try {
+    $env:OPENCODE_CONFIG_DIR = $OpenCodeDir
+    node (Join-Path $Root "scripts\orchestra-context-diet.js") --apply | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+      Write-Host "  Context diet:     agents hidden + unused skills lazy-indexed"
+    } else {
+      Write-Host "WARN context diet did not run - index may be heavier than intended"
+    }
+  } finally {
+    if ($null -eq $previousOpenCodeConfigDir) {
+      Remove-Item Env:OPENCODE_CONFIG_DIR -ErrorAction SilentlyContinue
+    } else {
+      $env:OPENCODE_CONFIG_DIR = $previousOpenCodeConfigDir
+    }
+  }
+
   # Weekly free-model schedule (Windows has no systemd — schtasks Monday 04:17)
   # schtasks cannot parse a spaced repo path inside /TR ("D:/Some Spaced Dir/..." →
   # "Invalid argument/option - 'Web'"), so schedule a no-space wrapper script

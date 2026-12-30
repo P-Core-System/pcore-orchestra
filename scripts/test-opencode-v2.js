@@ -26,6 +26,7 @@ const {
   flattenPermissions,
   permissionReplaceActions,
 } = require("./lib/opencode-v2.js");
+const { buildLazySkillCatalog, buildManagedOpenCodeProfile, managedPermissionSlice } = require("./lib/opencode-managed-state.js");
 
 const ROOT = path.resolve(__dirname, "..");
 let passed = 0;
@@ -321,6 +322,25 @@ t("applyTokenProfile survives a config with no title agent (fail-soft)", () => {
   assert.ok(!("compaction" in (out.agents || {})) || out.agents.compaction.model);
   assert.deepStrictEqual(out.instructions, ["AGENTS.md", "CLAUDE.md"]);
   assert.ok(res.changed.includes("instructions(narrow)"), JSON.stringify(res.changed));
+});
+
+t("managed OpenCode projection matches the post-profile permission contract", () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(ROOT, "bundle", "config", "opencode", "autonomy.json"), "utf8"));
+  const expected = buildManagedOpenCodeProfile(raw).config.permissions;
+  const custom = { action: "user.extension", resource: "*", effect: "allow" };
+  assert.deepStrictEqual(managedPermissionSlice([...expected, custom], expected), expected);
+  assert.notDeepStrictEqual(managedPermissionSlice([...expected, expected[0]], expected), expected);
+});
+
+t("managed lazy catalog is deterministic, deduplicated, and excludes indexed skills", () => {
+  const catalog = buildLazySkillCatalog([
+    { name: "z-skill", description: "z" },
+    { name: "orchestra-loop", description: "indexed" },
+    { name: "a-skill", description: "a" },
+    { name: "z-skill", description: "duplicate" },
+  ]);
+  assert.deepStrictEqual(catalog.skills.map((row) => row.name), ["a-skill", "z-skill"]);
+  assert.strictEqual(catalog.count, 2);
 });
 
 t("passthrough keys: $schema, model, default_agent, watcher", () => {

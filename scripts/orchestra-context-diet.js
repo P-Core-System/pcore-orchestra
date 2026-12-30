@@ -36,6 +36,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const cb = require("./lib/context-budget.js");
+const { buildLazySkillCatalog, lazySkillRootKey } = require("./lib/opencode-managed-state.js");
 
 const ROOT = path.join(__dirname, "..");
 const CONFIG_DIR = cb.opencodeConfigDir();
@@ -275,7 +276,7 @@ function unindexSkills(opts) {
     opts.roots || (opts.shared ? all : all.filter((r) => r === configRoot));
 
   for (const root of roots) {
-    const key = root.replace(cb.homeDir(), "~").replace(/[^\w]+/g, "_");
+    const key = lazySkillRootKey(root, cb.homeDir());
     let ents = [];
     try {
       ents = fs.readdirSync(root, { withFileTypes: true });
@@ -334,21 +335,24 @@ function restoreSkills(log) {
 /** Write the lazy catalog the conductor reads on demand. */
 function writeCatalog(skills) {
   fs.mkdirSync(LAZY_DIR, { recursive: true });
-  const rows = (skills || [])
-    .filter((s) => !cb.INDEXED_SKILLS.has(s.name))
-    .map((s) => ({ name: s.name, description: (s.description || "").slice(0, 220) }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const doc = {
-    version: 1,
-    purpose:
-      "Lazy skill catalog. These skills are NOT in the per-request system prompt index. Read one only when the task needs it.",
-    howToUse:
-      "Load on demand: read <config>/lazy/skills/<rootKey>/<name>/SKILL.md, or re-index by adding the name to INDEXED_SKILLS in scripts/lib/context-budget.js and re-running the diet.",
-    count: rows.length,
-    skills: rows,
-  };
+  const doc = buildLazySkillCatalog(skills);
   fs.writeFileSync(SKILL_CATALOG, JSON.stringify(doc, null, 2) + "\n");
   return doc.count;
+}
+
+function managedSkillRows(owned) {
+  const rows = cb.auditSkillDir(path.join(CONFIG_DIR, "skills")).rows;
+  const lazySkills = path.join(LAZY_DIR, "skills");
+  let roots = [];
+  try {
+    roots = fs.readdirSync(lazySkills, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => path.join(lazySkills, entry.name));
+  } catch {
+    // A fresh install has no lazy root yet.
+  }
+  for (const root of roots) rows.push(...cb.auditSkillDir(root).rows);
+  return rows.filter((row) => owned.has(row.name));
 }
 
 /**
@@ -499,18 +503,15 @@ function main() {
   }
 
   const { before, owned } = report(log);
+  const catalogRows = managedSkillRows(owned);
   const shared = has("--shared");
   const h = hideAgents({ apply, log });
   const s = unindexSkills({ apply, owned, shared, log });
   if (flagVal("--trim-descriptions", 180) !== null) {
     trimOwnedSkillDescriptions({ apply, maxChars: flagVal("--trim-descriptions", 180), owned, log });
   }
-  const allSkillRows = [];
-  for (const root of cb.defaultSkillRoots(CONFIG_DIR)) {
-    allSkillRows.push(...cb.auditSkillDir(root).rows);
-  }
   if (apply) {
-    const n = writeCatalog(allSkillRows);
+    const n = writeCatalog(catalogRows);
     writeAgentIndex({ apply: true, log });
     fs.mkdirSync(LAZY_DIR, { recursive: true });
     fs.writeFileSync(
@@ -550,6 +551,7 @@ module.exports = {
   trimOwnedSkillDescriptions,
   withHidden,
   restoreSkills,
+  managedSkillRows,
   writeCatalog,
   writeAgentIndex,
   report,

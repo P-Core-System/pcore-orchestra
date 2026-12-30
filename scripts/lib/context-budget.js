@@ -170,6 +170,7 @@ function homeDir() {
  * @returns {string}
  */
 function opencodeConfigDir() {
+  if (process.env.OPENCODE_CONFIG_DIR) return path.resolve(process.env.OPENCODE_CONFIG_DIR);
   const home = homeDir();
   const xdg = process.env.XDG_CONFIG_HOME || path.join(home, ".config");
   return path.join(xdg, "opencode");

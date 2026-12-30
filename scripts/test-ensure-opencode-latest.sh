@@ -113,11 +113,13 @@ signal_cleanup_case() { # TERM|INT expected_exit
 
 echo "=== ensure-opencode-latest.sh test suite ==="
 
-# Test 1: --check prints current vs target, exit 0
+# Test 1: --check prints current vs target and rejects an old active PATH binary.
 new_stubdir; setup_stubs "1.0.0" "2.1.0" 0 0 0
-out="$(run --check 2>&1 || true)"
+set +e; out="$(run --check 2>&1)"; rc=$?; set -e
 grep -q "Current: 1.0.0" <<<"$out" && grep -q "Target:  2.1.0" <<<"$out" \
   && ok "--check prints current vs target" || bad "--check preview: $out"
+[[ "$rc" -eq 1 ]] && grep -q "Active PATH binary" <<<"$out" \
+  && ok "--check rejects active PATH version mismatch" || bad "--check mismatch rc=$rc: $out"
 
 # Test 2: already on target -> "Already on", exit 0
 new_stubdir; setup_stubs "2.1.0" "2.1.0" 0 0 0
@@ -139,11 +141,19 @@ if [[ -s "$CURL_LOG" ]]; then ok "curl|bash runs WITH the flag"; else bad "curl 
 grep -q "opencode.ai/install (--allow-remote-script)" <<<"$out" && ok "explicit --allow-remote-script message" || bad "flag message missing: $out"
 
 # Test 5: #23 — successful npm install whose version does not match the registry
-# tag surfaces a WARN (verifies the result, not just the exit code).
+# tag fails and identifies the active PATH binary.
 new_stubdir; export STUB_OC_AFTER="2.0.9"   # install "succeeded" but landed a different version
 setup_stubs "1.0.0" "2.1.0" 0 0 0
-out="$( { run; } 2>&1 || true )"
-grep -q "WARN expected 2.1.0 but got 2.0.9" <<<"$out" && ok "version-mismatch after install is surfaced" || bad "no mismatch warning: $out"
+set +e; out="$(run 2>&1)"; rc=$?; set -e
+[[ "$rc" -eq 1 ]] && grep -q "ERROR expected 2.1.0 but active PATH binary reports 2.0.9" <<<"$out" \
+  && ok "active PATH version mismatch fails upgrade" || bad "no blocking mismatch: rc=$rc $out"
+
+# A shadowed second install is reported so the operator can fix PATH ordering.
+ALT_BIN="$WORK/alternate-bin"; mkdir -p "$ALT_BIN"
+printf '#!/usr/bin/env bash\necho 2.1.0\n' > "$ALT_BIN/opencode"; chmod +x "$ALT_BIN/opencode"
+set +e; out="$(PATH="$STUBDIR:$ALT_BIN:$PATH" OPENCODE_CHANNEL=stable bash "$TARGET_SCRIPT" 2>&1)"; rc=$?; set -e
+[[ "$rc" -eq 1 ]] && grep -q "Alternate install: $ALT_BIN/opencode" <<<"$out" \
+  && ok "shadowed alternate OpenCode install is reported" || bad "alternate install omitted: rc=$rc $out"
 
 # Test 6: downgrade guard still fires (BEFORE major > TARGET major).
 new_stubdir; setup_stubs "2.1.0" "1.9.0" 0 0 0

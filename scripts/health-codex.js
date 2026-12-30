@@ -21,6 +21,15 @@ const CORE_AGENTS = [
   "orchestra-verifier.toml",
   "orchestra-reviewer.toml",
 ];
+const managedSource = path.join(__dirname, "..", "bundle", "codex", "agents");
+const MANAGED_AGENTS = new Set(CORE_AGENTS);
+try {
+  for (const file of fs.readdirSync(managedSource)) {
+    if (file.endsWith(".toml")) MANAGED_AGENTS.add(file);
+  }
+} catch {
+  // Installed health may run without the source clone; core names remain strict.
+}
 
 function parseHome(argv) {
   const i = argv.indexOf("--home");
@@ -56,6 +65,10 @@ function info(label) {
   if (wantJson) rows.push({ label, ok: null, info: true });
   else console.log(`  INFO  ${label}`);
 }
+function warn(label) {
+  if (wantJson) rows.push({ label, ok: null, warning: true });
+  else console.log(`  WARN  ${label}`);
+}
 function check(ok, label) {
   if (ok) pass(label); else fail(label);
 }
@@ -74,13 +87,16 @@ for (const agent of CORE_AGENTS) {
 info(`${agentFiles.length} agent file(s) installed`);
 
 let invalid = [];
+let invalidForeign = [];
 for (const file of agentFiles) {
   const raw = fs.readFileSync(path.join(agentsDir, file), "utf8");
   if (!/^name\s*=\s*"/m.test(raw) || !/^description\s*=\s*"/m.test(raw) || !/^developer_instructions\s*=\s*/m.test(raw)) {
-    invalid.push(file);
+    if (MANAGED_AGENTS.has(file)) invalid.push(file);
+    else invalidForeign.push(file);
   }
 }
-check(invalid.length === 0, `agent TOML shape valid${invalid.length ? ` (bad: ${invalid.slice(0, 3).join(", ")})` : ""}`);
+check(invalid.length === 0, `managed agent TOML shape valid${invalid.length ? ` (bad: ${invalid.slice(0, 3).join(", ")})` : ""}`);
+if (invalidForeign.length) warn(`foreign agent TOML malformed; left untouched (${invalidForeign.slice(0, 3).join(", ")})`);
 
 if (!fs.existsSync(path.join(home, "ORCHESTRA.md"))) {
   info("ORCHESTRA.md missing — optional entry doc");

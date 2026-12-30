@@ -92,6 +92,19 @@ parse_version() {
   "${PROBE_ENV[@]}" opencode --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true
 }
 
+active_binary() {
+  command -v opencode 2>/dev/null || true
+}
+
+report_alternates() {
+  local active="$1" candidate
+  echo "    Active PATH binary: ${active:-(not found)}"
+  while IFS= read -r candidate; do
+    [[ -n "$candidate" && "$candidate" != "$active" ]] || continue
+    echo "    Alternate install: $candidate"
+  done < <(type -aP opencode 2>/dev/null | awk '!seen[$0]++')
+}
+
 registry_version() {
   "${PROBE_ENV[@]}" npm view "$1" version 2>/dev/null || true
 }
@@ -139,7 +152,12 @@ if [[ "$CHECK_ONLY" -eq 1 ]]; then
     echo "WARN OpenCode CLI not found — run install.sh or this script without --check"
     exit 1
   fi
-  echo "OK   OpenCode CLI $BEFORE"
+  if [[ -n "$TARGET" && "$BEFORE" != "$TARGET" ]]; then
+    echo "ERROR active OpenCode CLI is $BEFORE; requested $TARGET"
+    report_alternates "$(active_binary)"
+    exit 1
+  fi
+  echo "OK   OpenCode CLI $BEFORE at $(active_binary)"
   exit 0
 fi
 
@@ -192,7 +210,9 @@ if [[ -n "$AFTER" ]]; then
   echo "OK   OpenCode CLI now $AFTER (channel $CHANNEL)"
   # #23: verify the install actually landed the requested version.
   if [[ -n "$TARGET" && "$AFTER" != "$TARGET" ]]; then
-    echo "WARN expected $TARGET but got $AFTER (registry tag may have moved, or install did not take effect)"
+    echo "ERROR expected $TARGET but active PATH binary reports $AFTER"
+    report_alternates "$(active_binary)"
+    exit 1
   fi
 else
   echo "WARN Could not verify opencode --version after install"

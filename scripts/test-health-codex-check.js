@@ -63,6 +63,18 @@ fs.writeFileSync(path.join(homeD, ".codex", "agents", "orchestra.toml"), 'name =
 const rD = run(["--check", "--home", path.join(homeD, ".codex")]);
 ok("codex --check: bad TOML shape fails", rD.status === 1, `status=${rD.status}`);
 
+const foreign = path.join(homeB, ".codex", "agents", "user-custom.toml");
+fs.writeFileSync(foreign, "this is not valid TOML = [");
+const foreignBefore = fs.readFileSync(foreign, "utf8");
+const rE = run(["--check", "--home", path.join(homeB, ".codex")]);
+ok("codex --check: malformed foreign TOML is non-blocking", rE.status === 0, `status=${rE.status}`);
+ok("codex --check: malformed foreign TOML warns", /WARN.*foreign agent TOML malformed/.test(rE.stdout), rE.stdout);
+ok("codex --check: malformed foreign TOML is untouched", fs.readFileSync(foreign, "utf8") === foreignBefore);
+
+fs.writeFileSync(path.join(homeB, ".codex", "agents", "architect.toml"), "malformed = [");
+const rF = run(["--check", "--home", path.join(homeB, ".codex")]);
+ok("codex --check: malformed managed non-core TOML blocks", rF.status === 1, `status=${rF.status}`);
+
 for (const h of [homeA, homeB, homeD]) fs.rmSync(h, { recursive: true, force: true });
 
 console.log(`\n${fails === 0 ? "All health-codex-check tests passed." : `${fails} FAILED`}`);

@@ -15,8 +15,10 @@ const { isDeepStrictEqual } = require("node:util");
 const { buildHooks: buildQoderHooks } = require("./merge-qoder-settings.js");
 const { buildHooks: buildKiroHooks, buildStandaloneHooks } = require("./merge-kiro-settings.js");
 const { run: checkKiroAgents } = require("./generate-kiro-agent-configs.js");
-const { INDEXED_SKILLS } = require("./lib/context-budget.js");
-const { migrateConfig, permissionReplaceActions } = require("./lib/opencode-v2.js");
+const { INDEXED_SKILLS, parseAgentFrontmatter } = require("./lib/context-budget.js");
+const { migrateConfig } = require("./lib/opencode-v2.js");
+const { buildLazySkillCatalog, buildManagedOpenCodeProfile, lazySkillRootKey, managedPermissionSlice } = require("./lib/opencode-managed-state.js");
+const { getOpenCodeVersion } = require("./lib/opencode-version.js");
 const {
   inspectManagedPath,
   quoteReportValue,
@@ -68,6 +70,20 @@ function readJson(state, file, source = false) {
   try {
     return JSON.parse(fs.readFileSync(file, "utf8"));
   } catch {
+    return null;
+  }
+}
+
+function readText(state, file, source = false) {
+  const status = inspectFor(state, file, "file", source);
+  if (!status.ok) {
+    addUnsafePath(state, status, source);
+    return null;
+  }
+  try {
+    return fs.readFileSync(file, "utf8");
+  } catch {
+    addDrift(state, file, "unreadable path", source);
     return null;
   }
 }
@@ -339,8 +355,7 @@ function checkCodex(state, bundle) {
 }
 
 function lazyRootKey(state) {
-  const skillRoot = path.join(state.home, "skills");
-  return skillRoot.replace(state.userHome, "~").replace(/[^\w]+/g, "_");
+  return lazySkillRootKey(path.join(state.home, "skills"), state.userHome);
 }
 
 function checkOpenCodeSkills(state, bundle) {
@@ -352,11 +367,17 @@ function checkOpenCodeSkills(state, bundle) {
     return;
   }
   const names = [];
+  const sourceSkills = [];
   for (const entry of fs.readdirSync(sourceRoot, { withFileTypes: true }).sort(byName)) {
     if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
     const status = inspectFor(state, path.join(sourceRoot, entry.name), "directory", true);
     if (!status.ok) addUnsafePath(state, status, true);
-    else names.push(entry.name);
+    else {
+      names.push(entry.name);
+      const raw = readText(state, path.join(sourceRoot, entry.name, "SKILL.md"), true);
+      const parsed = raw === null ? null : parseAgentFrontmatter(raw);
+      sourceSkills.push({ name: entry.name, description: parsed?.description || "" });
+    }
   }
   for (const name of names) {
     const targetRoot = INDEXED_SKILLS.has(name) ? path.join(state.home, "skills", name) : path.join(lazyRoot, name);
@@ -368,22 +389,22 @@ function checkOpenCodeSkills(state, bundle) {
   }
   const catalogFile = path.join(state.home, "lazy", "skill-index.json");
   const catalog = readJson(state, catalogFile);
-  const expectedLazy = names.filter((name) => !INDEXED_SKILLS.has(name));
-  const actualLazy = Array.isArray(catalog?.skills) ? catalog.skills.map((item) => item.name).sort() : [];
-  if (!isDeepStrictEqual(expectedLazy, actualLazy)) addDrift(state, catalogFile, "managed catalog drift");
+  const expectedCatalog = buildLazySkillCatalog(sourceSkills);
+  if (!isDeepStrictEqual(canonical(expectedCatalog), canonical(catalog))) addDrift(state, catalogFile, "managed catalog drift");
 }
 
 function checkOpenCodeConfig(state, bundle) {
-  const source = migrateConfig(readJson(state, path.join(bundle, "config", "opencode", "autonomy.json"), true) || {});
+  const raw = readJson(state, path.join(bundle, "config", "opencode", "autonomy.json"), true) || {};
+  const source = buildManagedOpenCodeProfile(raw, { version: getOpenCodeVersion() }).config;
   const actual = migrateConfig(readJson(state, path.join(state.home, "opencode.json")) || {});
-  const stable = ["default_agent", "compaction", "watcher", "snapshots", "instructions", "providers"];
+  const stable = ["default_agent", "compaction", "tool_output", "watcher", "snapshots", "instructions", "providers"];
   for (const key of stable) {
     if (source[key] !== undefined && !subsetMatches(source[key], actual[key], true)) {
       addDrift(state, path.join(state.home, "opencode.json"), `managed config drift: ${key}`);
     }
   }
-  const expectedPermissions = permissionReplaceActions([], source.permissions);
-  if (!subsetMatches(expectedPermissions, actual.permissions, true)) {
+  const expectedPermissions = source.permissions || [];
+  if (!isDeepStrictEqual(canonical(expectedPermissions), canonical(managedPermissionSlice(actual.permissions, expectedPermissions)))) {
     addDrift(state, path.join(state.home, "opencode.json"), "managed config drift: permissions");
   }
   for (const [name, config] of Object.entries(source.agents || {})) {

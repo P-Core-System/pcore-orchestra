@@ -22,7 +22,6 @@ const path = require("path");
 const os = require("os");
 const {
   sanitizeOpenCodeConfig,
-  supportsToolOutput,
   normalizeInstructions,
   MIN_TOOL_OUTPUT_VERSION,
 } = require("./lib/opencode-config-sanitize.js");
@@ -32,6 +31,8 @@ const {
   NARROW_INSTRUCTIONS,
 } = require("./lib/opencode-token-profile.js");
 const { migrateConfig, permissionReplaceActions } = require("./lib/opencode-v2.js");
+const { getOpenCodeVersion } = require("./lib/opencode-version.js");
+const { buildManagedOpenCodeProfile } = require("./lib/opencode-managed-state.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const CONFIG = path.join(ROOT, "bundle", "config");
@@ -338,7 +339,9 @@ function mergeOrchestraAgents(dest, patchAgents) {
 function mergeOpenCodeAutonomy(opencodeHome) {
   const rawPatch = readJson(path.join(CONFIG, "opencode", "autonomy.json"));
   if (!rawPatch) throw new Error("missing bundle/config/opencode/autonomy.json");
-  const patch = migrateConfig(rawPatch); // bundle profile → native V2 (idempotent)
+  const runtimeVersion = getOpenCodeVersion();
+  const managed = buildManagedOpenCodeProfile(rawPatch, { version: runtimeVersion });
+  const patch = managed.config;
   const destPath = path.join(opencodeHome, "opencode.json");
   const dest = migrateConfig(
     readJson(destPath, { $schema: "https://opencode.ai/config.json" })
@@ -355,7 +358,7 @@ function mergeOpenCodeAutonomy(opencodeHome) {
   }
   if (patch.default_agent) dest.default_agent = patch.default_agent;
   dest.compaction = { ...(dest.compaction || {}), ...(patch.compaction || {}) };
-  if (patch.tool_output && supportsToolOutput()) {
+  if (patch.tool_output && managed.supportsToolOutput) {
     dest.tool_output = { ...(dest.tool_output || {}), ...patch.tool_output };
   }
   if (patch.watcher) dest.watcher = { ...(dest.watcher || {}), ...patch.watcher };
@@ -376,7 +379,7 @@ function mergeOpenCodeAutonomy(opencodeHome) {
       existing.length > 0 ? existing : [...NARROW_INSTRUCTIONS];
   }
 
-  const toolOk = supportsToolOutput();
+  const toolOk = managed.supportsToolOutput;
   applyTokenProfile(dest, { supportsToolOutput: toolOk });
   if (patch.providers) {
     dest.providers = dest.providers || {};
@@ -393,19 +396,19 @@ function mergeOpenCodeAutonomy(opencodeHome) {
   }
   if (mcp) dest.mcp = mcp;
 
-  const { config: sanitized, removed, fixed, version, supportsToolOutput: toolOkSanitize } =
-    sanitizeOpenCodeConfig(dest);
+  const { config: sanitized, removed, fixed } =
+    sanitizeOpenCodeConfig(dest, { version: runtimeVersion || "0.0.0" });
   if (removed.length > 0) {
     console.log(
       "  Stripped unsupported opencode.json keys:",
       removed.join(", "),
-      `(OpenCode ${version || "unknown"}; need >= ${MIN_TOOL_OUTPUT_VERSION} for tool_output)`
+      `(OpenCode ${runtimeVersion || "unknown"}; need >= ${MIN_TOOL_OUTPUT_VERSION} for tool_output)`
     );
   }
   if (fixed.length > 0) {
     console.log("  Normalized opencode.json fields:", fixed.join(", "));
   } else if (sanitized.tool_output) {
-    console.log("  tool_output limits applied (OpenCode", version + ")");
+    console.log("  tool_output limits applied (OpenCode", (runtimeVersion || "unknown") + ")");
   }
 
   writeJson(destPath, sanitized);

@@ -55,6 +55,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   OpenCode and npm version probes run with isolated temporary HOME, TMPDIR, XDG,
   config, and cache paths. Success, helper failure, TERM, and INT tests prove the
   full disposable root is removed and caller roots stay unchanged.
+- **Managed-output projections now match installation semantics** — OpenCode install
+  and check share one pure post-migration/profile/sanitization projection and one
+  deterministic lazy catalog, honor the selected config directory on Bash and
+  PowerShell, and preserve foreign providers, models, permissions, hooks, fields,
+  and files. Fresh hermetic installs pass immediate and repeated checks across all
+  six hosts. Codex strictly validates managed core TOML while warning on malformed
+  foreign files, Cursor model setup remains guidance rather than requiring every
+  agent to carry one of five obsolete pins, and OpenCode upgrades fail unless the
+  active PATH binary reports the requested stable version.
 - **Budget enforcement cannot be bypassed by aliases or variants** — free-pool
   classification, model normalization, empty-database truth, deterministic row caps,
   account latches, and canonical reconciliation now agree across status, check,

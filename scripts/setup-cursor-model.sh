@@ -67,33 +67,10 @@ else
   info "Cannot read IDE state (${IDE_STATE}) — open the Cursor model picker and select '${TARGET_MODEL}' manually."
 fi
 
-# ── Check agent frontmatter ───────────────────────────────────────────
-AGENTS_DIR="${REPO_ROOT}/bundle/agents"
-ALLOWED_CURSOR_MODELS="composer-2\.5|grok-4\.6|grok-4\.5"
-MISSING=0
-for f in $(find "${AGENTS_DIR}" -name '*.md' -not -path '*/references/*' | sort); do
-  rel=$(basename "$f")
-  if [[ -f "$f" ]]; then
-    model=$(grep -oE "^model:\s*(${ALLOWED_CURSOR_MODELS})" "$f" | sed -E 's/^model:\s*//')
-    if [[ -n "$model" ]]; then
-      ok "Agent frontmatter ${rel} pinned to Cursor model ${model}"
-    else
-      err "Agent frontmatter ${rel} is missing a Cursor Models pool model (composer-2.5 / grok-4.6 / grok-4.5)"
-      MISSING=$((MISSING + 1))
-    fi
-  fi
-done
-
 # ── Install/update bundle ─────────────────────────────────────────────
 echo ""
 info "To apply these agents to your local Cursor, run:"
 info "  cd ${REPO_ROOT} && bash install.sh --cursor"
-
-if [[ "$MISSING" -gt 0 ]]; then
-  echo ""
-  err "Some agents are not pinned. Fix the agent frontmatter before installing."
-  exit 1
-fi
 
 echo ""
 ok "Cursor setup guidance complete. Select ${TARGET_MODEL} in the IDE and re-run this script anytime."
