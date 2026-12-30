@@ -322,10 +322,42 @@ async function runTests() {
       const first = await spawnAdapter.spawn("orchestra-planner", { goal: "first" }, persistedRoot, "cursor", persistedState);
       assert(first.success === true, "first spawn persists worktree task limit");
       assert(await expectBudgetBlock(spawnAdapter, null, persistedState, "Task"), "later spawn cannot weaken persisted task limit");
-      passed += 9;
+
+      fs.rmSync(stateDir, { recursive: true, force: true });
+      const identityRoot = path.join(temp, "identity-root");
+      const unrelatedRoot = path.join(temp, "unrelated-cwd");
+      const emptyRoot = path.join(temp, "empty-cwd");
+      writeBudgetProject(identityRoot, { ...high, task: { max_model_calls: 1 } });
+      writeBudgetProject(unrelatedRoot, high);
+      fs.mkdirSync(emptyRoot, { recursive: true });
+      const identityState = budgetState("identity-precedence");
+      identityState.project.identityFile = path.join(identityRoot, "project.json");
+      identityState.cwd = unrelatedRoot;
+      assert(await expectBudgetBlock(spawnAdapter, null, identityState, "Task"), "project identity root outranks unrelated state cwd");
+
+      fs.rmSync(stateDir, { recursive: true, force: true });
+      const agentPersistRoot = path.join(temp, "agent-persisted");
+      const looseRoot = path.join(temp, "loose-limits");
+      writeBudgetProject(agentPersistRoot, { ...high, agent: { max_model_calls: 3 } });
+      writeBudgetProject(looseRoot, high);
+      const agentPersistState = budgetState("agent-persisted");
+      assert((await spawnAdapter.spawn("orchestra-planner", { goal: "agent one" }, agentPersistRoot, "cursor", agentPersistState)).success, "first spawn persists agent limit");
+      agentPersistState.cwd = emptyRoot;
+      assert((await spawnAdapter.spawn("orchestra-planner", { goal: "agent two" }, null, "cursor", agentPersistState)).success, "persisted agent limit survives omitted project root");
+      assert(await expectBudgetBlock(spawnAdapter, looseRoot, agentPersistState, "Agent"), "looser project config cannot weaken persisted agent limit");
+
+      fs.rmSync(stateDir, { recursive: true, force: true });
+      const modelPersistRoot = path.join(temp, "model-persisted");
+      writeBudgetProject(modelPersistRoot, { ...high, model: { max_model_calls_per_hour: 3 } });
+      const modelPersistState = budgetState("model-persisted");
+      assert((await spawnAdapter.spawn("orchestra-planner", { goal: "model one" }, modelPersistRoot, "cursor", modelPersistState)).success, "first spawn persists model-hour limit");
+      modelPersistState.cwd = emptyRoot;
+      assert((await spawnAdapter.spawn("orchestra-planner", { goal: "model two" }, null, "cursor", modelPersistState)).success, "persisted model-hour limit survives omitted project root");
+      assert(await expectBudgetBlock(spawnAdapter, looseRoot, modelPersistState, "Model"), "looser project config cannot weaken persisted model-hour limit");
+      passed += 16;
     } catch (e) {
       console.log(`  ✗ spawn budget integration: ${e.message}`);
-      failed += 9;
+      failed += 16;
     } finally {
       process.stdout.write = originalWrite;
       if (originalStateDir === undefined) delete process.env.PCORE_STATE_DIR;

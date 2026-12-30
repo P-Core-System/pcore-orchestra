@@ -167,6 +167,28 @@ async function main() {
   ok("looser override cannot weaken persisted limit", JSON.parse(fs.readFileSync(STATE_PATH)).runs["run-tighter-existing-run"].limit.maxIterations === 4);
 
   clearState();
+  const persistedAgentDir = highLimitsDir("persisted-agent-limit", { agent: { max_model_calls: 3, max_iterations: 10000, max_tool_calls: 10000, max_tokens: 10000000, max_est_cost_usd: 10000 } });
+  const persistedAgentState = state("persisted-agent-limit");
+  eb.consume(persistedAgentState, { modelCalls: 1 }, {}, persistedAgentDir);
+  const agentBefore = fs.readFileSync(STATE_PATH, "utf8");
+  const agentCheck = eb.checkBudget(persistedAgentState, { modelCalls: 2 });
+  ok("checkBudget honors persisted agent limit without root", !agentCheck.allowed && agentCheck.reason.startsWith("Agent"));
+  ok("persisted agent check remains mutation-free", fs.readFileSync(STATE_PATH, "utf8") === agentBefore);
+  const agentConsume = eb.consume(persistedAgentState, { modelCalls: 2 });
+  ok("consume matches persisted agent check", agentConsume.action === agentCheck.action && agentConsume.reason === agentCheck.reason);
+
+  clearState();
+  const persistedModelDir = highLimitsDir("persisted-model-limit", { model: { max_model_calls_per_hour: 3, max_tokens_per_hour: 10000000, max_est_cost_usd_per_hour: 10000 } });
+  const persistedModelState = state("persisted-model-limit");
+  eb.consume(persistedModelState, { modelCalls: 1 }, {}, persistedModelDir);
+  const modelBefore = fs.readFileSync(STATE_PATH, "utf8");
+  const modelCheck = eb.checkBudget(persistedModelState, { modelCalls: 2 });
+  ok("checkBudget honors persisted model limit without root", !modelCheck.allowed && modelCheck.reason.startsWith("Model"));
+  ok("persisted model check remains mutation-free", fs.readFileSync(STATE_PATH, "utf8") === modelBefore);
+  const modelConsume = eb.consume(persistedModelState, { modelCalls: 2 });
+  ok("consume matches persisted model check", modelConsume.action === modelCheck.action && modelConsume.reason === modelCheck.reason);
+
+  clearState();
   const day = new Date().toISOString().slice(0, 10);
   fs.writeFileSync(STATE_PATH, JSON.stringify({
     version: 1,

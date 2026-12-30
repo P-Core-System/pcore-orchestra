@@ -40,10 +40,11 @@ fail-open and does not block the host.
 Warnings use the same 85% threshold at every level. Task, agent, model, and
 project limits from `project.yaml` are applied to their corresponding records.
 An explicit task limit passed by a caller can tighten the project or persisted
-task limit. A looser value cannot weaken either limit. Project monthly cost is
-tracked independently from the global monthly aggregate. Global daily and
-monthly guards retain their defaults, so a project config cannot weaken
-account-wide limits.
+task limit. Persisted task, per-run agent, and model-hour limits use the same
+tightening-only rule, so an omitted root or looser later config cannot weaken
+them. Project monthly cost is tracked independently from the global monthly
+aggregate. Global daily and monthly guards retain their defaults, so a project
+config cannot weaken account-wide limits.
 
 Persisted counters use canonical dimension names such as
 `modelCallsThisHour`, `toolCallsToday`, `estCostUsdToday`, and
@@ -134,7 +135,8 @@ work, task/agent/cost/retry and loop guards still apply regardless of provider.
 
 ```
 spawn(agentId, payload, worktreePath, host, state)
-  → resolve canonical budget root from worktree/state/payload
+  → resolve budget root: worktree first, validated project identity next,
+    then workspace/root signals, with generic cwd last
   → executionBudget.consume(state, { modelCalls: 1 }, {}, budgetRoot)
   → if !allowed → throw budget_exceeded error
   → proceed with dispatch

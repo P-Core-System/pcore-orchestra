@@ -147,16 +147,30 @@ function deriveRunIdFromWorktree(worktreePath) {
 /** Resolve the project root already carried by the spawn call/state. */
 function resolveBudgetRoot(worktreePath, state, payload) {
   const identityFile = state && state.project && state.project.identityFile;
+  const identityRoot = existingIdentityRoot(identityFile);
   const candidates = [
     worktreePath,
     state && state.worktreePath,
-    state && (state.workspaceRoot || state.rootDir || state.cwd),
-    payload && (payload.workspaceRoot || payload.rootDir || payload.cwd),
-    typeof identityFile === "string" && identityFile ? path.dirname(identityFile) : null,
+    identityRoot,
+    state && (state.workspaceRoot || state.rootDir),
+    payload && (payload.workspaceRoot || payload.rootDir),
+    state && state.cwd,
+    payload && payload.cwd,
     process.cwd(),
   ];
   const root = candidates.find((candidate) => typeof candidate === "string" && candidate.length > 0);
   return root ? path.resolve(root) : null;
+}
+
+function existingIdentityRoot(identityFile) {
+  if (typeof identityFile !== "string" || !identityFile) return null;
+  const resolved = path.resolve(identityFile);
+  if (!["project.yaml", "project.json"].includes(path.basename(resolved))) return null;
+  try {
+    return fs.statSync(resolved).isFile() ? path.dirname(resolved) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Emit an observability event — fail-open by contract, never throws. */

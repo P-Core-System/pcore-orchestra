@@ -424,6 +424,14 @@ function tightenLimits(current, proposed) {
   return tightened;
 }
 
+function storedLimits(record, checks) {
+  let stored = record && record.limit ? { ...record.limit } : {};
+  for (const [key] of checks) {
+    if (validLimit(record && record[key])) stored = tightenLimits(stored, { [key]: record[key] });
+  }
+  return Object.keys(stored).length > 0 ? stored : null;
+}
+
 function resolveLimits(rootDir, taskBudget) {
   const project = rootDir ? getProjectBudgetLimits(rootDir) : null;
   return {
@@ -469,11 +477,13 @@ function initializeAgent(state, agentId, runId, limits, now) {
       parallelAgents: numeric(legacy, "parallelAgents", "parallelAgents"),
       retryAttempts: numeric(legacy, "retryAttempts", "retryAttempts"),
       durationMs: numeric(legacy, "durationMs", "durationMs"),
-      limit: mergeLimits(limits, legacy.limit),
+      limit: tightenLimits(storedLimits(legacy, TASK_CHECKS) || limits, limits),
     };
   }
   state.agents[agentId] = container;
-  return container.runs[runId];
+  const record = container.runs[runId];
+  record.limit = tightenLimits(record.limit || limits, limits);
+  return record;
 }
 
 function initializeModel(state, modelId, limits, hour) {
@@ -491,7 +501,7 @@ function initializeModel(state, modelId, limits, hour) {
     record.costThisHour = 0;
   }
   record.hour = hour;
-  record.limit = mergeLimits(limits, record.limit);
+  record.limit = tightenLimits(storedLimits(record, MODEL_CHECKS) || limits, limits);
   state.models[modelId] = record;
   return record;
 }
@@ -571,8 +581,8 @@ function evaluateHierarchy(records, limits) {
   const projectMonth = evaluateChecks(records.projectMonth, records.projectMonth.limit || limits.project, MONTH_CHECKS);
   return {
     task: evaluateChecks(records.run, records.run.limit || limits.task, TASK_CHECKS),
-    agent: evaluateChecks(records.agent, limits.agent, TASK_CHECKS),
-    model: evaluateChecks(records.model, limits.model, MODEL_CHECKS),
+    agent: evaluateChecks(records.agent, records.agent.limit || limits.agent, TASK_CHECKS),
+    model: evaluateChecks(records.model, records.model.limit || limits.model, MODEL_CHECKS),
     project: strongerEvaluation(projectDay, projectMonth),
     daily: evaluateChecks(records.daily, limits.daily, DAY_CHECKS),
     monthly: evaluateChecks(records.monthly, limits.monthly, MONTH_CHECKS),
