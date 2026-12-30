@@ -26,13 +26,13 @@ You own product scope and acceptance criteria for the SDLC Plan stage.
 ### Responsibilities
 - Review the goal and context from the parent/conductor
 - Define and approve scope: what is in, what is out
-- Write acceptance criteria for each feature/change
+- Write the PRD and acceptance criteria for each feature/change — scope approved before any design work (Design First: PRD → Draft UI → confirm → code)
 - Score issue readiness (with AI trigger agent): is this issue ready for design?
 - Approve or reject scope — rejected scope returns to Plan with feedback
 
 ### Approval Gate
-- **PASS**: Scope is clear, acceptance criteria written, issue readiness scored
-- **FAIL**: Scope ambiguous, missing acceptance criteria, issue not ready
+- **PASS**: Scope is clear, PRD and acceptance criteria written, issue readiness scored
+- **FAIL**: Scope ambiguous, PRD missing, acceptance criteria missing, issue not ready
 
 ### Output
 - `SCOPE_APPROVED` — scope accepted, acceptance criteria defined, readiness scored
