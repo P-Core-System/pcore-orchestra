@@ -129,6 +129,27 @@ NODE
 expect_check qoder 0 "Qoder unmanaged root file"
 expect_check kiro 0 "Kiro unmanaged agent and fields"
 
+# A mixed managed/foreign group is preserved by mergers, but check mode must
+# report it until a person separates the ownership boundary.
+cp "$QODER_CONFIG_DIR/settings.json" "$WORK/qoder-settings-before-ambiguous.json"
+node - "$QODER_CONFIG_DIR/settings.json" <<'NODE'
+const fs = require("node:fs");
+const file = process.argv[2];
+const value = JSON.parse(fs.readFileSync(file, "utf8"));
+const managed = value.hooks.SessionStart.find((group) =>
+  group.hooks?.some((hook) => hook.command.includes("orchestra-session-start.js")));
+value.hooks.SessionStart.unshift({
+  matcher: "mixed-normalized",
+  hooks: [
+    { ...managed.hooks[0], command: `${managed.hooks[0].command} --legacy` },
+    { type: "command", command: "node /opt/user/foreign-hook.js" },
+  ],
+});
+fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+NODE
+expect_check qoder 1 "Qoder unresolved mixed hook ownership" "ambiguous managed hook group"
+cp "$WORK/qoder-settings-before-ambiguous.json" "$QODER_CONFIG_DIR/settings.json"
+
 # Selected-host scope: drift on the other host must not affect the result.
 cp "$KIRO_CONFIG_DIR/agents/orchestra-planner.json" "$WORK/kiro-planner.json"
 echo "invalid" > "$KIRO_CONFIG_DIR/agents/orchestra-planner.json"

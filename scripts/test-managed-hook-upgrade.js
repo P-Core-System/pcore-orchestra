@@ -6,6 +6,12 @@ const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { buildHooks } = require("./merge-qoder-settings.js");
+const {
+  parseManagedCommand,
+  mergeFlatEntries,
+  mergeNestedGroups,
+  partitionNestedGroups,
+} = require("./lib/managed-hooks.js");
 
 const ROOT = path.join(__dirname, "..");
 const SOURCE_FILE = path.join(ROOT, "bundle", "hooks.json");
@@ -60,7 +66,50 @@ function runNested(host, script, flag) {
   assert(fs.readFileSync(path.join(home, "settings.json"), "utf8") === first, `${host} reinstall is deterministic`);
 }
 
+function testAdversarialOwnership() {
+  const incoming = [{ command: "node ./hooks/orchestra-stop.js", matcher: "current" }];
+  const foreign = [
+    { command: "node /opt/user/orchestra-stop.js" },
+    { command: "printf ./hooks/orchestra-stop.js" },
+    { command: "node ./hooks/orchestra-stop.js; touch /tmp/spoof" },
+    { command: "node \"./hooks/orchestra-stop.js$(touch /tmp/spoof)\"" },
+    { command: "node ./hooks/user-stop.js" },
+  ];
+  const stale = [
+    { command: "node ./hooks/orchestra-stop.js --legacy" },
+    { command: "NODE.EXE .\\HOOKS\\ORCHESTRA-STOP.JS --legacy" },
+    { command: "node hooks/orchestra-stop.js" },
+    { command: "node ./hooks/../hooks/orchestra-stop.js --legacy" },
+  ];
+  const merged = mergeFlatEntries([...foreign, ...stale, ...stale], incoming);
+  assert(foreign.every((entry) => merged.includes(entry)), "foreign same-basename, launcher, root, and metacharacter spoofs survive");
+  assert(stale.every((entry) => !merged.includes(entry)), "trusted relative commands with legacy args, Windows separators/case, and duplicates are replaced");
+  assert(merged.filter((entry) => entry.command === incoming[0].command).length === 1, "managed replacement is singular and deterministic");
+  assert(parseManagedCommand("node ./hooks/orchestra-stop.js --legacy")?.args[0] === "--legacy", "safe tokenizer exposes benign trailing arguments without executing them");
+  assert(parseManagedCommand("printf ./hooks/orchestra-stop.js") === null, "unknown launcher is foreign");
+  assert(parseManagedCommand("node ./hooks/orchestra-stop.js && bad") === null, "shell control operators are rejected");
+  assert(parseManagedCommand('node "./hooks/orchestra-stop.js`bad`"') === null, "quoted command substitution is rejected");
+  assert(parseManagedCommand('node "./hooks/orchestra-stop.js') === null, "unterminated quoting is rejected");
+
+  const posixIncoming = [{ hooks: [{ command: 'node "/home/user name/.qoder/hooks/orchestra-stop.js"' }] }];
+  const posixStale = [{ hooks: [{ command: 'node "/home/user name/.qoder/hooks/orchestra-stop.js" --legacy' }] }];
+  assert(mergeNestedGroups(posixStale, posixIncoming).length === 1, "quoted POSIX managed path with spaces replaces its legacy-argument form");
+
+  const windowsIncoming = [{ hooks: [{ command: "node C:/Users/Test/.qoder/hooks/orchestra-stop.js" }] }];
+  const windowsStale = [{ hooks: [{ command: "NODE.EXE c:\\users\\test\\.QODER\\HOOKS\\ORCHESTRA-STOP.JS --legacy" }] }];
+  assert(mergeNestedGroups(windowsStale, windowsIncoming).length === 1, "Windows drive, separator, and case variants normalize to the trusted target");
+
+  const mixed = [{ hooks: [
+    { command: "node ./hooks/orchestra-stop.js --legacy" },
+    { command: "node /opt/user/foreign.js" },
+  ] }];
+  const partition = partitionNestedGroups(mixed, [{ hooks: incoming }]);
+  assert(partition.ambiguous.length === 1, "mixed normalized managed and foreign commands remain explicitly ambiguous");
+  assert(mergeNestedGroups(mixed, [{ hooks: incoming }]).includes(mixed[0]), "mixed group is preserved rather than deleted");
+}
+
 try {
+  testAdversarialOwnership();
   const cursor = path.join(work, "cursor");
   fs.mkdirSync(cursor, { recursive: true });
   const stale = JSON.parse(JSON.stringify(SOURCE));

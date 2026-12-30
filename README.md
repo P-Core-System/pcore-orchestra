@@ -317,9 +317,12 @@ compatibility path. Legacy `hooks.json`, `kiro.yaml`, and `crew/` files are not
 the V3 custom-agent discovery or spawn path.
 
 On upgrade, Cursor, Qoder, Kiro, and Claude replace each complete
-Orchestra-owned hook entry or group by command identity. This refreshes managed
-matchers while preserving foreign hooks and unrelated settings. A group that
-mixes managed and foreign commands is preserved and reported as ambiguous.
+Orchestra-owned hook entry or group whose parsed Node target matches the
+trusted host projection. Path separators, dot segments, Windows path case, and
+benign legacy arguments are normalized. Unknown launchers, arbitrary roots,
+and shell/spoof forms remain foreign. A group that mixes managed and foreign
+commands is preserved, reported as ambiguous, and fails check mode until it is
+separated.
 
 Prompt/session hooks select Kiro only from explicit `PCORE_HOOK_HOST=kiro`, an
 installed `.kiro` hook path, or `orchestra-hooks.json` beside the hook. A

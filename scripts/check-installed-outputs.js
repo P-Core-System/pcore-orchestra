@@ -14,7 +14,7 @@ const path = require("node:path");
 const { isDeepStrictEqual } = require("node:util");
 const { buildHooks: buildQoderHooks } = require("./merge-qoder-settings.js");
 const { buildHooks: buildKiroHooks, buildStandaloneHooks } = require("./merge-kiro-settings.js");
-const { managedNestedGroups } = require("./lib/managed-hooks.js");
+const { managedFlatEntries, partitionNestedGroups } = require("./lib/managed-hooks.js");
 const { run: checkKiroAgents } = require("./generate-kiro-agent-configs.js");
 const { INDEXED_SKILLS, parseAgentFrontmatter } = require("./lib/context-budget.js");
 const { migrateConfig } = require("./lib/opencode-v2.js");
@@ -209,10 +209,6 @@ function compareNamedTrees(state, sourceRoot, targetRoot, options = {}) {
   }
 }
 
-function managedCommand(value) {
-  return typeof value === "string" && /(?:^|[/\\])orchestra-[^/\\\s"']+\.js(?:["']|$)/.test(value);
-}
-
 function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical);
   if (!value || typeof value !== "object") return value;
@@ -234,9 +230,11 @@ function checkMergedHooks(state, file, expectedHooks, nested) {
   for (const event of [...events].sort()) {
     const expected = expectedHooks[event] || [];
     const actual = Array.isArray(document.hooks[event]) ? document.hooks[event] : [];
-    const managed = nested
-      ? managedNestedGroups(actual, expected)
-      : actual.filter((entry) => managedCommand(entry?.command));
+    const partition = nested ? partitionNestedGroups(actual, expected) : null;
+    const managed = nested ? partition.managed : managedFlatEntries(actual, expected);
+    if (partition?.ambiguous.length) {
+      addDrift(state, file, `ambiguous managed hook group: ${quoteReportValue(event)}`);
+    }
     if (!sameMultiset(expected, managed)) addDrift(state, file, `managed hook drift: ${quoteReportValue(event)}`);
   }
 }

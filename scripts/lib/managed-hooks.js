@@ -1,58 +1,134 @@
 "use strict";
 
-function commandIdentity(command) {
-  if (typeof command !== "string") return null;
-  const match = command.match(/(?:^|[/\\])([^/\\\s"']+\.js)(?:["']|$)/);
-  return match ? match[1] : null;
+const path = require("node:path");
+
+const MANAGED_SCRIPT = /^orchestra-[a-z0-9-]+\.js$/i;
+const SHELL_META = /[;&|<>`\r\n]/;
+
+function tokenizeCommand(command) {
+  if (typeof command !== "string" || !command.trim()) return null;
+  const tokens = [];
+  let token = "";
+  let quote = null;
+  let started = false;
+  for (let index = 0; index < command.length; index++) {
+    const char = command[index];
+    if (!quote && /\s/.test(char)) {
+      if (started) { tokens.push(token); token = ""; started = false; }
+      continue;
+    }
+    if (!quote && (char === '"' || char === "'")) {
+      quote = char;
+      started = true;
+      continue;
+    }
+    if (quote && char === quote) {
+      quote = null;
+      continue;
+    }
+    if (char === "\\" && quote === '"') {
+      const next = command[index + 1];
+      if (next && /["$`\\]/.test(next)) { token += next; index++; started = true; continue; }
+    }
+    if ((!quote || quote === '"') && char === "$" && command[index - 1] !== "\\") return null;
+    if ((!quote || quote === '"') && SHELL_META.test(char)) return null;
+    token += char;
+    started = true;
+  }
+  if (quote) return null;
+  if (started) tokens.push(token);
+  return tokens;
 }
 
-function sourceIdentities(incoming, nested) {
-  const identities = new Set();
+function normalizeTarget(target) {
+  if (typeof target !== "string" || !target) return null;
+  const slash = target.replace(/\\/g, "/");
+  const windowsAbsolute = slash.match(/^([a-z]):\//i);
+  if (windowsAbsolute) {
+    const normalized = path.posix.normalize(slash);
+    return { key: `win:${normalized.toLowerCase()}`, target: normalized, platform: "windows" };
+  }
+  if (slash.startsWith("/")) {
+    const normalized = path.posix.normalize(slash);
+    return { key: `posix:${normalized}`, target: normalized, platform: "posix" };
+  }
+  const normalized = path.posix.normalize(slash.replace(/^\.\//, ""));
+  return { key: `relative:${normalized.toLowerCase()}`, target: normalized, platform: "relative" };
+}
+
+function parseManagedCommand(command) {
+  const tokens = tokenizeCommand(command);
+  if (!tokens || tokens.length < 2 || !/^node(?:\.exe)?$/i.test(tokens[0])) return null;
+  const normalized = normalizeTarget(tokens[1]);
+  if (!normalized) return null;
+  const segments = normalized.target.split("/");
+  const script = segments.at(-1);
+  if (!MANAGED_SCRIPT.test(script) || segments.at(-2)?.toLowerCase() !== "hooks") return null;
+  return { launcher: tokens[0], script: script.toLowerCase(), args: tokens.slice(2), ...normalized };
+}
+
+function trustedProjection(incoming, nested) {
+  const targets = new Set();
   for (const item of incoming || []) {
     const hooks = nested ? item?.hooks || [] : [item];
     for (const hook of hooks) {
-      const identity = commandIdentity(hook?.command);
-      if (identity) identities.add(identity);
+      const parsed = parseManagedCommand(hook?.command);
+      if (parsed && parsed.args.length === 0) targets.add(parsed.key);
     }
   }
-  return identities;
+  return targets;
+}
+
+function isOwnedCommand(command, trustedTargets) {
+  const parsed = parseManagedCommand(command);
+  return Boolean(parsed && trustedTargets.has(parsed.key));
 }
 
 function mergeFlatEntries(existing, incoming) {
-  const owned = sourceIdentities(incoming, false);
-  const foreign = (existing || []).filter((entry) => !owned.has(commandIdentity(entry?.command)));
+  const trusted = trustedProjection(incoming, false);
+  const foreign = (existing || []).filter((entry) => !isOwnedCommand(entry?.command, trusted));
   return [...foreign, ...(incoming || [])];
 }
 
-function classifyGroup(group, owned) {
+function classifyGroup(group, trusted) {
   const hooks = Array.isArray(group?.hooks) ? group.hooks : [];
-  const managed = hooks.filter((hook) => owned.has(commandIdentity(hook?.command))).length;
+  const managed = hooks.filter((hook) => isOwnedCommand(hook?.command, trusted)).length;
   if (managed === 0) return "foreign";
   return managed === hooks.length ? "managed" : "ambiguous";
 }
 
+function partitionNestedGroups(groups, expected) {
+  const trusted = trustedProjection(expected, true);
+  const partition = { managed: [], ambiguous: [], foreign: [] };
+  for (const group of groups || []) partition[classifyGroup(group, trusted)].push(group);
+  return partition;
+}
+
 function mergeNestedGroups(existing, incoming, onAmbiguous = () => {}) {
-  const owned = sourceIdentities(incoming, true);
-  const preserved = [];
-  for (const group of existing || []) {
-    const kind = classifyGroup(group, owned);
-    if (kind === "managed") continue;
-    if (kind === "ambiguous") onAmbiguous(group);
-    preserved.push(group);
-  }
-  return [...preserved, ...(incoming || [])];
+  const partition = partitionNestedGroups(existing, incoming);
+  for (const group of partition.ambiguous) onAmbiguous(group);
+  return [...partition.foreign, ...partition.ambiguous, ...(incoming || [])];
+}
+
+function managedFlatEntries(entries, expected) {
+  const trusted = trustedProjection(expected, false);
+  return (entries || []).filter((entry) => isOwnedCommand(entry?.command, trusted));
 }
 
 function managedNestedGroups(groups, expected) {
-  const owned = sourceIdentities(expected, true);
-  return (groups || []).filter((group) => classifyGroup(group, owned) === "managed");
+  return partitionNestedGroups(groups, expected).managed;
 }
 
 module.exports = {
-  commandIdentity,
-  sourceIdentities,
+  tokenizeCommand,
+  normalizeTarget,
+  parseManagedCommand,
+  trustedProjection,
+  isOwnedCommand,
   mergeFlatEntries,
   classifyGroup,
+  partitionNestedGroups,
   mergeNestedGroups,
+  managedFlatEntries,
   managedNestedGroups,
 };
