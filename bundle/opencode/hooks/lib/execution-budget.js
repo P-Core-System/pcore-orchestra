@@ -30,6 +30,7 @@
  */
 
 const path = require("node:path");
+const fs = require("node:fs");
 const { readJsonSafe, writeJson, resolveStatePath, withLock } = require("./safe-write.js");
 const { loadProjectBudgetOverrides } = require("./project-identity.js");
 
@@ -287,6 +288,7 @@ const DEFAULT_BUDGET_STATE = {
   agents: {},           // agentId -> per-agent consumption
   models: {},           // modelId -> per-model consumption
   projects: {},         // projectSlug -> per-project consumption
+  projectMonthly: {},   // projectSlug -> per-project calendar-month consumption
   daily: {},            // UTC day -> aggregate consumption
   monthly: {},          // YYYY-MM -> aggregate consumption
 };
@@ -413,10 +415,19 @@ function mergeLimits(defaults, override) {
   return merged;
 }
 
+function tightenLimits(current, proposed) {
+  const tightened = mergeLimits({}, current);
+  for (const [key, value] of Object.entries(proposed || {})) {
+    if (!validLimit(value)) continue;
+    tightened[key] = validLimit(tightened[key]) ? Math.min(tightened[key], value) : value;
+  }
+  return tightened;
+}
+
 function resolveLimits(rootDir, taskBudget) {
   const project = rootDir ? getProjectBudgetLimits(rootDir) : null;
   return {
-    task: mergeLimits(project && project.task ? project.task : DEFAULT_TASK_BUDGET, taskBudget),
+    task: tightenLimits(project && project.task ? project.task : DEFAULT_TASK_BUDGET, taskBudget),
     agent: mergeLimits(DEFAULT_AGENT_BUDGET, project && project.agent),
     model: mergeLimits(DEFAULT_MODEL_BUDGET, project && project.model),
     project: mergeLimits(DEFAULT_PROJECT_BUDGET, project && project.project),
@@ -493,7 +504,7 @@ function initializeDayRecord(record, limits, day) {
     ["estCostUsdToday", "costToday"],
   ]);
   current.day = day;
-  current.limit = mergeLimits(limits, current.limit);
+  current.limit = current.limit ? tightenLimits(current.limit, limits) : { ...limits };
   return current;
 }
 
@@ -502,11 +513,11 @@ function initializeMonthRecord(record, limits, month) {
   syncLegacyCounters(current, [["estCostUsdThisMonth", "costToday"]]);
   current.month = month;
   current.day = month;
-  current.limit = mergeLimits(limits, current.limit);
+  current.limit = current.limit ? tightenLimits(current.limit, limits) : { ...limits };
   return current;
 }
 
-function applyDelta(run, agent, model, project, daily, monthly, delta, now) {
+function applyDelta(run, agent, model, project, projectMonth, daily, monthly, delta, now) {
   for (const field of CONSUMPTION_FIELDS) {
     const value = Number.isFinite(delta[field]) ? delta[field] : 0;
     add(run, field, value);
@@ -521,14 +532,15 @@ function applyDelta(run, agent, model, project, daily, monthly, delta, now) {
     add(record, "estCostUsdToday", delta.estCostUsd);
   }
   add(monthly, "estCostUsdThisMonth", delta.estCostUsd);
+  add(projectMonth, "estCostUsdThisMonth", delta.estCostUsd);
   run.durationMs = now - new Date(run.startAt).getTime();
   agent.durationMs = now - new Date(agent.startAt).getTime();
   run.checkedAt = new Date(now).toISOString();
   agent.checkedAt = run.checkedAt;
-  syncAliases(model, project, daily, monthly);
+  syncAliases(model, project, projectMonth, daily, monthly);
 }
 
-function syncAliases(model, project, daily, monthly) {
+function syncAliases(model, project, projectMonth, daily, monthly) {
   model.callsThisHour = model.modelCallsThisHour;
   model.costThisHour = model.estCostUsdThisHour;
   for (const record of [project, daily]) {
@@ -536,6 +548,7 @@ function syncAliases(model, project, daily, monthly) {
     record.costToday = record.estCostUsdToday;
   }
   monthly.costToday = monthly.estCostUsdThisMonth;
+  projectMonth.costToday = projectMonth.estCostUsdThisMonth;
 }
 
 function evaluateChecks(record, limit, checks) {
@@ -554,14 +567,21 @@ function evaluateChecks(record, limit, checks) {
 }
 
 function evaluateHierarchy(records, limits) {
+  const projectDay = evaluateChecks(records.project, records.project.limit || limits.project, DAY_CHECKS);
+  const projectMonth = evaluateChecks(records.projectMonth, records.projectMonth.limit || limits.project, MONTH_CHECKS);
   return {
     task: evaluateChecks(records.run, records.run.limit || limits.task, TASK_CHECKS),
     agent: evaluateChecks(records.agent, limits.agent, TASK_CHECKS),
     model: evaluateChecks(records.model, limits.model, MODEL_CHECKS),
-    project: evaluateChecks(records.project, limits.project, DAY_CHECKS),
+    project: strongerEvaluation(projectDay, projectMonth),
     daily: evaluateChecks(records.daily, limits.daily, DAY_CHECKS),
     monthly: evaluateChecks(records.monthly, limits.monthly, MONTH_CHECKS),
   };
+}
+
+function strongerEvaluation(first, second) {
+  const rank = { continue: 0, warn: 1, stop: 2 };
+  return rank[second.action] > rank[first.action] ? second : first;
 }
 
 function hierarchyResult(budgets) {
@@ -593,12 +613,27 @@ function prepareRecords(state, orchestraState, limits, now, create) {
   const hour = hourKey(now);
   if (!state.runs[runId] && create) state.runs[runId] = newRunBudget(limits.task);
   const run = state.runs[runId] || newRunBudget(limits.task);
+  run.limit = tightenLimits(run.limit || DEFAULT_TASK_BUDGET, limits.task);
   const agent = initializeAgent(state, agentId, runId, limits.agent, now);
   const model = initializeModel(state, modelId, limits.model, hour);
   state.projects[projectSlug] = initializeDayRecord(state.projects[projectSlug], limits.project, day);
+  state.projectMonthly[projectSlug] = initializeMonthRecord(state.projectMonthly[projectSlug], limits.project, month);
   state.daily[day] = initializeDayRecord(state.daily[day], limits.daily, day);
   state.monthly[month] = initializeMonthRecord(state.monthly[month], limits.monthly, month);
-  return { run, agent, model, project: state.projects[projectSlug], daily: state.daily[day], monthly: state.monthly[month] };
+  return {
+    run,
+    agent,
+    model,
+    project: state.projects[projectSlug],
+    projectMonth: state.projectMonthly[projectSlug],
+    daily: state.daily[day],
+    monthly: state.monthly[month],
+  };
+}
+
+function withBudgetLock(filePath, callback) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  return withLock(filePath, callback);
 }
 
 // --- Consumption tracking ---
@@ -633,12 +668,12 @@ function consume(state, delta = {}, taskBudget = {}, rootDir = null) {
   const failOpen = { allowed: true, action: "continue", reason: null, budgets: {} };
   try {
     const filePath = resolveStatePath(BUDGET_PATH);
-    return withLock(filePath, () => {
+    return withBudgetLock(filePath, () => {
       const now = Date.now();
       const limits = resolveLimits(rootDir, taskBudget);
       const budgetState = loadState();
       const records = prepareRecords(budgetState, state, limits, now, true);
-      applyDelta(records.run, records.agent, records.model, records.project, records.daily, records.monthly, delta, now);
+      applyDelta(records.run, records.agent, records.model, records.project, records.projectMonth, records.daily, records.monthly, delta, now);
       const result = hierarchyResult(evaluateHierarchy(records, limits));
       if (!saveState(budgetState)) return failOpen;
       return result;
@@ -657,12 +692,12 @@ function consume(state, delta = {}, taskBudget = {}, rootDir = null) {
 function checkBudget(state, delta = {}, taskBudget = {}, rootDir = null) {
   try {
     const filePath = resolveStatePath(BUDGET_PATH);
-    return withLock(filePath, () => {
+    return withBudgetLock(filePath, () => {
       const now = Date.now();
       const limits = resolveLimits(rootDir, taskBudget);
       const budgetState = loadState();
       const records = prepareRecords(budgetState, state, limits, now, false);
-      applyDelta(records.run, records.agent, records.model, records.project, records.daily, records.monthly, delta, now);
+      applyDelta(records.run, records.agent, records.model, records.project, records.projectMonth, records.daily, records.monthly, delta, now);
       return hierarchyResult(evaluateHierarchy(records, limits));
     });
   } catch {
@@ -689,6 +724,7 @@ function getBudgetSummary(state) {
         : s.agents[agentId] || null,
       model: s.models[modelId] || null,
       project: s.projects[projectSlug] || null,
+      projectMonth: s.projectMonthly[projectSlug] || null,
       updatedAt: new Date().toISOString(),
     };
   } catch {
@@ -703,7 +739,7 @@ function getBudgetSummary(state) {
 function resetRunBudget(state) {
   try {
     const filePath = resolveStatePath(BUDGET_PATH);
-    return withLock(filePath, () => {
+    return withBudgetLock(filePath, () => {
       const s = loadState();
       const runId = getRunId(state);
       s.runs[runId] = newRunBudget();

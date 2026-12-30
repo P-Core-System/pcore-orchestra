@@ -104,11 +104,14 @@ const r = eb.consume(state, { iterations: 4 }, {}, TMP_PROJ);
 ok("consume at project override limit stops", r.allowed === false);
 ok("consume stop reason mentions iterations", typeof r.reason === "string" && r.reason.includes("iterations"));
 
-// Explicit task limits take precedence over project task defaults. The higher
-// explicit limit is deliberate; the agent override keeps this assertion scoped.
+// Explicit task limits can tighten project task defaults but cannot weaken them.
 const explicitState = { tokens: { run_id: "run-explicit" }, project: { slug: "proj-p3" }, last_subagent: "orchestra-implementer", model: "composer-2.5" };
 const explicit = eb.consume(explicitState, { iterations: 4 }, { maxIterations: 6 }, TMP_PROJ);
-ok("explicit task override has precedence", explicit.allowed === true);
+ok("looser explicit task override cannot weaken project limit", explicit.allowed === false && explicit.reason.startsWith("Task"));
+
+const tighterExplicitState = { tokens: { run_id: "run-explicit-tight" }, project: { slug: "proj-p3" }, last_subagent: "orchestra-implementer", model: "composer-2.5" };
+const tighterExplicit = eb.consume(tighterExplicitState, { iterations: 3 }, { maxIterations: 3 }, TMP_PROJ);
+ok("tighter explicit task override has precedence", tighterExplicit.allowed === false && tighterExplicit.reason.startsWith("Task"));
 
 const scopedOverrideDir = (name, budget) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `orchestra-${name}-`));

@@ -61,12 +61,20 @@ function runWorker(index, count) {
 }
 
 async function main() {
+  let result;
   ok("default task iterations remain compatible", eb.DEFAULT_TASK_BUDGET.maxIterations === 8);
   ok("unknown pricing uses fallback", eb.getCostRate("unknown") === eb.MODEL_COST_RATES.get("default"));
   ok("cost estimate retains source metadata", eb.estimateCostUsd("grok-4.6", 1000, 500).source === "hardcoded-fallback");
 
+  const freshDir = path.join(TMP, "fresh", "nested");
+  process.env.PCORE_STATE_DIR = freshDir;
+  result = eb.consume(state("fresh-state"), { toolCalls: 1 });
+  ok("first consume in nonexistent state dir is allowed", result.allowed === true);
+  ok("first consume creates and persists state", fs.existsSync(path.join(freshDir, "execution-budgets.json")));
+  process.env.PCORE_STATE_DIR = TMP;
+
   clearState();
-  let result = eb.consume(state("task"), { iterations: 2 }, { maxIterations: 2 });
+  result = eb.consume(state("task"), { iterations: 2 }, { maxIterations: 2 });
   assertLevel("task boundary", result, "task", "stop");
   ok("task boundary blocks with stop", !result.allowed && result.action === "stop");
 
@@ -85,6 +93,18 @@ async function main() {
   const projectDir = highLimitsDir("project-limit", { project: { max_tool_calls_per_day: 2, max_model_calls_per_day: 10000, max_est_cost_usd_per_day: 10000, max_est_cost_usd_per_month: 10000 } });
   result = eb.consume(state("project"), { toolCalls: 2 }, {}, projectDir);
   assertLevel("project boundary", result, "project", "stop");
+
+  clearState();
+  const projectMonthDir = highLimitsDir("project-month-limit", { project: { max_tool_calls_per_day: 10000, max_model_calls_per_day: 10000, max_est_cost_usd_per_day: 10000, max_est_cost_usd_per_month: 10 } });
+  result = eb.consume(state("project-month-boundary", "project-month-boundary"), { estCostUsd: 10 }, {}, projectMonthDir);
+  assertLevel("project-month boundary", result, "project", "stop");
+  ok("project-month boundary hard stops independently", !result.allowed && result.reason.startsWith("Project"));
+
+  clearState();
+  result = eb.consume(state("project-month-warning", "project-month-warning"), { estCostUsd: 8.5 }, {}, projectMonthDir);
+  assertLevel("project-month warning", result, "project", "warn");
+  result = eb.consume(state("project-month-resume", "project-month-warning"), { estCostUsd: 1.5 });
+  ok("persisted project-month limit cannot be weakened", !result.allowed && result.reason.startsWith("Project"));
 
   clearState();
   const highDir = highLimitsDir("high-limits");
@@ -131,6 +151,20 @@ async function main() {
   const consumed = eb.consume(parityState, { modelCalls: 2 }, { maxModelCalls: 100 });
   ok("checkBudget is mutation-free", before === after);
   ok("checkBudget matches consume decision", checked.allowed === consumed.allowed && checked.action === consumed.action && checked.reason === consumed.reason);
+
+  clearState();
+  const tighterState = state("tighter-existing-run");
+  eb.consume(tighterState, { iterations: 1 }, {}, highDir);
+  const tighterBefore = fs.readFileSync(STATE_PATH, "utf8");
+  const tighterCheck = eb.checkBudget(tighterState, { iterations: 3 }, { maxIterations: 4 }, highDir);
+  ok("existing run honors explicit tighter limit in checkBudget", !tighterCheck.allowed && tighterCheck.reason.startsWith("Task"));
+  ok("explicit tighter checkBudget remains mutation-free", fs.readFileSync(STATE_PATH, "utf8") === tighterBefore);
+  const tighterConsume = eb.consume(tighterState, { iterations: 3 }, { maxIterations: 4 }, highDir);
+  const tighterPersisted = JSON.parse(fs.readFileSync(STATE_PATH));
+  ok("consume matches explicit tighter checkBudget", tighterConsume.action === tighterCheck.action && tighterConsume.reason === tighterCheck.reason);
+  ok("explicit tighter limit persists on existing run", tighterPersisted.runs["run-tighter-existing-run"].limit.maxIterations === 4);
+  eb.consume(tighterState, {}, { maxIterations: 8 }, highDir);
+  ok("looser override cannot weaken persisted limit", JSON.parse(fs.readFileSync(STATE_PATH)).runs["run-tighter-existing-run"].limit.maxIterations === 4);
 
   clearState();
   const day = new Date().toISOString().slice(0, 10);

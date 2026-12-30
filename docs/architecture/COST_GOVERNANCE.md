@@ -39,9 +39,11 @@ fail-open and does not block the host.
 
 Warnings use the same 85% threshold at every level. Task, agent, model, and
 project limits from `project.yaml` are applied to their corresponding records.
-An explicit task limit passed by a caller takes precedence over the project
-task default. Global daily and monthly guards retain their defaults so a single
-project cannot weaken account-wide limits.
+An explicit task limit passed by a caller can tighten the project or persisted
+task limit. A looser value cannot weaken either limit. Project monthly cost is
+tracked independently from the global monthly aggregate. Global daily and
+monthly guards retain their defaults, so a project config cannot weaken
+account-wide limits.
 
 Persisted counters use canonical dimension names such as
 `modelCallsThisHour`, `toolCallsToday`, `estCostUsdToday`, and
