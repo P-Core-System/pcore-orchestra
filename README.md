@@ -17,7 +17,7 @@
 **Repository:** [github.com/P-Core-System/pcore-orchestra](https://github.com/P-Core-System/pcore-orchestra)
 **Docs map:** [docs/index.md](docs/index.md)
 
-**Status:** Production-ready (lifecycle stage: `production`, channel: `stable`) | **Version:** 3.10.2 | **Last updated:** 2026-12-30
+**Status:** Production-ready (lifecycle stage: `production`, channel: `stable`) | **Version:** 3.10.2 | **Last updated:** 2026-12-31
 
 ---
 

@@ -12,7 +12,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [3.10.2] - 2026-12-30
+## [3.10.2] - 2026-12-31
 
 ### Added
 - **Kiro V3 host integration** — flat discoverable agent JSON, standalone PascalCase
@@ -48,6 +48,18 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   security and generated-output gates aligned.
 
 ### Fixed
+- **Managed hooks now upgrade safely and consistently** — reinstall refreshes stale
+  complete Orchestra entries and removes duplicate managed entries while preserving
+  foreign hooks and mixed managed/foreign groups. One explicit, non-executing
+  ownership parser and serializer is shared by Qoder, Claude, and Kiro generation
+  and by installer checks: slash-based POSIX targets retain case-sensitive identity,
+  Windows drive and UNC targets retain case-insensitive separator semantics, and
+  unsupported device paths, unknown launchers, shell syntax, and spoofed roots stay
+  foreign. Generated paths with spaces are quoted without execution; Bash and
+  PowerShell installer/check projections agree. The OpenCode permission oracle now
+  bounds each child attempt and reports duration, status, signal, stage, and retained
+  failure evidence, exposing isolated-HOME service-port conflicts instead of timing
+  out without a cause.
 - **Installer checks are complete and read-only** — selected-host `--check` validates
   managed outputs for Cursor, OpenCode, Qoder, Claude, Codex, and Kiro, rejects linked
   managed paths before traversal, escapes hostile filenames, and preserves unrelated

@@ -14,7 +14,7 @@ lifecycle:
   stage: production
   status: active
   started: 2026-01-01
-  updated: '2026-12-30'
+  updated: '2026-12-31'
 repository:
   url: https://github.com/P-Core-System/pcore-orchestra
   branch: main
@@ -296,7 +296,7 @@ _pcore:
   orchestration_count: 0
   version_history:
   - version: 3.10.2
-    date: '2026-12-30'
+    date: '2026-12-31'
     tag: v3.10.2
     note: 'Governance and reliability patch: Kiro V3 integration, Design First and
       seven-stage workflow guardrails, atomic state and execution accounting,
