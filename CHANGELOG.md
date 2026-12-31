@@ -14,6 +14,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [3.10.2] - 2026-12-31
 
+> The `3.10.2` version link is the conventional post-publication target. Its
+> presence does not assert that the remote `v3.10.2` tag or release already exists.
+
 ### Added
 - **Kiro V3 host integration** — flat discoverable agent JSON, standalone PascalCase
   hooks, native subagent continuation, scoped permission rules, health and lifecycle

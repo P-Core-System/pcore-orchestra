@@ -302,7 +302,8 @@ _pcore:
       seven-stage workflow guardrails, atomic state and execution accounting,
       project-scoped memory, bounded request and execution budgets, safer selected-host
       installer checks, team activation and repository-scoped Studio recovery, agent
-      mirror/registry consistency, and dependency security updates.'
+      mirror/registry consistency, and dependency security updates. The tag field is
+      the intended publication target and does not assert remote availability.'
   - version: 3.10.1
     date: '2026-11-16'
     tag: v3.10.1

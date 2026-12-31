@@ -12,8 +12,12 @@
 P-Core Orchestra v3.10.2 is a release candidate for the production multi-agent orchestration platform for Cursor, OpenCode CLI, Qoder CLI, Kiro, Claude Code, and Codex CLI. Tagging and publication remain gated on the approved all-host install and a green post-install full E2E run.
 
 **Strengths verified:**
-- Source E2E is 75/83: 75 pass, seven optional-dependency suites skip, and the
-  installed-Qoder capability check remains the expected pre-install deployment gate
+- Canonical source E2E is 77/84: 77 pass, seven accepted optional-dependency suites
+  skip, and zero suites fail
+- Qoder capabilities are 9/9 and its three installed-agent drift entries were
+  resolved by the user-authorized staged Qoder install; Cursor, OpenCode, Kiro,
+  Claude, and Codex have not yet received this release candidate in the final
+  all-host deployment
 - Atomic state persistence via `safe-write.js` (tmp+rename, quarantine-on-corruption, advisory locking)
 - Loop detection (delegation depth 5, repeated tool calls 3-in-5min) and stall detection (5-min heartbeat, 2-strike abort)
 - Per-agent token budgets (planner 10K, implementer 30K, verifier 15K, reviewer 8K; cycle 63K)
@@ -151,7 +155,7 @@ From `docs/audit/ORCHESTRA_BASELINE.md` (evidence-based, file-referenced):
 | Loop detector | `scripts/test-loop-detector.js` | 42 PASS |
 | Agent contract | `scripts/test-agent-contract.js` | 50 PASS |
 | Memory governance | `scripts/test-memory-governance.js` | 50 PASS |
-| Existing suites | `scripts/test-e2e-suite.js` | 75/83 PASS; 7 optional skips; installed Qoder pending approved deployment |
+| Existing suites | `scripts/test-e2e-suite.js` | 77/84 PASS; 7 accepted optional skips; 0 failures |
 | Mirror sync | `scripts/test-mirror-sync.js` | PASS (byte-identical libs) |
 
 ---
@@ -197,9 +201,10 @@ From `docs/audit/ORCHESTRA_BASELINE.md` (evidence-based, file-referenced):
 
 ```
 node scripts/test-e2e-suite.js
-75/83 suites passed · 7 optional-dependency suites skipped
-  PRE-INSTALL GATE: installed ~/.qoder has 3 managed-agent drifts
-  REQUIRED BEFORE RELEASE: install all hosts, then rerun to a green E2E verdict
+77/84 suites passed · 7 accepted optional-dependency suites skipped · 0 failed
+  QODER STAGE: capabilities 9/9; 3 installed-agent drifts resolved by authorized install
+  REMAINING RELEASE GATE: deploy Cursor, OpenCode, Kiro, Claude, and Codex, then run
+  the final all-host install/check and post-deployment E2E before tag/push/publication
 
 node scripts/test-execution-budget.js
 ALL execution-budget tests passed (28 checks)
@@ -331,9 +336,11 @@ None. All changes are additive and backward-compatible.
 
 **Total new code:** ~2,000 lines across 6 new lib modules + 4 test suites + 6 architecture documents + 1 baseline audit + 1 final report.
 
-**Test results:** All new tests pass. Source E2E is 75/83 with seven disclosed
-optional-dependency skips and one expected installed-Qoder pre-install failure. Tag,
-push, and publication require the approved all-host install followed by a green E2E run.
+**Test results:** All new tests pass. Canonical source E2E is 77/84 with seven
+accepted optional-dependency skips and zero failures. Qoder capabilities are 9/9
+after the authorized staged install resolved three drift entries. The other five
+hosts remain undeployed for this candidate. Tag, push, and publication require the
+final all-host install/check followed by a green post-deployment E2E run.
 
 **Backward compatibility:** Fully preserved — existing agents, hooks, phase chains, end tokens, and frontmatter format unchanged. All new modules are additive with fail-open behavior.
 
@@ -474,7 +481,7 @@ Functions: `startRun`, `updateRun`, `completeRun`, `getRun`, `queryRuns`, `getSu
 | P3 | test-execution-budget-pricing.js | 24 PASS |
 | P4 | test-execution-records.js | 40 PASS |
 | P4 | test-evaluation-suite.js | 40 PASS |
-| Existing | test-e2e-suite.js | 75/83 PASS; 7 optional skips; installed-Qoder deployment gate |
+| Existing | test-e2e-suite.js | 77/84 PASS; 7 accepted optional skips; 0 failures; Qoder capabilities 9/9 |
 | Existing | test-mirror-sync.js | PASS (byte-identical libs) |
 | Existing | test-security-scanner.js | PASS |
 | Existing | test-agent-registry.js | PASS (180/180 spawnable) |
@@ -497,6 +504,6 @@ Functions: `startRun`, `updateRun`, `completeRun`, `getRun`, `queryRuns`, `getSu
 | P4 — Observability and evaluation | ✅ Complete + Verified |
 | P5 — Developer experience (documentation sync) | ✅ Complete |
 | P5 — Consolidation (analyzed, not refactored) | 📋 Documented as future opportunity |
-| v3.10.2 release gate | ⏳ All-host install + green post-install E2E required before tag/push/publication |
+| v3.10.2 release gate | ⏳ Qoder staged and verified; five hosts remain. Final all-host install/check + green post-deployment E2E required before tag/push/publication |
 
 All changes are backward-compatible, test-driven, introduce no new dependencies, and all lib files remain byte-identical mirrored between Cursor and OpenCode (invariant 18).
